@@ -38,7 +38,8 @@ const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.t
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-blink-features=AutomationControlled', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--remote-debugging-port=9333'],
 });
 const levels = [];
-const onMl = (m) => { const t = m.text(); if (/all-mixer ml\]/.test(t)) { log('ml:', t.slice(0, 300)); if (/level/.test(t)) levels.push(t); } };
+const leaks = []; // `[leak] t=<s> reason=<miss|exception|stale|lowenergy|nan|ok-near|ok> ...` lines (debug.mlTiming)
+const onMl = (m) => { const t = m.text(); if (/all-mixer ml\]/.test(t)) { log('ml:', t.slice(0, 300)); if (/level/.test(t)) levels.push(t); if (/\[leak\]/.test(t)) leaks.push(t); } };
 ctx.on('console', onMl);
 // Playwright does not surface the ML worker's console (extension iframe -> dedicated worker): attach over raw CDP, recursively, to every target.
 const ws = new WebSocket((await (await fetch('http://127.0.0.1:9333/json/version')).json()).webSocketDebuggerUrl);
@@ -113,6 +114,10 @@ log('final', JSON.stringify(st.separation));
 const lat = st.separation.latency;
 check('(2) separation live', st.separation.state === 'on' && st.separation.choice?.state === 'on' && !st.separation.error && Number.isFinite(lat.processingMs), JSON.stringify(st.separation));
 check('(2) no NaN in output', levels.length > 0 && !levels.some((l) => /NOT FINITE|NaN/.test(l)), `${levels.length} level lines: ${levels.slice(-2).join(' ; ')}`);
+const leakBy = {};
+for (const l of leaks) { const m = /t=([\d.]+) reason=(\S+)/.exec(l); if (m) (leakBy[m[2]] ??= []).push(m[1]); }
+for (const [r, ts] of Object.entries(leakBy)) log('leak', r, ts.length, ts.length > 1 || r !== 'ok' ? `t=${ts.filter(() => r !== 'ok').join(',')}` : '');
+if (process.env.LEAK_STRICT) check('(3) no miss/exception/nan', !['miss', 'exception', 'nan'].some((r) => leakBy[r]), JSON.stringify(Object.fromEntries(['miss', 'exception', 'nan'].map((r) => [r, leakBy[r]]))));
 await ctx.close(); server.close();
 console.log(failed ? `${failed} check(s) FAILED` : 'all checks passed');
 process.exit(failed ? 1 : 0);

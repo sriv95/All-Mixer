@@ -151,6 +151,8 @@ export interface MlGeometry {
   /** Backing split (kara2's second mask): two more planes, the backing singers' stem, after all the PARTS planes. */
   backing?: boolean;
   pool?: number;
+  /** Debug (the ML timing flag): log `[leak]` lines on a deadline miss. */
+  debug?: boolean;
 }
 
 /**

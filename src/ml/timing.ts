@@ -35,3 +35,13 @@ export class MlTiming {
     return `[all-mixer ml] mdx resp p50/p95/max ${this.stats(this.mdx, this.nm)} ms, spl catchUp p50/p95/max ${this.stats(this.spl, this.ns)} ms, n ${this.blocks}, spleeter-skipped ${skipped}`;
   }
 }
+
+/** Vocal/mix RMS ratio under this is flagged `lowenergy`: the instrumental (dry - vocal) is then almost the full mix. */
+export const LEAK_LOW_RATIO = 0.02;
+
+/** Reason of a returned block's `[leak]` line (debug log). `nonFinite` = NaN/Inf samples in the vocal planes; `ok-near` = step over 0.8 x slack. */
+export function leakReason(vocalRms: number, mixRms: number, nonFinite: number, stepMs: number, slackMs: number): 'nan' | 'lowenergy' | 'ok-near' | 'ok' {
+  if (nonFinite > 0) return 'nan';
+  if (mixRms > 0 && vocalRms / mixRms < LEAK_LOW_RATIO) return 'lowenergy';
+  return slackMs > 0 && stepMs > 0.8 * slackMs ? 'ok-near' : 'ok';
+}

@@ -484,6 +484,7 @@ export class SeparatorCore {
     if (this.phase !== 'steady') return;
     this.stats.misses++;
     const pos = this.pos;
+    if (this.g.debug) console.info(`[all-mixer ml] [leak] t=${(pos / this.sampleRate).toFixed(2)} reason=miss block=${(this.g.block / this.sampleRate).toFixed(2)}s posted=${this.stats.posted} returned=${this.stats.returned} pool=${this.pool.length} misses=${this.stats.misses}`);
     if (pos - this.misses[0] <= MISS_WINDOW_S * this.sampleRate) {
       this.misses.fill(-Infinity);
       this.wantBypass = 'deadline-miss'; // third miss within the window

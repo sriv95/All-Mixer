@@ -23,7 +23,7 @@ import { MDX_T_MIN, planMdx } from './mdx-plan';
 import { MlPipeline, type Models } from './pipeline';
 import { warmUp, warmUpGated, type WarmUpResult } from './warmup';
 import { makeStall, type StallOpts } from './stall';
-import { MlTiming } from './timing';
+import { MlTiming, leakReason } from './timing';
 import { adapterName as nameOfAdapter } from '../shared/gpu';
 import { opfsFiles, readModelFile } from '../shared/model-files';
 import { MODEL_FORMAT, MODEL_LABEL, hasBackingSplit, modelFileNames, type InstalledModel, type ModelId } from '../shared/model-store';
@@ -347,7 +347,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   }
   if (!chosen) return unavailable(note || 'too slow on this device');
   const { g, wu } = chosen;
-  const geometry: MlGeometry = { block: g.block, resultOffset: g.overlap + g.extra, latency: g.latency, warmupP90Ms: gateMs(g), ...(sw ? { drums: true, guitar: true, bass: true, piano: true } : {}), ...(init.drums && !sw ? { drums: true } : {}), ...(init.guitar && !sw ? { guitar: true } : {}), ...(chosen.backing ? { backing: true } : {}), ...(stages.length ? { pool: poolFor(runsMs(stages), (g.block / ML_SAMPLE_RATE) * 1000) } : {}) };
+  const geometry: MlGeometry = { ...(init.timing ? { debug: true } : {}), block: g.block, resultOffset: g.overlap + g.extra, latency: g.latency, warmupP90Ms: gateMs(g), ...(sw ? { drums: true, guitar: true, bass: true, piano: true } : {}), ...(init.drums && !sw ? { drums: true } : {}), ...(init.guitar && !sw ? { guitar: true } : {}), ...(chosen.backing ? { backing: true } : {}), ...(stages.length ? { pool: poolFor(runsMs(stages), (g.block / ML_SAMPLE_RATE) * 1000) } : {}) };
   const createMs = performance.now() - t0;
   if (init.timing) console.info(`[all-mixer ml] ${id} chunk ${g.frames} frames (${((g.chunk / ML_SAMPLE_RATE)).toFixed(2)} s), block ${(g.block / ML_SAMPLE_RATE).toFixed(2)} s, overlap ${(g.overlap / ML_SAMPLE_RATE).toFixed(2)} s, delay ${(g.latency / ML_SAMPLE_RATE).toFixed(2)} s; warm-up p50 ${wu.p50.toFixed(1)} p90 ${wu.p90.toFixed(1)} p95 ${wu.p95.toFixed(1)} (gate ${geometry.warmupP90Ms.toFixed(1)}), ready after ${createMs.toFixed(0)} ms, ${adapterName}`);
   ctx.postMessage({ type: 'ready', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs, adapter: adapterName, geometry, ...(init.offline ? {} : { speed: { key: speedKeyOf, baseMs: planBaseMs } }) }); // an export's plan is not a measured speed
@@ -382,7 +382,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     },
   };
   const engine = sw ? swEngine : stages.length ? withStages(vocalEngine, stages) : vocalEngine;
-  serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null);
+  serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null, ((g.latency - engine.resultOffset - g.block) / ML_SAMPLE_RATE) * 1000);
 }
 
 const rms = (x: Float32Array): number => {
@@ -459,7 +459,7 @@ async function loadSplit(ort: Ort, init: MlWorkerInit, id: 'drums' | 'guitar', i
 }
 
 /** Block loop. Blocks are handled one at a time, in order; stale ones are returned unprocessed. */
-function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null): void {
+function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null, slackMs = 0): void {
   const { block } = engine;
   const planes = engine.planes ?? 4;
   const bytes = ML_HEADER_BYTES + planes * block * 4;
@@ -470,6 +470,7 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
   const queue: ArrayBuffer[] = [];
   let busy = false;
 
+  const leak = (start: number, reason: string, extra = ''): void => console.info(`[all-mixer ml] [leak] t=${((start + block) / ML_SAMPLE_RATE).toFixed(2)} reason=${reason}${extra}`); // debug (timing flag) only; t = worklet position, s
   const back = (buf: ArrayBuffer, head: Float64Array, start: number): void => {
     head[1] = start;
     port.postMessage(buf, [buf]);
@@ -483,15 +484,18 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
       const data = new Float32Array(buf, ML_HEADER_BYTES, planes * block);
       const e = head[0], start = head[1];
       if (e < latestEpoch) {
+        if (timing) leak(start, 'stale', ` epoch=${e} latest=${latestEpoch}`);
         back(buf, head, -1); // stale: not worth an inference
         continue;
       }
       if (e !== epoch || start !== expected) {
+        if (timing && e === epoch) leak(start, 'stale', ` lost-block expected=${expected} got=${start}`);
         engine.reset(); // new stream (play, seek) or a block was lost
         epoch = e;
       }
       expected = start + block;
       const tIn = timing ? performance.now() : 0; // the block is at the worker
+      const mixRms = timing ? rms(data.subarray(0, block)) : 0; // the input plane, before the engine overwrites it
       let sent = false;
       try {
         await engine.process(data);
@@ -501,11 +505,19 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
         const tBack = timing ? performance.now() : 0;
         const line = timing?.block(tBack - tIn, engine.misses?.() ?? 0);
         if (line) console.log(line);
+        if (timing) {
+          const v = data.subarray(0, 2 * block); // Vk L, R (the vocal)
+          let bad = 0;
+          for (let i = 0; i < v.length; i++) if (!Number.isFinite(v[i])) bad++;
+          const vr = rms(v.subarray(0, block)), stepMs = tBack - tIn;
+          leak(start, leakReason(vr, mixRms, bad, stepMs, slackMs), ` ratio=${(mixRms > 0 ? vr / mixRms : 0).toFixed(4)} nonfinite=${bad} step=${stepMs.toFixed(0)}ms slack=${slackMs.toFixed(0)}ms`);
+        }
         if (engine.afterReply) {
           await engine.afterReply(); // after the reply, so MDX results never wait for it
           timing?.catchUp(performance.now() - tBack);
         }
       } catch (e) {
+        if (timing) leak(start, 'exception', ` ${e instanceof Error ? e.message : String(e)}`);
         if (timing) console.warn(`[all-mixer ml] block failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
         engine.reset();
         epoch = -1;
