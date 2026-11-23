@@ -11,8 +11,11 @@ import { SC_LAG, SC_STRIDE } from './scnet';
 export const HOP = 441;
 /** Samples before the emitted block that the model sees as context only (it is worst at the chunk edges). */
 export const CONTEXT = 439;
-/** A step must finish in `slack / MARGIN`: the same 1.15 as the warm-up gate. */
-export const MARGIN = 1.15;
+/**
+ * A step must finish in `slack / MARGIN`: the same as the warm-up gate. The warm-up times the worst of 8 steps on a quiet
+ * GPU; 1.3 on top absorbs the jitter of a GPU shared with the page and the video decoder (1.15 let ~5 blocks per song miss on an RTX 3060 Ti).
+ */
+export const MARGIN = 1.3;
 /** Frames the exported graph is measured at (the default 2 s geometry). */
 export const BASE_FRAMES = 112;
 /** Longest chunk: attention memory grows with its square. */

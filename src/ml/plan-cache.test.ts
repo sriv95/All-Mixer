@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SPEED_TTL_MS, lookupSpeed, rememberSpeed, speedKey } from './plan-cache';
+import { ML_SAMPLE_RATE } from '../worklet/protocol';
+import { SPEED_TTL_MS, lookupSpeed, rememberSpeed, slowerSpeed, speedKey } from './plan-cache';
+import { gateMs, planRof, stepMs } from './rof-plan';
 
 const key = speedKey({ model: 'kim2', modelVersion: 2, appVersion: '0.3.0', adapter: 'apple metal-3' });
 
@@ -37,5 +39,25 @@ describe('speed cache', () => {
     const c = rememberSpeed(undefined, key, 790, 1);
     rememberSpeed(c, 'x', 1, 2);
     expect(Object.keys(c)).toEqual([key]);
+  });
+});
+
+describe('slowerSpeed', () => {
+  it('keeps the speed while the step is within the gate', () => {
+    expect(slowerSpeed(700, 900, 1000)).toBeNull();
+    expect(slowerSpeed(700, 1000, 1000)).toBeNull();
+  });
+  it('scales the speed by the overshoot, at least 10 % up', () => {
+    expect(slowerSpeed(700, 1050, 1000)).toBeCloseTo(770);
+    expect(slowerSpeed(700, 1500, 1000)).toBeCloseTo(1050);
+  });
+  it('the corrected speed plans a step that fits the gate it overshot (smaller block when the delay is full)', () => {
+    const delay = 6 * ML_SAMPLE_RATE;
+    const g = planRof(delay, 400)!;
+    const slow = stepMs(g.frames, 400) * 1.4; // a step 40 % over the plan
+    expect(slow).toBeGreaterThan(gateMs(g));
+    const g2 = planRof(delay, slowerSpeed(400, slow, gateMs(g))!)!;
+    expect(g2.latency).toBeLessThanOrEqual(delay);
+    expect(stepMs(g2.frames, slowerSpeed(400, slow, gateMs(g))!)).toBeLessThanOrEqual(gateMs(g2));
   });
 });

@@ -30,13 +30,13 @@ describe('stepMs', () => {
 
 describe('planRof', () => {
   const M1 = 717; // Kim FT, measured at 112 frames
-  it('2 s on an M1-class GPU: about the shipped geometry, never over the budget', () => {
-    const g = planRof(2 * S, M1)!;
+  it('3 s (the High quality minimum) on an M1-class GPU: a block of about a second, never over the budget', () => {
+    const g = planRof(3 * S, M1)!;
     expect(g).not.toBeNull();
-    expect(g.latency).toBeLessThanOrEqual(2 * S);
+    expect(g.latency).toBeLessThanOrEqual(3 * S);
     expect(g.overlap).toBe(OVERLAP);
-    expect(g.block).toBeGreaterThanOrEqual(0.85 * S);
-    expect(g.frames).toBeLessThan(130);
+    expect(g.block).toBeGreaterThanOrEqual(0.5 * S);
+    expect(g.frames).toBeLessThan(170);
   });
   it('every plan stays inside its budget, is on the quantum grid and keeps up (step ≤ block)', () => {
     for (const base of [150, 400, 717]) {
@@ -53,16 +53,16 @@ describe('planRof', () => {
   });
   it('a longer budget gives a longer block and chunk, and with a slow GPU it stops at what the GPU can keep up with', () => {
     let prev = 0;
-    for (let s = 2; s <= 15; s++) {
+    for (let s = 3; s <= 15; s++) {
       const g = planRof(s * S, 400)!;
       expect(g.block).toBeGreaterThanOrEqual(prev); // flat once the chunk is at MAX_FRAMES
       prev = g.block;
     }
-    expect(planRof(15 * S, 400)!.frames).toBeGreaterThan(planRof(2 * S, 400)!.frames * 3);
-    expect(planRof(15 * S, 884)!.latency).toBeLessThan(10 * S); // throughput-bound: more delay budget does not make the block longer
+    expect(planRof(15 * S, 400)!.frames).toBeGreaterThan(planRof(3 * S, 400)!.frames * 2);
+    expect(planRof(15 * S, 700)!.latency).toBeLessThan(14 * S); // throughput-bound: more delay budget does not make the block longer
   });
   it('a faster GPU gets a longer block for the same budget', () => {
-    expect(planRof(2 * S, 200)!.block).toBeGreaterThan(planRof(2 * S, 700)!.block);
+    expect(planRof(3 * S, 200)!.block).toBeGreaterThan(planRof(3 * S, 700)!.block);
   });
   it('null when the GPU cannot keep up at any block length of that budget', () => {
     expect(planRof(2 * S, 1000)).toBeNull(); // step is longer than the audio it covers
@@ -178,5 +178,18 @@ describe('a model with another hop (the all-stems model, 512)', () => {
     expect(b.latency).toBeLessThanOrEqual(10 * S);
     expect(b.frames).toBeLessThanOrEqual(MAX_FRAMES);
     expect(a.hop).toBe(441);
+  });
+});
+
+describe('planning headroom', () => {
+  it('slack is MARGIN x the predicted step, and the gate gives it back', () => {
+    const g = planRof(6 * S, 700)!;
+    expect(g.slack / (S / 1000)).toBeGreaterThanOrEqual(MARGIN * stepMs(g.frames, 700));
+    expect(gateMs(g)).toBeCloseTo(g.slack / (S / 1000) / MARGIN, 6);
+  });
+  it('a bigger margin takes a smaller block, not a longer delay', () => {
+    const tight = planRof(6 * S, 400)!, slower = planRof(6 * S, 400 * 1.2)!;
+    expect(slower.block).toBeLessThan(tight.block);
+    expect(slower.latency).toBeLessThanOrEqual(6 * S);
   });
 });

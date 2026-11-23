@@ -211,6 +211,9 @@ export type FromMlWorker =
   /** No usable WebGPU (none, fallback adapter, or the model failed to load). */
   | { type: 'unavailable'; reason: string };
 
+/** Worker → ml page only (never forwarded): a playing RoFormer step overshot its gate; the page remembers this slower speed for the next plan. */
+export type MlSpeedMsg = { type: 'speed'; key: string; baseMs: number };
+
 /** Page → worker init (iframe page forwards the ML port from the content script). */
 export type MlWorkerInit = { type: 'init'; speeds?: SpeedCache; appVersion?: string; model: MlModel; port: MessagePort; modelUrl: string; mdxUrl: string; installed?: InstalledModel; delayMs?: number | null; drums?: boolean; guitar?: boolean; gpu?: GpuPreference; drumsInstalled?: InstalledModel; guitarInstalled?: InstalledModel; /** Export: the blocks do not have to keep up with real time, so the speed gates are skipped (src/export/). */ offline?: boolean; wasmBase: string; stallMs?: number; stallAfterMs?: number; timing?: boolean };
 

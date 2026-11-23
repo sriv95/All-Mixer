@@ -12,6 +12,7 @@ import {
   ML_WARMUP_P90_MS,
   ML_RESULT_OFFSET,
   type FromMlWorker,
+  type MlSpeedMsg,
   type MlGeometry,
   type MlWorkerInit,
   isArrayBuffer,
@@ -31,7 +32,7 @@ import { RoformerStream, DEFAULT_ROF_GEOMETRY, SW_BASE_GEOMETRY, type RoformerMe
 import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, planRof, poolFor, stepMs, type RofGeometry, type StageCost, type StageShape } from './rof-plan';
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
-import { lookupSpeed, speedKey } from './plan-cache';
+import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
@@ -48,7 +49,7 @@ interface Split {
   shape: StageShape;
 }
 
-const ctx = self as unknown as { postMessage(m: FromMlWorker): void; onmessage: ((e: MessageEvent<MlWorkerInit>) => void) | null };
+const ctx = self as unknown as { postMessage(m: FromMlWorker | MlSpeedMsg): void; onmessage: ((e: MessageEvent<MlWorkerInit>) => void) | null };
 
 const unavailable = (reason: string): void => ctx.postMessage({ type: 'unavailable', reason });
 
@@ -314,11 +315,11 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       }
       try {
         const r = await measure(g, w);
-        if (init.offline || r.wu.p90 + stages.reduce((sum, s) => sum + drumRuns(g.block, s.shape.stride) * s.ms, 0) <= gateMs(g)) {
+        if (init.offline || r.wu.p95 + stages.reduce((sum, s) => sum + drumRuns(g.block, s.shape.stride) * s.ms, 0) <= gateMs(g)) {
           chosen = r;
           planBaseMs = baseMs;
         } else {
-          baseMs *= r.wu.p90 / stepMs(g.frames, baseMs);
+          baseMs *= r.wu.p95 / stepMs(g.frames, baseMs);
           void r.session.release();
         }
       } catch (e) {
@@ -336,11 +337,11 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       stages = d;
     }
     if (init.offline) await search(1, { skip: 0, n: 1 }); // an export is not bound to real time: plan for the longest chunk that fits the delay limit and the GPU memory
-    else if (remembered !== null) await search(remembered, { skip: 1, n: 3 });
+    else if (remembered !== null) await search(remembered, { skip: 1, n: 8 });
     // Nothing remembered, or it no longer holds (another load on the GPU): measure now.
     if (!chosen) {
       note = '';
-      await search(await measureSpeed(), { skip: 1, n: 4 });
+      await search(await measureSpeed(), { skip: 1, n: 8 });
     }
   } catch (e) {
     return unavailable(`warm-up: ${String(e)}`);
@@ -382,7 +383,13 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     },
   };
   const engine = sw ? swEngine : stages.length ? withStages(vocalEngine, stages) : vocalEngine;
-  serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null, ((g.latency - engine.resultOffset - g.block) / ML_SAMPLE_RATE) * 1000);
+  serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null, ((g.latency - engine.resultOffset - g.block) / ML_SAMPLE_RATE) * 1000, init.offline ? undefined : (stepMs) => {
+    const baseMs = slowerSpeed(planBaseMs, stepMs, geometry.warmupP90Ms);
+    if (baseMs === null) return;
+    if (init.timing) console.info(`[all-mixer ml] [leak] reason=slow step=${stepMs.toFixed(0)}ms gate=${geometry.warmupP90Ms.toFixed(0)}ms: remembering base ${planBaseMs.toFixed(0)} -> ${baseMs.toFixed(0)} ms for the next plan`);
+    planBaseMs = baseMs; // a repeat reports the corrected speed, not the old one again
+    ctx.postMessage({ type: 'speed', key: speedKeyOf, baseMs } satisfies MlSpeedMsg);
+  });
 }
 
 const rms = (x: Float32Array): number => {
@@ -459,7 +466,7 @@ async function loadSplit(ort: Ort, init: MlWorkerInit, id: 'drums' | 'guitar', i
 }
 
 /** Block loop. Blocks are handled one at a time, in order; stale ones are returned unprocessed. */
-function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null, slackMs = 0): void {
+function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null, slackMs = 0, onSlow?: (stepMs: number) => void): void {
   const { block } = engine;
   const planes = engine.planes ?? 4;
   const bytes = ML_HEADER_BYTES + planes * block * 4;
@@ -494,7 +501,7 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
         epoch = e;
       }
       expected = start + block;
-      const tIn = timing ? performance.now() : 0; // the block is at the worker
+      const tIn = timing || onSlow ? performance.now() : 0; // the block is at the worker
       const mixRms = timing ? rms(data.subarray(0, block)) : 0; // the input plane, before the engine overwrites it
       let sent = false;
       try {
@@ -502,7 +509,8 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
         if (stall) await stall();
         back(buf, head, start - engine.resultOffset);
         sent = true;
-        const tBack = timing ? performance.now() : 0;
+        const tBack = timing || onSlow ? performance.now() : 0;
+        onSlow?.(tBack - tIn);
         const line = timing?.block(tBack - tIn, engine.misses?.() ?? 0);
         if (line) console.log(line);
         if (timing) {

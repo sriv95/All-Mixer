@@ -35,3 +35,11 @@ export function rememberSpeed(cache: SpeedCache | undefined, key: string, baseMs
   for (const k of keys.slice(MAX_ENTRIES)) delete next[k];
   return next;
 }
+
+/**
+ * The speed to remember after a playing step took `stepMs` against a gate of `gateMs` (slack / MARGIN): the planned speed
+ * scaled by how far the step overshot, at least 10 % up, so the next plan has room. null when the step was within the gate.
+ */
+export function slowerSpeed(baseMs: number, stepMs: number, gateMs: number): number | null {
+  return gateMs > 0 && stepMs > gateMs ? baseMs * Math.max(1.1, stepMs / gateMs) : null;
+}
