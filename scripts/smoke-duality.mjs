@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(8765, '127.0.0.1', r));
 
-const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'am-dual-')), {
+const ctx = await chromium.launchPersistentContext(process.env.PROFILE_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'am-dual-')), {
   headless: !process.env.HEADED, channel: 'chromium', locale: 'en-US',
   userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
   ignoreDefaultArgs: ['--enable-automation'], viewport: { width: 1400, height: 900 },
@@ -59,7 +59,8 @@ ws.onmessage = (ev) => {
 };
 send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-await sw.evaluate(() => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8765', 'debug.mlTiming': true }));
+const stall = process.env.STALL_MS ? { 'debug.mlStallMs': Number(process.env.STALL_MS), 'debug.mlStallAfterMs': Number(process.env.STALL_AFTER_MS || 20000) } : {}; // forced-stall QA
+await sw.evaluate((s) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8765', 'debug.mlTiming': true, ...s }), stall);
 const page = await ctx.newPage();
 await page.goto(`https://www.youtube.com/watch?v=${ID}`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#movie_player video', { timeout: 30000 });
