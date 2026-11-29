@@ -117,6 +117,24 @@ describe('RoformerStream', () => {
     expect(outL[5000]).toBeCloseTo(0.5 * sineL(H - R + 5000), 4);
   });
 
+  it('a model that answers NaN for frames of exact silence (the zero history of the first block) leaves the output finite', async () => {
+    const fin = meta.sel.length * 2;
+    const nanOnSilence = (x: Float32Array): Float32Array => {
+      const m = identity(x);
+      for (let t = 0; t < ROF_FRAMES; t++) {
+        let silent = true;
+        for (let j = 0; j < fin && silent; j++) silent = x[t * fin + j] === 0;
+        if (silent) m.fill(NaN, t * fin, (t + 1) * fin);
+      }
+      return m;
+    };
+    const s = new RoformerStream(meta);
+    const l = block(sineL, 0), r = block(sineR, 0);
+    const oL = new Float32Array(H), oR = new Float32Array(H);
+    await s.process(l, r, nanOnSilence, oL, oR);
+    expect(oL.every(Number.isFinite) && oR.every(Number.isFinite)).toBe(true);
+  });
+
   it('reset clears the history and the tail', async () => {
     const s = new RoformerStream(meta);
     const a = new Float32Array(H), b = new Float32Array(H);

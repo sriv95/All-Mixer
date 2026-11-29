@@ -69,6 +69,8 @@ export class RoformerStream {
   /** Mask sums per (frame, bin·2 + channel). */
   private readonly accRe: Float32Array;
   private readonly accIm: Float32Array;
+  /** Frames whose model input is exactly zero (the zero history of a stream's first block): their output is silence whatever the model says. */
+  private readonly silent: Uint8Array;
   /** Averaged vocals mask, only for a 'backing' stem (its mask is over the vocals, not the mix). */
   private readonly vocRe: Float32Array | null;
   private readonly vocIm: Float32Array | null;
@@ -104,6 +106,7 @@ export class RoformerStream {
     const chain = meta.stems?.[1] === 'backing';
     this.vocRe = chain ? new Float32Array(F * FS) : null;
     this.vocIm = chain ? new Float32Array(F * FS) : null;
+    this.silent = new Uint8Array(F);
     this.ramp = new Float32Array(g.overlap);
     this.tail = new Float32Array(2 * g.overlap * this.stems);
     this.sel = Int32Array.from(meta.sel);
@@ -150,12 +153,15 @@ export class RoformerStream {
         specIm[F * BINS + o] = -0.5 * (re[k] - re[nk]);
       }
       const row = t * fin;
+      let zero = 1;
       for (let j = 0; j < sel.length; j++) {
         const fs = sel[j];
         const o = (fs & 1) * F * BINS + t * BINS + (fs >> 1);
         x[row + 2 * j] = specRe[o];
         x[row + 2 * j + 1] = specIm[o];
+        if (specRe[o] !== 0 || specIm[o] !== 0) zero = 0;
       }
+      this.silent[t] = zero;
     }
   }
 
@@ -171,6 +177,7 @@ export class RoformerStream {
     accRe.fill(0);
     accIm.fill(0);
     for (let t = 0; t < F; t++) {
+      if (this.silent[t]) continue; // exact silence in: Y = X · mask = 0; an fp16 graph can answer NaN there and NaN · 0 would poison the block
       const row = (t * stems + stem) * fin, base = t * FS;
       for (let j = 0; j < sel.length; j++) {
         accRe[base + sel[j]] += m[row + 2 * j];
@@ -183,6 +190,7 @@ export class RoformerStream {
       vocRe.fill(0);
       vocIm.fill(0);
       for (let t = 0; t < F; t++) {
+        if (this.silent[t]) continue;
         const row = t * stems * fin, base = t * FS;
         for (let j = 0; j < sel.length; j++) {
           vocRe[base + sel[j]] += m[row + 2 * j];
