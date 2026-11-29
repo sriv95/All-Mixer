@@ -36,7 +36,7 @@ function tones(n: number): Float32Array {
   return out;
 }
 
-type Policy = 'echo' | 'drop' | 'hold';
+type Policy = 'echo' | 'drop' | 'hold' | 'nan';
 
 /** Stands in for the ML worker: returns each posted block with the true input as the "vocal". */
 class FakePort {
@@ -101,6 +101,8 @@ class FakePort {
         }
       }
       head[1] = start;
+      // A model that returned NaN in its last plane (the backing pair for kara2).
+      if (how === 'nan') data[planesFor(this.g) * block - 7] = NaN;
     }
     this.queue.push({ due: this.now + this.latencyQ, buf });
   }
@@ -359,6 +361,20 @@ describe('SeparatorCore, ML engine and bypass', () => {
     expect(core.engine).toBe('bypass');
     expect(port.posted).toBe(0);
     expect(msgs).toEqual([]);
+  });
+
+  it.each(['mdx', 'kara2'] as const)('%s: one NaN block plays the original mix, counts one miss, and later blocks are audible', (model) => {
+    const r = rig(8, tones, model === 'kara2' ? { ...GEOMETRY.kara2, backing: true } : model);
+    r.port.policy = (k) => (k === 3 ? 'nan' : 'echo');
+    r.core.setActive(true, 'ml');
+    r.run(blocks(7));
+    const all = [r.vL, r.vR, r.iL, r.iR, r.dL, r.kL, r.kR, r.b];
+    for (const a of all) expect(a.every(Number.isFinite)).toBe(true);
+    expect(r.core.stats.misses).toBe(1);
+    const n = r.vL.length;
+    let e = 0;
+    for (let i = n - 8192; i < n; i++) e += (r.vL[i] + r.iL[i]) ** 2;
+    expect(Math.sqrt(e / 8192)).toBeGreaterThan(0.05);
   });
 
   it('3 misses in 10 s switch to bypass for good, once, with reason deadline-miss', () => {

@@ -524,7 +524,12 @@ export class SeparatorCore {
     const e = entry(buf, block, planesFor(this.g));
     const start = e.head[1];
     const rel = start - (this.streamStart + this.base);
-    if (this.streaming && e.head[0] === this.epoch && rel >= 0 && rel % block === 0) {
+    const mine = this.streaming && e.head[0] === this.epoch && rel >= 0 && rel % block === 0;
+    if (mine && !finiteBlock(e.data, planesFor(this.g) * block)) {
+      // A non-finite model output must never reach the audio path (it would latch in the IIR nodes after the worklet):
+      // leave the slot not ready, so this block plays the original mix and counts as one deadline miss.
+      if (this.g.debug) console.info(`[all-mixer ml] [leak] reason=nonfinite-block start=${start}`);
+    } else if (mine) {
       for (let i = 0; i < block; i++) {
         const j = (start + i) & this.mask;
         // The head of the first block lies before the stream (nothing was sent for it): keep it silent.
@@ -578,4 +583,10 @@ export class SeparatorCore {
 
 function entry(buf: ArrayBuffer, block: number, planes: number): PoolEntry {
   return { buf, head: new Float64Array(buf, 0, 2), data: new Float32Array(buf, ML_HEADER_BYTES, planes * block) };
+}
+
+/** True when the first `n` samples are all finite (one pass per accepted block). */
+function finiteBlock(data: Float32Array, n: number): boolean {
+  for (let i = 0; i < n; i++) if (!Number.isFinite(data[i])) return false;
+  return true;
 }

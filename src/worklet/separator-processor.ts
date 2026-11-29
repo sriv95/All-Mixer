@@ -154,6 +154,9 @@ class SeparatorProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < len; i++) {
       oL[i] += tiL[i];
       oR[i] += tiR[i];
+      // Last line of defence: Biquad / DynamicsCompressor nodes after this one keep a NaN forever.
+      if (!Number.isFinite(oL[i])) oL[i] = 0;
+      if (!Number.isFinite(oR[i])) oR[i] = 0;
     }
     this.vg = vg1;
     this.kg = kg1;
