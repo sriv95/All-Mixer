@@ -466,7 +466,7 @@ async function loadSplit(ort: Ort, init: MlWorkerInit, id: 'drums' | 'guitar', i
 }
 
 /** Block loop. Blocks are handled one at a time, in order; stale ones are returned unprocessed. */
-function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null, slackMs = 0, onSlow?: (stepMs: number) => void): void {
+export function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: MlTiming | null, slackMs = 0, onSlow?: (stepMs: number) => void): void {
   const { block } = engine;
   const planes = engine.planes ?? 4;
   const bytes = ML_HEADER_BYTES + planes * block * 4;
@@ -507,6 +507,13 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
       try {
         await engine.process(data);
         if (stall) await stall();
+        let leakInfo = ''; // read the block before back() transfers (detaches) its buffer
+        if (timing) {
+          const v = data.subarray(0, 2 * block); // Vk L, R (the vocal)
+          let bad = 0;
+          for (let i = 0; i < v.length; i++) if (!Number.isFinite(v[i])) bad++;
+          leakInfo = `${rms(v.subarray(0, block))},${bad}`;
+        }
         back(buf, head, start - engine.resultOffset);
         sent = true;
         const tBack = timing || onSlow ? performance.now() : 0;
@@ -514,10 +521,7 @@ function serve(port: MessagePort, engine: BlockEngine, dbg: StallOpts, timing: M
         const line = timing?.block(tBack - tIn, engine.misses?.() ?? 0);
         if (line) console.log(line);
         if (timing) {
-          const v = data.subarray(0, 2 * block); // Vk L, R (the vocal)
-          let bad = 0;
-          for (let i = 0; i < v.length; i++) if (!Number.isFinite(v[i])) bad++;
-          const vr = rms(v.subarray(0, block)), stepMs = tBack - tIn;
+          const [vr, bad] = leakInfo.split(',').map(Number), stepMs = tBack - tIn;
           leak(start, leakReason(vr, mixRms, bad, stepMs, slackMs), ` ratio=${(mixRms > 0 ? vr / mixRms : 0).toFixed(4)} nonfinite=${bad} step=${stepMs.toFixed(0)}ms slack=${slackMs.toFixed(0)}ms`);
         }
         if (engine.afterReply) {
