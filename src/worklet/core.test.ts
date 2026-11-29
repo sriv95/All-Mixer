@@ -95,13 +95,9 @@ class FakePort {
           data[(plane + 1) * block + i] = share * data[block + i];
           plane += 2;
         }
-        if (this.g.backing) {
-          data[plane * block + i] = 0.3 * data[i];
-          data[(plane + 1) * block + i] = 0.3 * data[block + i];
-        }
       }
       head[1] = start;
-      // A model that returned NaN in its last plane (the backing pair for kara2).
+      // A model that returned NaN in its last plane.
       if (how === 'nan') data[planesFor(this.g) * block - 7] = NaN;
     }
     this.queue.push({ due: this.now + this.latencyQ, buf });
@@ -146,9 +142,6 @@ interface Rig {
   aR: number[];
   pL: number[];
   pR: number[];
-  /** Backing singers output. */
-  kL: number[];
-  kR: number[];
   /** Bypass weight per output sample. */
   b: number[];
   q: number;
@@ -178,8 +171,6 @@ function rig(seconds: number, signal: (n: number, seed: number) => Float32Array 
   const ar = new Float32Array(QUANTUM);
   const pl = new Float32Array(QUANTUM);
   const pr = new Float32Array(QUANTUM);
-  const kl = new Float32Array(QUANTUM);
-  const kr = new Float32Array(QUANTUM);
   const r: Rig = {
     core,
     port,
@@ -198,14 +189,12 @@ function rig(seconds: number, signal: (n: number, seed: number) => Float32Array 
     aR: [],
     pL: [],
     pR: [],
-    kL: [],
-    kR: [],
     b: [],
     q: 0,
     run(nq) {
       for (let k = 0; k < nq; k++) {
         const p = r.q * QUANTUM;
-        core.process(sigL.subarray(p, p + QUANTUM), sigR.subarray(p, p + QUANTUM), vl, vr, il, ir, bw, p / SR, [dl, dr, gl, gr, al, ar, pl, pr, kl, kr]);
+        core.process(sigL.subarray(p, p + QUANTUM), sigR.subarray(p, p + QUANTUM), vl, vr, il, ir, bw, p / SR, [dl, dr, gl, gr, al, ar, pl, pr]);
         for (let i = 0; i < QUANTUM; i++) {
           r.vL.push(vl[i]);
           r.vR.push(vr[i]);
@@ -219,8 +208,6 @@ function rig(seconds: number, signal: (n: number, seed: number) => Float32Array 
           r.aR.push(ar[i]);
           r.pL.push(pl[i]);
           r.pR.push(pr[i]);
-          r.kL.push(kl[i]);
-          r.kR.push(kr[i]);
           r.b.push(bw[i]);
         }
         r.q++;
@@ -363,12 +350,12 @@ describe('SeparatorCore, ML engine and bypass', () => {
     expect(msgs).toEqual([]);
   });
 
-  it.each(['mdx', 'kara2'] as const)('%s: one NaN block plays the original mix, counts one miss, and later blocks are audible', (model) => {
-    const r = rig(8, tones, model === 'kara2' ? { ...GEOMETRY.kara2, backing: true } : model);
+  it.each(['mdx', 'duality'] as const)('%s: one NaN block plays the original mix, counts one miss, and later blocks are audible', (model) => {
+    const r = rig(8, tones, model);
     r.port.policy = (k) => (k === 3 ? 'nan' : 'echo');
     r.core.setActive(true, 'ml');
     r.run(blocks(7));
-    const all = [r.vL, r.vR, r.iL, r.iR, r.dL, r.kL, r.kR, r.b];
+    const all = [r.vL, r.vR, r.iL, r.iR, r.dL, r.b];
     for (const a of all) expect(a.every(Number.isFinite)).toBe(true);
     expect(r.core.stats.misses).toBe(1);
     const n = r.vL.length;
@@ -671,7 +658,7 @@ describe('SeparatorCore, hold / release (pause)', () => {
 });
 
 describe('SeparatorCore, RoFormer geometry', () => {
-  const G = GEOMETRY.kara2;
+  const G = GEOMETRY.duality;
   const rblocks = (n: number) => (n * G.block) / QUANTUM; // quanta; block 39690 is not a multiple of 128, so round up
   it('latency stays under 2 s', () => {
     expect(G.latency).toBe(ROF_LATENCY_SAMPLES);
@@ -679,7 +666,7 @@ describe('SeparatorCore, RoFormer geometry', () => {
   });
 
   it('with every block back in time, output is the input delayed by the RoFormer latency (stems sum to it)', () => {
-    const r = rig(14, noise, 'kara2');
+    const r = rig(14, noise, 'duality');
     r.core.setActive(true, 'ml');
     expect(r.core.engine).toBe('ml');
     expect(r.core.latencySamples).toBe(G.latency);
@@ -703,7 +690,7 @@ describe('SeparatorCore, RoFormer geometry', () => {
   });
 
   it('a model change waits for the original mix, then switching back to MDX restores its latency', () => {
-    const r = rig(6, noise, 'kara2');
+    const r = rig(6, noise, 'duality');
     r.core.setActive(true, 'ml');
     r.core.setModel('mdx'); // engine is ml: waits
     expect(r.core.latencySamples).toBe(G.latency);
@@ -844,9 +831,6 @@ describe('SeparatorCore, all-stems model (drums, guitar, bass and piano planes)'
   it('a block buffer has 12 planes, in the order drums, guitar, bass, piano', () => {
     expect(planesFor(allG)).toBe(12);
     expect(planesFor({ bass: true })).toBe(6);
-    expect(planesFor({ backing: true })).toBe(6);
-    expect(planesFor({ ...allG, backing: true })).toBe(14);
-    expect(bufferBytes({ ...allG, backing: true })).toBe(ML_HEADER_BYTES + 14 * allG.block * 4);
     expect(planesFor({ piano: true, drums: true })).toBe(8);
     expect(bufferBytes(allG)).toBe(ML_HEADER_BYTES + 12 * allG.block * 4);
   });
@@ -875,25 +859,5 @@ describe('SeparatorCore, all-stems model (drums, guitar, bass and piano planes)'
     for (let n = D + 2 * allG.block; n < r.aL.length; n++) err = Math.max(err, Math.abs(r.aL[n] - 0.05 * r.sigL[n - D]));
     expect(err).toBeLessThan(1e-6);
     expect([r.dL, r.gL, r.pL].every((a) => a.every((v) => v === 0))).toBe(true);
-  });
-});
-
-describe('SeparatorCore, backing split', () => {
-  const g: MlGeometry = { block: 40 * QUANTUM, resultOffset: 10 * QUANTUM, latency: 81 * QUANTUM, warmupP90Ms: 1, drums: true, backing: true };
-
-  it('the backing pair comes out after the part pairs, delayed like the vocal; without backing it is silent', () => {
-    const r = rig(3, noise, g);
-    expect(r.core.hasBacking).toBe(true);
-    r.core.setActive(true, 'ml');
-    r.run(Math.ceil((3 * SR) / QUANTUM) - 2);
-    const D = g.latency;
-    let err = 0;
-    for (let n = D + 2 * g.block; n < r.kL.length; n++) err = Math.max(err, Math.abs(r.kL[n] - 0.3 * r.sigL[n - D]), Math.abs(r.kR[n] - 0.3 * r.sigR[n - D]));
-    expect(err).toBeLessThan(1e-6);
-    const m = rig(1, noise, 'mdx');
-    m.core.setActive(true, 'ml');
-    m.run(300);
-    expect(m.core.hasBacking).toBe(false);
-    expect(m.kL.every((v) => v === 0)).toBe(true);
   });
 });

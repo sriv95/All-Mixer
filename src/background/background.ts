@@ -22,8 +22,8 @@ function install(id: ModelId): Promise<void> {
   return models.install(id).finally(() => clearInterval(t));
 }
 
-// The dropped High quality model (RoFormer) is replaced by Kim Vocal 2: clean up and reinstall (migrate.ts). Idempotent.
-const migrate = () => void migrateModels(chrome.storage.local, opfsFiles(), install).catch((e) => console.error('[All Mixer!] model migration', e));
+// Removed models (RoFormer, Kim Vocal 2, kara2): clean up their files and records (migrate.ts). Idempotent.
+const migrate = () => void migrateModels(chrome.storage.local, opfsFiles()).catch((e) => console.error('[All Mixer!] model migration', e));
 chrome.runtime.onInstalled.addListener(migrate);
 chrome.runtime.onStartup.addListener(migrate);
 

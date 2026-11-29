@@ -82,11 +82,11 @@ describe('Export section', () => {
   });
 
   it('the audio options start from the live settings and changing them leaves the live settings alone', async () => {
-    await load({ stored: { mode: 'separate', vocalPct: 30, instrumentalPct: 80, masterPct: 200, mlModel: 'kara2' } });
+    await load({ stored: { mode: 'separate', vocalPct: 30, instrumentalPct: 80, masterPct: 200, mlModel: 'duality' } });
     expect(el('export-vocal-value').textContent).toBe('30%');
     expect(el('export-instrumental-value').textContent).toBe('80%');
     expect(el('export-master-value').textContent).toBe('200%');
-    expect(el('export-model').textContent).toContain('Best Karaoke');
+    expect(el('export-model').textContent).toContain('High quality');
     slide('export-vocal', 0);
     choose('export-model', 'mdx');
     await settle();

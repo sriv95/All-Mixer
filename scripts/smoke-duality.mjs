@@ -1,4 +1,4 @@
-// Model menu + High quality (Duality) download and live separation in the real extension, from a local model server.
+// Model menu, a stored kara2 falling back to Default, Default and High quality (Duality) playing live in the real extension, from a local model server.
 // Usage: bun run build && MODEL_DIR=<models-out/hf> node scripts/smoke-duality.mjs [videoId]   (HEADED=1 to watch)
 import path from 'node:path';
 import os from 'node:os';
@@ -11,7 +11,7 @@ const ext = path.join(root, 'dist');
 const modelDir = process.env.MODEL_DIR;
 if (!modelDir) throw new Error('MODEL_DIR=<models-out/hf> required');
 const ID = process.argv[2] || 'dQw4w9WgXcQ';
-const MODEL = process.env.MODEL || 'duality'; // control runs: MODEL=deux|kara2
+const MODEL = process.env.MODEL || 'duality'; // control runs: MODEL=deux|sw
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
@@ -60,7 +60,7 @@ ws.onmessage = (ev) => {
 send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
 const stall = process.env.STALL_MS ? { 'debug.mlStallMs': Number(process.env.STALL_MS), 'debug.mlStallAfterMs': Number(process.env.STALL_AFTER_MS || 20000) } : {}; // forced-stall QA
-await sw.evaluate((s) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8765', 'debug.mlTiming': true, ...s }), stall);
+await sw.evaluate((s) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8765', 'debug.mlTiming': true, mode: 'separate', mlModel: 'kara2', ...s }), stall);
 const page = await ctx.newPage();
 await page.goto(`https://www.youtube.com/watch?v=${ID}`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#movie_player video', { timeout: 30000 });
@@ -77,13 +77,22 @@ await popup.click('#advanced-toggle');
 await popup.click('#ml-model');
 await sleep(500);
 const order = await popup.$$eval('#ml-model-list [role=option] > span > span:first-child', (els) => els.map((e) => e.textContent));
-check('(1) menu order', order.join('|') === 'Fast (Default)|Best Karaoke|High quality|Best Vocal|Best Instrumental', order.join(' / '));
+check('(1) menu order', order.join('|') === 'Fast (Default)|High quality|Best Vocal|Best Instrumental', order.join(' / '));
+check('(a) menu has no Best Karaoke', !order.some((o) => /karaoke/i.test(o)), order.join(' / '));
 
 const pick = async (v) => { if ((await popup.getAttribute('#ml-model', 'aria-expanded')) !== 'true') await popup.$eval('#ml-model', (e) => e.click()); await sleep(500); await popup.$eval(`#ml-model-option-${v}`, (e) => e.click()); await sleep(1200); };
-await pick('kara2');
-check('(3a) Best Karaoke: Backing vocal visible', await popup.locator('#backing').isVisible());
-await pick(MODEL);
-if (MODEL === 'duality') check('(3b) High quality: Backing vocal hidden', (await popup.locator('#backing').count()) === 0 || !(await popup.locator('#backing').isVisible()));
+// (b) a profile that stored mlModel 'kara2' (set above, before the page loaded) must load and play on Default (mdx)
+const statusNow = () => sw.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'get-status' }), tabId);
+const stored = await sw.evaluate(() => chrome.storage.local.get('mlModel'));
+log('stored mlModel after load', JSON.stringify(stored));
+check('(b) stored kara2 shows Default in the menu', /Fast \(Default\)/.test(await popup.locator('#ml-model').innerText()), await popup.locator('#ml-model').innerText());
+await page.evaluate(() => document.querySelector('video').play().catch(() => {}));
+let d;
+for (let i = 0; i < 120; i++) { d = await statusNow(); if (d?.separation?.state === 'on' || d?.separation?.state === 'error') break; await sleep(1000); }
+await sleep(8000); d = await statusNow();
+check('(b)(c) Default plays (stored kara2 falls back)', d?.separation?.state === 'on' && !d.separation.error && Number.isFinite(d.separation.latency?.processingMs), JSON.stringify(d?.separation));
+
+await pick(MODEL); // (c) High quality (duality) plays in the checks below
 
 if (process.env.MAX_DELAY) { // the probe judges the GPU against the Delay limit: raise it to the model's maximum
   await popup.$eval('#ml-delay', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, e.max); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_FORMAT, MODEL_LABEL, VOCAL_MODEL_IDS, hasBackingSplit, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
+import { MODEL_FORMAT, MODEL_LABEL, VOCAL_MODEL_IDS, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
 
-const files = { 'kara2.onnx': 100, 'kara2-meta.json': 10 };
+const files = { 'duality.onnx': 100, 'duality-meta.json': 10 };
 const inst = (version: number, format = MODEL_FORMAT): InstalledModel => ({ format, version, files });
 const remote = (version: number, format = MODEL_FORMAT): RemoteRecord => ({ format, version, files, checkedAt: 0 });
 const prog = (p: Partial<Progress>): Progress => ({ phase: 'downloading', version: 2, done: 5, total: 110, at: 1000, ...p });
@@ -10,9 +10,9 @@ const dfiles = { 'deux.onnx': 200, 'deux-meta.json': 10 };
 
 describe('parseManifest', () => {
   it('accepts a valid manifest with one or two models', () => {
-    const kara2 = { format: 1, version: 2, files };
-    expect(parseManifest({ format: 1, models: { kara2: { version: 2, files } } })).toEqual({ kara2 });
-    expect(parseManifest({ format: 1, models: { kara2: { version: 2, files }, deux: { version: 1, files: dfiles }, other: { version: 1, files } } })).toEqual({ kara2, deux: { format: 1, version: 1, files: dfiles } });
+    const duality = { format: 1, version: 2, files };
+    expect(parseManifest({ format: 1, models: { duality: { version: 2, files } } })).toEqual({ duality });
+    expect(parseManifest({ format: 1, models: { duality: { version: 2, files }, deux: { version: 1, files: dfiles }, other: { version: 1, files } } })).toEqual({ duality, deux: { format: 1, version: 1, files: dfiles } });
   });
   it('the drum model is a single file, with no STFT metadata', () => {
     expect(modelFileNames('drums')).toEqual(['drums.onnx']);
@@ -30,32 +30,30 @@ describe('parseManifest', () => {
   });
   it('the all-stems model is a Model menu entry with the RoFormer files, and the menu names are Best Vocal and Best Instrumental', () => {
     expect(modelFileNames('sw')).toEqual(['sw.onnx', 'sw-meta.json']);
-    expect(VOCAL_MODEL_IDS).toEqual(['kara2', 'duality', 'deux', 'sw']);
+    expect(VOCAL_MODEL_IDS).toEqual(['duality', 'deux', 'sw']);
     expect(modelFileNames('duality')).toEqual(['duality.onnx', 'duality-meta.json']);
-    expect(hasBackingSplit('kara2')).toBe(true);
-    expect(hasBackingSplit('duality')).toBe(false);
-    expect(MODEL_LABEL).toMatchObject({ kara2: 'Best Karaoke', duality: 'High quality', deux: 'Best Vocal', sw: 'Best Instrumental' });
+    expect(MODEL_LABEL).toMatchObject({ duality: 'High quality', deux: 'Best Vocal', sw: 'Best Instrumental' });
     const sw = { 'sw.onnx': 359, 'sw-meta.json': 13 };
     expect(parseManifest({ format: 2, models: { sw: { version: 1, files: sw } } })).toEqual({ sw: { format: 2, version: 1, files: sw } });
   });
   it('drops a bad model entry but keeps the good ones', () => {
-    expect(parseManifest({ format: 1, models: { kara2: { version: 0, files }, deux: { version: 1, files: dfiles } } })).toEqual({ deux: { format: 1, version: 1, files: dfiles } });
+    expect(parseManifest({ format: 1, models: { duality: { version: 0, files }, deux: { version: 1, files: dfiles } } })).toEqual({ deux: { format: 1, version: 1, files: dfiles } });
     expect(parseManifest({ format: 1, models: { deux: { version: 1, files } } })).toBeNull(); // files of another model
   });
   it('rejects missing files, bad sizes and non-objects', () => {
     expect(parseManifest(null)).toBeNull();
-    expect(parseManifest({ format: 1, models: { kara2: { version: 1, files: { 'kara2.onnx': 1 } } } })).toBeNull();
-    expect(parseManifest({ format: 1, models: { kara2: { version: 1, files: { ...files, 'kara2.onnx': -1 } } } })).toBeNull();
-    expect(parseManifest({ models: { kara2: { version: 1, files } } })).toBeNull();
+    expect(parseManifest({ format: 1, models: { duality: { version: 1, files: { 'duality.onnx': 1 } } } })).toBeNull();
+    expect(parseManifest({ format: 1, models: { duality: { version: 1, files: { ...files, 'duality.onnx': -1 } } } })).toBeNull();
+    expect(parseManifest({ models: { duality: { version: 1, files } } })).toBeNull();
     expect(parseManifest({ format: 1, version: 1, files })).toBeNull(); // the old single-model shape
   });
 });
 
 describe('manifest with the legacy roformer entry', () => {
   const rof = { 'roformer.onnx': 460772871, 'roformer-meta.json': 19685 };
-  const manifest = { format: 2, models: { kara2: { version: 1, files }, roformer: { version: 2, files: rof } } };
-  it('the new client gets kara2 and ignores roformer', () => {
-    expect(Object.keys(parseManifest(manifest) ?? {})).toEqual(['kara2']);
+  const manifest = { format: 2, models: { duality: { version: 1, files }, roformer: { version: 2, files: rof } } };
+  it('the new client gets duality and ignores roformer', () => {
+    expect(Object.keys(parseManifest(manifest) ?? {})).toEqual(['duality']);
   });
   it('a released client (main: roformer in MODEL_IDS, same loop) still gets roformer', () => {
     const m = manifest.models as Record<string, { version: number; files: Record<string, number> }>;

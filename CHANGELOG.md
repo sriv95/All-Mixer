@@ -8,16 +8,15 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ## [Unreleased]
 
-### Added
-
-- **Backing vocal slider and Karaoke+Backing preset (Best Karaoke model).** Turn the backing singers up or down on their own, or remove only the lead voice.
-
 ### Changed
 
 - **The Default model is now called Fast (Default).** Nothing else changes: it is still built in and still the one selected at first.
 - **New High quality model (Duality) for clearer vocal removal.** It downloads once when you pick it.
 - **Fast (Default) was retrained on Deux teacher targets** (+3.2 dB SDR at the 3 s gate vs the original), and **High quality (Duality) was fine-tuned on Deux teacher targets.** Both separate vocals more cleanly.
-- **The previous High quality model is now called Best Karaoke** and keeps the backing vocal slider. If you had it selected, it stays selected.
+
+### Removed
+
+- **Best Karaoke is removed.** It leaked the full mix in some chunks on some GPUs (seen on an RTX 3060 Ti) and its quality was low. If you had it selected, you now get Default. The backing vocal split and the Backing slider are gone with it.
 
 ## [1.2.0] - 2026-11-18
 

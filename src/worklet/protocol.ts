@@ -52,7 +52,6 @@ export const ML_LATENCY_SAMPLES = ML_ALGO_SAMPLES + ML_SLACK_SAMPLES + ML_QUANTU
 
 /** Gain AudioParams (linear, 0–6 = 0–600 %). */
 export const PARAM_VOCAL = 'vocalGain';
-export const PARAM_BACKING = 'backingGain';
 export const PARAM_INSTRUMENTAL = 'instrumentalGain';
 /** Split instrumental: the drums and the rest of the instrumental, each a gain on top of the instrumental one. */
 export const PARAM_DRUMS = 'drumsGain';
@@ -97,10 +96,10 @@ export type FromWorklet =
   | { type: 'audible' };
 
 /**
- * Block buffers on the ML port: [epoch f64, start f64, then f32 × block × planes] (4 planes, 2 more for each of the drum and guitar stages, bass, piano, and 2 for the backing stem).
+ * Block buffers on the ML port: [epoch f64, start f64, then f32 × block × planes] (4 planes, 2 more for each of the drum and guitar stages, bass, piano).
  * The worklet sends input L, R at `start`. The worker sends the same buffer back with
  * "vocal for the instrumental" L, R (the Karaoke instrumental is x − this) followed by the MDX vocal
- * L, R (A cappella) and, with the drum stage, the drums L, R, then with the guitar stage the guitar L, R (parts of the instrumental), and, after all of those, with a backing split (hasBackingSplit) the backing singers L, R (a part of the vocal), and `start` moved back by
+ * L, R (A cappella) and, with the drum stage, the drums L, R, then with the guitar stage the guitar L, R (parts of the instrumental), and `start` moved back by
  * the geometry's resultOffset, or `start` = −1 when it has no result.
  * Buffers are transferred both ways, so the pool is reused without allocation.
  */
@@ -119,16 +118,15 @@ export const ML_WARMUP_P90_MS = (ML_SLACK_SAMPLES / ML_SAMPLE_RATE) * 1000 / 1.5
 /**
  * ML models the engine can run. 'mdx' is the shipped MDX-Net 9482 + Spleeter pipeline. The others are Mel-Band
  * RoFormers (fp16), downloaded on request (src/shared/model-store.ts ModelId): one big model each, no Spleeter mask,
- * short chunks so they fit the delay. 'kara2' = the fine-tuned kara2 (menu: Best Karaoke),
- * 'deux' = becruily's 2-stem model, vocal stem (menu: Best Vocal, needs a good GPU). 'sw' = BS-RoFormer SW, one pass for
+ * short chunks so they fit the delay. 'deux' = becruily's 2-stem model, vocal stem (menu: Best Vocal, needs a good GPU). 'sw' = BS-RoFormer SW, one pass for
  * six stems (vocals, drums, bass, guitar, piano, other; menu: Best Instrumental): it replaces the vocal model and the
  * split stages, and its reply carries the drums, guitar, bass and piano planes.
  */
-export type MlModel = 'mdx' | 'kara2' | 'duality' | 'deux' | 'sw';
+export type MlModel = 'mdx' | 'duality' | 'deux' | 'sw';
 /** Which GPU the ML worker asks WebGPU for. Chrome cannot list adapters, only prefer one: 'auto' leaves the choice to the browser. */
 export type GpuPreference = 'auto' | 'high-performance' | 'low-power';
 export const GPU_PREFERENCES: readonly GpuPreference[] = ['auto', 'high-performance', 'low-power'];
-export const ML_MODELS: readonly MlModel[] = ['mdx', 'kara2', 'duality', 'deux', 'sw'];
+export const ML_MODELS: readonly MlModel[] = ['mdx', 'duality', 'deux', 'sw'];
 
 /** Block geometry of one model: what the worklet, the worker and the delay math must agree on. */
 export interface MlGeometry {
@@ -148,8 +146,6 @@ export interface MlGeometry {
   bass?: boolean;
   piano?: boolean;
   /** Block buffers in the worklet's pool (default 4): more when a stage run stops the worker for several blocks (rof-plan.ts poolFor). */
-  /** Backing split (kara2's second mask): two more planes, the backing singers' stem, after all the PARTS planes. */
-  backing?: boolean;
   pool?: number;
   /** Debug (the ML timing flag): log `[leak]` lines on a deadline miss. */
   debug?: boolean;
@@ -179,8 +175,7 @@ const ROF_GEOMETRY: MlGeometry = {
 
 export const GEOMETRY: Readonly<Record<MlModel, MlGeometry>> = {
   mdx: { block: ML_BLOCK, resultOffset: ML_RESULT_OFFSET, latency: ML_LATENCY_SAMPLES, warmupP90Ms: ML_WARMUP_P90_MS },
-  kara2: ROF_GEOMETRY, // placeholder until the worker's plan arrives with `ready`
-  duality: ROF_GEOMETRY,
+  duality: ROF_GEOMETRY, // placeholder until the worker's plan arrives with `ready`
   deux: ROF_GEOMETRY,
   sw: ROF_GEOMETRY,
 };
@@ -188,8 +183,8 @@ export const GEOMETRY: Readonly<Record<MlModel, MlGeometry>> = {
 /** The parts of the instrumental a stage or the all-stems model can take out, in the order of the reply planes after the vocal ones. */
 export const PARTS = ['drums', 'guitar', 'bass', 'piano'] as const;
 
-/** Planes of a block buffer: input / Vk L, R, vocal L, R, then a pair for each of the PARTS that is on (drums, guitar, bass, piano), then the backing pair if `backing`. */
-export const planesFor = (g: Pick<MlGeometry, (typeof PARTS)[number] | 'backing'>): number => 4 + 2 * PARTS.filter((p) => g[p]).length + (g.backing ? 2 : 0);
+/** Planes of a block buffer: input / Vk L, R, vocal L, R, then a pair for each of the PARTS that is on (drums, guitar, bass, piano). */
+export const planesFor = (g: Pick<MlGeometry, (typeof PARTS)[number]>): number => 4 + 2 * PARTS.filter((p) => g[p]).length;
 export const bufferBytes = (g: MlGeometry): number => ML_HEADER_BYTES + planesFor(g) * g.block * 4;
 
 export type ToMlWorker = { type: 'dispose' };

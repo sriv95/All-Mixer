@@ -18,8 +18,6 @@ export interface StemSlice {
   vk?: Pair;
   /** The vocal (A cappella). */
   vocal?: Pair;
-  /** The backing singers (a part of the vocal; the lead is vocal − backing), with a backing-split model. */
-  backing?: Pair;
   /** Parts of the instrumental the model took out. */
   parts?: Partial<Record<Part, Pair>>;
 }
@@ -58,8 +56,7 @@ export function mixSlice(options: Pick<ExportOptions, 'tracks' | 'audio'>, s: St
     for (let i = 0; i < n; i++) {
       const instr = s.dry[c][i] - s.vk[c][i];
       const v = s.vocal[c][i];
-      const k = s.backing?.[c][i];
-      const voice = k === undefined ? g.vocal * v : g.vocal * (v - k) + g.backing * k;
+      const voice = g.vocal * v;
       let rest = instr;
       let partsSum = 0;
       for (const p of parts) {
@@ -106,7 +103,6 @@ export function stemsOfSlice(audio: Pick<MixerSettings, 'mlModel' | 'splitInstru
     }
   }
   out.vocals = s.vocal;
-  if (s.backing) out.backing = s.backing;
   for (const p of parts) out[p] = s.parts![p]!;
   out[parts.length ? 'others' : 'instrumental'] = rest;
   return out;

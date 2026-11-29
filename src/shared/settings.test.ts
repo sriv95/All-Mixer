@@ -25,7 +25,6 @@ describe('normalizeSettings', () => {
       mode: 'separate',
       masterPct: 600,
       vocalPct: 0,
-      backingPct: 100,
       instrumentalPct: 100,
       mlModel: 'mdx',
       splitInstrumental: false,
@@ -65,9 +64,9 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ gpu: 'nvidia' }).gpu).toBe('auto');
   });
   it('keeps a known ML model and falls back to mdx otherwise', () => {
-    expect(normalizeSettings({ mlModel: 'roformer' }).mlModel).toBe('kara2');
-    expect(normalizeSettings({ mlModel: 'kim2' }).mlModel).toBe('kara2'); // the dropped High quality ids follow kara2
-    for (const m of ['kara2', 'deux']) expect(normalizeSettings({ mlModel: m }).mlModel).toBe(m);
+    for (const m of ['roformer', 'kim2', 'kara2']) expect(normalizeSettings({ mlModel: m }).mlModel).toBe('mdx'); // removed models fall back to Default
+    expect('backingPct' in normalizeSettings({ backingPct: 40 })).toBe(false); // the removed Backing level is dropped
+    for (const m of ['duality', 'deux']) expect(normalizeSettings({ mlModel: m }).mlModel).toBe(m);
     expect(normalizeSettings({ mlModel: 'kim' }).mlModel).toBe('mdx');
     expect(normalizeSettings({ mlModel: 'mdx' }).mlModel).toBe('mdx');
     expect(normalizeSettings({ mlModel: 'nope' }).mlModel).toBe('mdx');
@@ -81,12 +80,12 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ mlDelayS: 'x' }).mlDelayS).toBe(2);
     expect(normalizeSettings({}).mlDelayS).toBe(2);
     expect('mlAuto' in normalizeSettings({ mlAuto: true })).toBe(false); // the removed Auto setting is dropped
-    expect(mlDelayMsFor(normalizeSettings({ mlDelayS: 6, mlModel: 'kara2' }))).toBe(6000);
+    expect(mlDelayMsFor(normalizeSettings({ mlDelayS: 6, mlModel: 'duality' }))).toBe(6000);
   });
   it('the delay limit in use is the stored value within the selected model range, which is not rewritten', () => {
     expect(clampDelayS(9, 'mdx')).toBe(4);
-    expect(clampDelayS(1, 'kara2')).toBe(3);
-    expect(clampDelayS(99, 'kara2')).toBe(8);
+    expect(clampDelayS(1, 'duality')).toBe(3);
+    expect(clampDelayS(99, 'duality')).toBe(10);
     expect(clampDelayS(2, 'deux')).toBe(3);
     expect(clampDelayS(99, 'sw')).toBe(10);
     const stored = normalizeSettings({ mlModel: 'mdx', mlDelayS: 2 });
@@ -98,10 +97,6 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({}).splitInstrumental).toBe(false);
     expect(normalizeSettings({ splitInstrumental: true }).splitInstrumental).toBe(true);
     for (const v of ['true', 1, null]) expect(normalizeSettings({ splitInstrumental: v }).splitInstrumental).toBe(false);
-    expect(normalizeSettings({}).backingPct).toBe(100);
-    expect(normalizeSettings({ backingPct: 40 }).backingPct).toBe(40);
-    expect(normalizeSettings({ backingPct: 900 }).backingPct).toBe(100);
-    expect(normalizeSettings({ backingPct: 'x' }).backingPct).toBe(100);
     expect(normalizeSettings({ drumsPct: 0, othersPct: 900 })).toMatchObject({ drumsPct: 0, othersPct: 100 });
     expect(normalizeSettings({ drumsPct: 'x', othersPct: undefined })).toMatchObject({ drumsPct: 100, othersPct: 100 });
   });
@@ -138,7 +133,6 @@ describe('separationFor', () => {
     expect(separationFor({ ...DEFAULT_SETTINGS, mode: 'separate', vocalPct: 0, instrumentalPct: 80 })).toEqual({
       on: true,
       vocal: 0,
-      backing: 1,
       instrumental: 0.8,
       drums: 1,
       guitar: 1,

@@ -322,12 +322,6 @@ SOFTWARE.
    The full Apache 2.0 text is in section 2 above.
    Changes: exported to ONNX (spike/duality/export_teacher.py) and converted to fp16; the original checkpoint is not redistributed.
 ================================================================
-9. kara2 (Best Karaoke model; student distilled from Duality, published by musetric)
-   musetric, "mel-band-roformer-duality-kara2-student", huggingface.co/musetric/mel-band-roformer-duality-kara2-student.
-   Licence: Apache License 2.0, as stated on the model card (checked 2026-11-22). The full Apache 2.0 text is in section 2 above.
-   Its vocals are distilled from Duality (section 8); its backing split is distilled from UVR MDX-Net KARA 2 (licence of KARA 2 not checked here).
-   Changes: fine-tuned and converted to fp16 for the app.
-================================================================
 
 Export section (MP3 / MP4 export, loaded from export/engine.js only when an export starts)
 ================================================================

@@ -239,10 +239,11 @@ describe('popup', () => {
     const key = (k: string) => trigger().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
     it('shows the stored model and sends a change', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2' } });
-      expect(trigger().textContent).toMatch(/Best Karaoke/);
-      expect(values()).toEqual(['mdx', 'kara2', 'duality', 'deux', 'sw']);
-      expect(el('ml-model-option-kara2').getAttribute('aria-selected')).toBe('true');
+      await load({ stored: { mode: 'separate', mlModel: 'duality' } });
+      expect(trigger().textContent).toMatch(/High quality/);
+      expect(trigger().textContent).not.toMatch(/Best Karaoke/);
+      expect(values()).toEqual(['mdx', 'duality', 'deux', 'sw']);
+      expect(el('ml-model-option-duality').getAttribute('aria-selected')).toBe('true');
       choose('ml-model', 'mdx');
       await settle();
       expect(sent().at(-1).settings.mlModel).toBe('mdx');
@@ -277,10 +278,10 @@ describe('popup', () => {
       await settle();
       key('ArrowDown');
       await settle();
-      expect(trigger().getAttribute('aria-activedescendant')).toBe('ml-model-option-kara2');
+      expect(trigger().getAttribute('aria-activedescendant')).toBe('ml-model-option-duality');
       trigger().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
       await settle();
-      expect(sent().at(-1).settings.mlModel).toBe('kara2');
+      expect(sent().at(-1).settings.mlModel).toBe('duality');
     });
   });
   describe('advanced section', () => {
@@ -308,11 +309,11 @@ describe('popup', () => {
     it('is shown for every model, as a slider in 1 s steps whose range follows the model', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'mdx' } });
       expect(has('chunk-row')).toBe(true);
-      choose('ml-model', 'kara2');
+      choose('ml-model', 'duality');
       await settle();
       expect(has('chunk-row')).toBe(true);
       const slider = el<HTMLInputElement>('ml-delay');
-      expect([slider.min, slider.max, slider.step, slider.value]).toEqual(['3', '8', '1', '3']);
+      expect([slider.min, slider.max, slider.step, slider.value]).toEqual(['3', '10', '1', '3']);
       expect(slider.disabled).toBe(false);
       expect(el<HTMLOutputElement>('ml-delay-value').value).toBe('3 s');
       choose('ml-model', 'deux');
@@ -325,7 +326,7 @@ describe('popup', () => {
     });
 
     it('dragging only moves the label; Apply sends the delay limit once', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2', mlDelayS: 4 } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality', mlDelayS: 4 } });
       const before = sent().length;
       input('ml-delay', '7');
       await settle();
@@ -341,7 +342,7 @@ describe('popup', () => {
   });
 
   describe('model download', () => {
-    const files = { 'kara2.onnx': 100 * 2 ** 20, 'kara2-meta.json': 1000 };
+    const files = { 'duality.onnx': 100 * 2 ** 20, 'duality-meta.json': 1000 };
     const dfiles = { 'deux.onnx': 50 * 2 ** 20, 'deux-meta.json': 1000 };
     const remote = (version: number, f: Record<string, number> = files) => ({ format: MODEL_FORMAT, version, files: f, checkedAt: 0 });
     const installedV1 = { format: MODEL_FORMAT, version: 1, files };
@@ -349,20 +350,20 @@ describe('popup', () => {
     it('is hidden for the default model and shown for a downloadable one', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'mdx' } });
       expect(has('model-row')).toBe(false);
-      choose('ml-model', 'kara2');
+      choose('ml-model', 'duality');
       await settle();
       expect(has('model-row')).toBe(true);
     });
 
     it('offers a download when the model is missing and asks the background to install that model', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2' }, local: { 'modelRemote.kara2': remote(1) } });
-      expect(el('model-text').textContent).toMatch(/Best Karaoke is a one-time download \(100 MB\)/);
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality': remote(1) } });
+      expect(el('model-text').textContent).toMatch(/High quality is a one-time download \(100 MB\)/);
       el<HTMLButtonElement>('model-btn').click();
-      expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'kara2' });
+      expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'duality' });
     });
 
     it('shows the state of the selected model (Best Vocal = deux)', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelInstalled.kara2': installedV1, 'modelRemote.deux': remote(1, dfiles) } });
+      await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.deux': remote(1, dfiles) } });
       expect(el('model-text').textContent).toMatch(/Best Vocal is a one-time download \(50 MB\)/);
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'deux' });
@@ -375,8 +376,8 @@ describe('popup', () => {
 
     it('shows download progress without a button', async () => {
       await load({
-        stored: { mode: 'separate', mlModel: 'kara2' },
-        local: { 'modelRemote.kara2': remote(1), 'modelProgress.kara2': { phase: 'downloading', version: 1, done: 50 * 2 ** 20, total: 100 * 2 ** 20, at: Date.now() } },
+        stored: { mode: 'separate', mlModel: 'duality' },
+        local: { 'modelRemote.duality': remote(1), 'modelProgress.duality': { phase: 'downloading', version: 1, done: 50 * 2 ** 20, total: 100 * 2 ** 20, at: Date.now() } },
       });
       expect(el('model-text').textContent).toMatch(/Downloading… 50% \(50 MB of 100 MB\)/);
       expect(has('model-btn')).toBe(false);
@@ -385,20 +386,20 @@ describe('popup', () => {
     });
 
     it('shows no progress bar when nothing is downloading', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2' }, local: { 'modelRemote.kara2': remote(1) } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality': remote(1) } });
       expect(el('model-row').querySelector('[role=progressbar]')).toBeNull();
     });
 
     it('shows an update button even when the default model is selected', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'mdx' }, local: { 'modelInstalled.kara2': installedV1, 'modelRemote.kara2': remote(2) } });
+      await load({ stored: { mode: 'separate', mlModel: 'mdx' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.duality': remote(2) } });
       expect(has('model-row')).toBe(true);
-      expect(el('model-text').textContent).toMatch(/Update available: Best Karaoke model v2/);
+      expect(el('model-text').textContent).toMatch(/Update available: High quality model v2/);
       expect(el('model-btn').textContent).toBe('Update');
     });
 
     it('says installed when up to date', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2' }, local: { 'modelInstalled.kara2': installedV1, 'modelRemote.kara2': remote(1) } });
-      expect(el('model-text').textContent).toBe('Best Karaoke model v1 installed.');
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.duality': remote(1) } });
+      expect(el('model-text').textContent).toBe('High quality model v1 installed.');
       expect(has('model-btn')).toBe(false);
       expect(el('model-uninstall').textContent).toBe('Uninstall model');
     });
@@ -429,7 +430,7 @@ describe('popup', () => {
     });
 
     it('the switch sends the setting and leaves the delay limit alone', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'kara2', mlDelayS: 3 } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality', mlDelayS: 3 } });
       el('split-on').click();
       await settle();
       expect(sent().at(-1).settings).toMatchObject({ splitInstrumental: true, mlDelayS: 3 });
@@ -726,28 +727,10 @@ describe('popup', () => {
       expect(pressed()).toEqual([id]);
     });
 
-    it('backing slider and Karaoke+Backing preset exist only for backing-split models', async () => {
+    it('has no backing slider and no Karaoke+Backing preset', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'mdx' } });
       expect(has('backing')).toBe(false);
       expect([...document.querySelectorAll('.presets button')].map((b) => b.id)).toEqual(['preset-karaoke', 'preset-half-karaoke', 'preset-acappella', 'preset-reset']);
-      expect(el('preset-reset').parentElement?.classList.contains('col-span-2')).toBe(false);
-      expect(has('preset-karaoke-backing')).toBe(false);
-      await load({ stored: { mode: 'separate', mlModel: 'kara2', vocalPct: 70, backingPct: 70 } });
-      expect(has('backing')).toBe(true);
-      expect([...document.querySelectorAll('.presets button')].map((b) => b.id)).toEqual(['preset-karaoke', 'preset-karaoke-backing', 'preset-half-karaoke', 'preset-acappella', 'preset-reset']);
-      expect(el('preset-reset').parentElement?.classList.contains('col-span-2')).toBe(true);
-      el('preset-karaoke').click();
-      await settle();
-      expect(sent().at(-1).settings).toMatchObject({ vocalPct: 0, backingPct: 0 });
-      el('preset-karaoke-backing').click();
-      await settle();
-      expect(sent().at(-1).settings).toMatchObject({ vocalPct: 0, backingPct: 100, instrumentalPct: 100 });
-      expect(pressed()).toEqual(['preset-karaoke-backing']);
-      el('preset-half-karaoke').click();
-      await settle();
-      expect(sent().at(-1).settings).toMatchObject({ vocalPct: 50, backingPct: 50 });
-      await drag('backing', '30');
-      expect(sent().at(-1).settings.backingPct).toBe(30);
     });
 
     it('the Reset preset also puts Drums and Others back to 100%', async () => {

@@ -49,7 +49,7 @@ export function withStages(inner: BlockEngine, stages: readonly StageRun[]): Blo
   const H = inner.block, Ro = inner.resultOffset;
   const lag = stages.reduce((m, s) => Math.max(m, s.stage.lag), 0);
   const xL = new Float32Array(CAP), xR = new Float32Array(CAP); // input, by input sample
-  const P = inner.planes ?? 4; // the inner engine's planes: Vk L, R, vocal L, R, then extras (the backing pair) that go after the stage planes
+  const P = inner.planes ?? 4; // the inner engine's planes: Vk L, R, vocal L, R, then extras that go after the stage planes
   const planes = Array.from({ length: P }, () => new Float32Array(CAP)); // by result sample u
   const instL = new Float32Array(H), instR = new Float32Array(H);
   let n = 0; // result samples so far: block m covers u in [m·H, (m + 1)·H)
