@@ -27,6 +27,7 @@
     "eslint": "^10.12.0",
     "globals": "^17.13.0",
     "happy-dom": "^20.14.5",
+    "playwright-core": "^1.65.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0",
     "typescript-eslint": "^8.71.0",

@@ -1,5 +1,5 @@
 // Drives real Chrome with the unpacked dist/ and checks per-site Separate settings.
-// Usage: node per-site.mjs <dist-dir> [evidence-dir]   (needs playwright-core, see SKILL.md: PW_MODULES)
+// Usage: node per-site.mjs <dist-dir> [evidence-dir]   (playwright-core is a devDependency; PW_MODULES optionally overrides where it loads from)
 // Prints one PASS/FAIL line per step with the value read. Exit 1 if any step fails.
 import http from 'node:http';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 const dist = resolve(process.argv[2] ?? 'dist');
 const evidence = resolve(process.argv[3] ?? join(tmpdir(), 'verify-extension-evidence'));
 mkdirSync(evidence, { recursive: true });
-const require = createRequire((process.env.PW_MODULES ?? process.cwd()) + '/');
+const require = createRequire((process.env.PW_MODULES ?? new URL('../../', import.meta.url).pathname) + '/');
 const { chromium } = require('playwright-core');
 
 // One throwaway server on a free port. localhost and 127.0.0.1 are two hostnames for the extension.

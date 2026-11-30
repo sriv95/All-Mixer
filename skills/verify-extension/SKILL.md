@@ -10,8 +10,8 @@ The popup, the background service worker and `chrome.storage` only behave for re
 ## Launch
 
 1. Build: `bun run build` (about 1 minute, writes `dist/`). It needs `public/ml/vocals.onnx` and `mdx.onnx`.
-2. Playwright is not a repo dependency. Install it outside the repo: `npm i --prefix <scratch>/pw playwright-core`, then pass `PW_MODULES=<scratch>/pw`. The browser is the Playwright "chromium" build in `~/Library/Caches/ms-playwright` (run `npx playwright-core install chromium` if missing).
-3. Run: `PW_MODULES=<scratch>/pw node skills/verify-extension/per-site.mjs dist <evidence-dir>`.
+2. Playwright is a devDependency (`playwright-core`). Run `bun install`, then install the browser once: `bunx playwright-core install chromium`. It goes to `~/Library/Caches/ms-playwright`. Set `PW_MODULES=<dir with node_modules>` only to load Playwright from somewhere else.
+3. Run: `node skills/verify-extension/per-site.mjs dist <evidence-dir>`.
 
 The script starts its own server on a free port bound to 127.0.0.1, and a fresh temp Chrome profile. The two hostnames are `localhost` and `127.0.0.1`. Both match the content script (`http://*/*`).
 
