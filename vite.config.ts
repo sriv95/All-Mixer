@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
-import { buildTarget, define, FIREFOX, outDir } from './vite.target';
+import { buildTarget, outDir } from './vite.target';
 
 // ML engine assets (SRI-24, SRI-117): the models are fetched at build time (public/ml/vocals.onnx + mdx.onnx, copied by
 // publicDir; the "Best quality" RoFormer is not packed, the user downloads it: src/background/model-manager.ts) and ORT's WebGPU wasm is copied next to the worker, which loads it by URL.
@@ -24,7 +24,7 @@ function mlAssets(): Plugin {
   };
 }
 
-// package.json is the single source of the version (SRI-73): stamp it into the built manifest.json (dist/, or dist-firefox/ merged with manifest.firefox.json).
+// package.json is the single source of the version (SRI-73): stamp it into the built manifest.json (dist/).
 function manifestVersion(): Plugin {
   return {
     name: 'all-mixer-manifest-version',
@@ -35,11 +35,6 @@ function manifestVersion(): Plugin {
       }
       const file = resolve(outDir, 'manifest.json');
       const manifest = JSON.parse(readFileSync(file, 'utf8'));
-      if (FIREFOX) {
-        // Shallow overlay; null deletes the key.
-        const overlay = JSON.parse(readFileSync(resolve(import.meta.dirname, 'manifest.firefox.json'), 'utf8'));
-        for (const [k, v] of Object.entries(overlay)) { if (v === null) delete manifest[k]; else manifest[k] = v; }
-      }
       manifest.version = version;
       writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
     },
@@ -52,7 +47,6 @@ function manifestVersion(): Plugin {
 export default defineConfig({
   root: 'src',
   publicDir: resolve(import.meta.dirname, 'public'),
-  define,
   plugins: [tailwindcss(), mlAssets(), manifestVersion()],
   worker: { format: 'es', rollupOptions: { output: { entryFileNames: 'ml/[name].js', chunkFileNames: 'ml/[name]-[hash].js' } } },
   build: {

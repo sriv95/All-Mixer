@@ -148,7 +148,7 @@ export class OfflineSeparator {
       this.fail(new Error('the model failed on a block'));
     } else {
       const B = this.block;
-      // Copy with set(), not slice(): in Firefox a view over this port's buffer is an Xray wrapper, and slice() reads its `constructor` (denied).
+      // Copy with set(), not slice(): a view over a cross-realm buffer can deny slice()'s `constructor` read.
       const plane = (k: number): Float32Array => {
         const out = new Float32Array(B);
         out.set(new Float32Array(buf, ML_HEADER_BYTES + k * B * 4, B));
@@ -159,9 +159,7 @@ export class OfflineSeparator {
       this.phase ??= ((start % B) + B) % B;
       this.replies.set(start, { vk: [plane(0), plane(1)], vocal: [plane(2), plane(3)], parts });
     }
-    // Firefox: `buf` is the page's object seen through an Xray wrapper (a MessagePort made in a content script delivers into the page realm),
-    // and transferring it back throws "Permission denied to access object". Recycle a buffer of our own realm instead.
-    this.pool.push(__FIREFOX__ ? new ArrayBuffer(this.bytes) : buf);
+    this.pool.push(buf);
     this.wake?.();
   }
 

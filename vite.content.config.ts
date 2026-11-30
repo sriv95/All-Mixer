@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { buildTarget, define, outDir } from './vite.target';
+import { buildTarget, outDir } from './vite.target';
 
 // Content scripts: self-contained IIFEs, appended to dist/ after the main build.
 // ENTRY=page builds the main-world bridge (src/page/bridge.ts) instead, ENTRY=media the main-world media hook.
@@ -11,7 +11,6 @@ const entry = {
 
 export default defineConfig({
   publicDir: false,
-  define,
   build: {
     outDir,
     emptyOutDir: false,
