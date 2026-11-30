@@ -78,6 +78,7 @@ export function App() {
   const tabId = useRef<number | null>(null);
   const latest = useRef(settings);
   const pending = useRef(false);
+  const sentMode = useRef<Mode>('default');
 
   const refresh = useCallback(async () => {
     if (tabId.current === null) return;
@@ -96,7 +97,16 @@ export function App() {
       requestAnimationFrame(() => {
         pending.current = false;
         const msg: SetTabSettings = { type: 'set-tab-settings', tabId: tabId.current!, settings: latest.current };
-        void chrome.runtime.sendMessage(msg).then(refresh);
+        const wasSeparate = sentMode.current === 'separate';
+        sentMode.current = msg.settings.mode;
+        void chrome.runtime.sendMessage(msg).then((saved) => {
+          // Turning Separate on loads the site's saved settings: show them.
+          if (!wasSeparate && msg.settings.mode === 'separate' && saved) {
+            latest.current = { ...latest.current, ...normalizeSettings(saved), mode: latest.current.mode };
+            setSettings(latest.current);
+          }
+          return refresh();
+        });
       });
     },
     [refresh],
@@ -111,6 +121,7 @@ export function App() {
       const req: GetTabSettings = { type: 'get-tab-settings', tabId: tab.id };
       latest.current = normalizeSettings(await chrome.runtime.sendMessage(req));
       setSettings(latest.current);
+      sentMode.current = latest.current.mode;
       const split = latest.current.splitInstrumental || latest.current.splitGuitar;
       if (latest.current.mlModel !== 'mdx' || split) setAdvancedOpen(true);
       if (split) setSplitOpen(true);

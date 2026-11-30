@@ -1,5 +1,5 @@
 import type { ApplySettings, BackgroundRequest } from '../shared/messages';
-import { TabStore } from './tab-store';
+import { TabStore, hostOf } from './tab-store';
 import { LyricsCache } from './lyrics-cache';
 import { findLrcmuxLyrics } from '../lyrics/lrcmux';
 import { findLyrics, searchLyrics } from '../lyrics/lrclib';
@@ -10,7 +10,7 @@ import { Badges } from './badge';
 import type { FoundLyrics } from '../lyrics/lrclib-types';
 import type { ModelId } from '../shared/model-store';
 
-const store = new TabStore(chrome.storage.session);
+const store = new TabStore(chrome.storage.session, chrome.storage.local);
 const lyricsCache = new LyricsCache(chrome.storage.local);
 const lrcmuxCache = new LyricsCache<FoundLyrics>(chrome.storage.local, Date.now, 'lrcmux-lyrics:');
 const models = new ModelManager(chrome.storage.local);
@@ -27,16 +27,18 @@ const migrate = () => void migrateModels(chrome.storage.local, opfsFiles()).catc
 chrome.runtime.onInstalled.addListener(migrate);
 chrome.runtime.onStartup.addListener(migrate);
 
+const hostOfTab = (tabId: number) => chrome.tabs.get(tabId).then((t) => hostOf(t.url), () => null);
+
 async function handle(msg: BackgroundRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (msg.type) {
     case 'get-my-tab-settings': {
       const tabId = sender.tab?.id;
-      return tabId === undefined ? null : store.get(tabId);
+      return tabId === undefined ? null : (await store.sync(tabId, hostOf(sender.tab?.url))).settings;
     }
     case 'get-tab-settings':
-      return store.get(msg.tabId);
+      return (await store.sync(msg.tabId, await hostOfTab(msg.tabId))).settings;
     case 'set-tab-settings': {
-      const settings = await store.set(msg.tabId, msg.settings);
+      const settings = await store.set(msg.tabId, msg.settings, await hostOfTab(msg.tabId));
       const apply: ApplySettings = { type: 'apply-settings', settings };
       // The content script may not be there (non-YouTube tab, or tab opened before install).
       await chrome.tabs.sendMessage(msg.tabId, apply).catch(() => {});
@@ -86,4 +88,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // A full page load drops the tab's badge: stop the warming dots with it.
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.status === 'loading') badges.clear(tabId);
+  // A tab that loads another site starts in Default (the same host, a reload or SPA navigation, keeps its mode).
+  if (change.url !== undefined) {
+    void store.sync(tabId, hostOf(change.url)).then(({ settings, reset }) => {
+      if (reset) void chrome.tabs.sendMessage(tabId, { type: 'apply-settings', settings } satisfies ApplySettings).catch(() => {});
+    });
+  }
 });
