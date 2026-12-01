@@ -2,7 +2,7 @@
   ds = TeacherCrops(teacher_dir=None, musdb_dir=None, bs=2, frames=(228, 718), hop=441, n_fft=2048, seed=0, sr=44100)
   ds[i] -> (mix[B,2,n], teacher[B,2,n], real[B,2,n], tmask[B], rmask[B], T)   n = (T-1)*hop (centred STFT gives n/hop+1 frames)
   Item i is a whole batch drawn from rng(seed, i): T uniform in [min(frames), max(frames)] when frames is a (lo, hi) pair, else
-  random.choice from a longer list. Missing stems are zeros with mask 0. Same gain (+-6 dB) and channel swap on all stems.
+  random.choice from a longer list (probabilities `weights` if given, else uniform). Missing stems are zeros with mask 0. Same gain (+-6 dB) and channel swap on all stems.
 Sources: (1) teacher_dir: <dir>/targets.tsv (id, seconds, src_path; header optional) + <dir>/<id>/mixture.flac + vocals_teacher.flac.
 (2) musdb_dir (MUSDB18-HQ train): <song>/mixture.wav + vocals.wav = real vocals. A teacher row whose src_path is a MUSDB mixture
 (or whose id is the song folder name) is merged into that song (teacher mixture + teacher vocal + real vocal). MUSDB 'test' is refused.
@@ -18,15 +18,18 @@ def _read(path, start, n):
 
 
 class TeacherCrops(torch.utils.data.Dataset):
-    def __init__(self, teacher_dir=None, musdb_dir=None, bs=2, frames=(228, 718), hop=441, n_fft=2048, seed=0, sr=44100):
+    def __init__(self, teacher_dir=None, musdb_dir=None, bs=2, frames=(228, 718), hop=441, n_fft=2048, seed=0, sr=44100, weights=None, exclude=()):
         assert teacher_dir or musdb_dir, 'need teacher_dir and/or musdb_dir'
         self.bs, self.frames, self.hop, self.n_fft, self.seed = bs, list(frames), hop, n_fft, seed
+        self.weights = None if weights is None else np.asarray(weights, float) / np.sum(weights)  # P(T) for the list form; None = uniform
+        exclude = set(exclude)  # song folder names kept out of training (hold-out)
+        assert self.weights is None or len(self.weights) == len(self.frames)
         self.items = []  # dict(mix, teacher|None, real|None, len)
         musdb = {}
         if musdb_dir:
             md = pathlib.Path(musdb_dir); assert md.name != 'test', 'MUSDB test songs are never used for training'
             for p in sorted(md.iterdir()):
-                if (p / 'mixture.wav').exists() and (p / 'vocals.wav').exists(): musdb[p.name] = p
+                if p.name not in exclude and (p / 'mixture.wav').exists() and (p / 'vocals.wav').exists(): musdb[p.name] = p
             assert musdb, f'no MUSDB songs in {md}'
         merged = set()
         if teacher_dir:
@@ -36,6 +39,7 @@ class TeacherCrops(torch.utils.data.Dataset):
                 if len(f) < 3 or f[0] == 'id': continue
                 id_, src = f[0], f[2]
                 assert '/test/' not in src.replace('\\', '/'), f'test song in teacher targets: {src}'
+                if id_ in exclude or pathlib.PurePath(src.replace('\\', '/')).parent.name in exclude: continue
                 m, t = td / id_ / 'mixture.flac', td / id_ / 'vocals_teacher.flac'
                 if not (m.exists() and t.exists()): continue
                 song = next((k for k, p in musdb.items() if k == id_ or str(p / 'mixture.wav') == src), None)
@@ -52,7 +56,7 @@ class TeacherCrops(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         rng = np.random.default_rng((self.seed, i))
-        T = int(rng.integers(self.frames[0], self.frames[1] + 1)) if len(self.frames) == 2 else int(rng.choice(self.frames))
+        T = int(rng.integers(self.frames[0], self.frames[1] + 1)) if len(self.frames) == 2 else int(rng.choice(self.frames, p=self.weights))
         n = max(self.samples(T), self.n_fft)
         M, Tt, R, tm, rm = [], [], [], [], []
         for _ in range(self.bs):
