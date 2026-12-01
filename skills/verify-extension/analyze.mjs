@@ -36,6 +36,10 @@ const fmt = (n) => n.toFixed(1);
 const rep = (c, e, i) => {
   const ps = P.filter((p) => p.t >= c.t - 2000 && p.t <= e);
   let noSnd = 0, wrong = 0, skip = 0, rp = 0, hold = 0;
+  // Warm-up hold mutes ML on purpose, and the page sampler stalls ~0.3 s at the popup click. Silence from 0.5 s before the first held sample
+  // to the last held sample is expected, not "silent picture". Silent picture and wrong sound credit at most 0.15 s per sample, so their
+  // time resolution is 0.15 s (a stalled sample no longer books its whole gap). Skip, replay and audio columns are unchanged.
+  const holdWin = []; for (const p of ps) if (p.held && p.t >= c.t) { const w = holdWin.at(-1); if (w && p.t - w[1] <= 1000) w[1] = p.t; else holdWin.push([p.t - 500, p.t]); }
   for (let k = 1; k < ps.length; k++) {
     const dt = (ps[k].t - ps[k - 1].t) / 1000; const a = ps[k - 1], bb = ps[k];
     if (a.pic === null || bb.pic === null) continue;
@@ -45,7 +49,7 @@ const rep = (c, e, i) => {
     if (dp > dt + 0.25) skip += dp - dt; else if (dp < -0.25) rp += -dp;
     if (dp > 0.5 * dt) { // picture moving
       const h = near(heard, bb.t); if (!h || Math.abs(h.t - bb.t) > 350) continue; // bursts come every 0.5 s
-      if (h.silent) noSnd += dt; else if (Math.abs(h.m + (bb.t - h.t) / 1000 - bb.pic) > 0.4) wrong += dt; // audio advanced to now at 1x
+      const cdt = Math.min(dt, 0.15); if (h.silent) { if (!holdWin.some((w) => bb.t >= w[0] && bb.t <= w[1])) noSnd += cdt; } else if (Math.abs(h.m + (bb.t - h.t) / 1000 - bb.pic) > 0.4) wrong += cdt; // audio advanced to now at 1x
     }
   }
   const hs = heard.filter((h) => h.t >= c.t && h.t <= e); let aSkip = 0, aRep = 0, last = null, silent = 0;
