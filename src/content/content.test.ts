@@ -3,7 +3,8 @@ import type { ContentStatus } from '../shared/messages';
 
 // The composition root with its audio parts replaced: only the status answer and the badge reports are under test.
 const fake = vi.hoisted(() => ({
-  chain: { sepState: 'off', sepError: undefined as string | undefined, onStateChange: () => {} },
+  chain: { sepState: 'off', sepError: undefined as string | undefined, onStateChange: () => {}, engine: 'bypass', latencyCbs: [] as Array<(info: { engine: string }, at: number) => void> },
+  spinner: new Map<string, string>(),
   selector: { status: { state: 'off' } as { state: string; cause?: string }, onChange: null as ((c: unknown) => void) | null },
 }));
 vi.mock('./audio/master-chain', () => ({
@@ -11,7 +12,9 @@ vi.mock('./audio/master-chain', () => ({
     state = 'idle';
     requestedGain = 1;
     error = undefined;
-    latency = { processingMs: 0 };
+    get latency() {
+      return { processingMs: 0, engine: fake.chain.engine };
+    }
     constructor(onStateChange: () => void) {
       fake.chain.onStateChange = onStateChange;
     }
@@ -26,8 +29,18 @@ vi.mock('./audio/master-chain', () => ({
     setEffects() {}
     setSeparation() {}
     setPreloadActive() {}
-    onLatencyChange() {}
+    onLatencyChange(cb: (info: { engine: string }, at: number) => void) {
+      fake.chain.latencyCbs.push(cb);
+    }
     whenAudible() {}
+  },
+}));
+vi.mock('./spinner', () => ({
+  PlayerSpinner: class {
+    set(reason: string, text: string | null) {
+      if (text === null) fake.spinner.delete(reason);
+      else fake.spinner.set(reason, text);
+    }
   },
 }));
 vi.mock('./audio/engine-select', () => ({
@@ -73,6 +86,9 @@ beforeEach(() => {
   fake.chain.sepState = 'off';
   fake.chain.sepError = undefined;
   fake.selector.status = { state: 'off' };
+  fake.chain.engine = 'bypass';
+  fake.chain.latencyCbs = [];
+  fake.spinner.clear();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -119,5 +135,68 @@ describe('toolbar badge', () => {
     fake.chain.sepError = 'separator stopped';
     fake.chain.onStateChange();
     expect(badges().at(-1)).toEqual({ kind: 'error', cause: 'separator stopped' });
+  });
+});
+
+describe('warm-up hold', () => {
+  let el: HTMLMediaElement;
+  let paused: boolean;
+  const choose = (state: string) => {
+    fake.selector.status = { state };
+    fake.selector.onChange?.({ state });
+  };
+  /** The worklet answers the engine switch: the picture delay for the separated sound is set from this. */
+  const engineAnswers = () => {
+    fake.chain.engine = 'ml';
+    for (const cb of fake.chain.latencyCbs) cb({ engine: 'ml' }, performance.now());
+  };
+
+  beforeEach(async () => {
+    await load({ video: true });
+    el = document.querySelector('audio')!;
+    paused = false;
+    Object.defineProperty(el, 'paused', { get: () => paused, configurable: true });
+    el.pause = () => {
+      paused = true;
+      queueMicrotask(() => el.dispatchEvent(new Event('pause')));
+    };
+    el.play = () => {
+      paused = false;
+      el.dispatchEvent(new Event('playing'));
+      return Promise.resolve();
+    };
+  });
+
+  it('keeps the video held until the separated sound path answers, so no picture plays against a silent gap', async () => {
+    choose('warming');
+    await Promise.resolve();
+    expect(paused).toBe(true);
+    expect(fake.spinner.has('warmup')).toBe(true);
+    choose('on'); // the engine switch is posted to the worklet; its answer (and the picture delay) is not here yet
+    expect(paused).toBe(true);
+    expect(fake.spinner.has('warmup')).toBe(true);
+    engineAnswers();
+    expect(paused).toBe(false);
+    expect(fake.spinner.has('warmup')).toBe(false);
+  });
+
+  it('holds playback that starts between the engine switch and its answer', async () => {
+    choose('warming');
+    await Promise.resolve();
+    choose('on');
+    paused = false; // a new song starts
+    el.dispatchEvent(new Event('playing'));
+    await Promise.resolve();
+    expect(paused).toBe(true);
+    engineAnswers();
+    expect(paused).toBe(false);
+  });
+
+  it('releases at once when separation did not start', async () => {
+    choose('warming');
+    await Promise.resolve();
+    choose('unavailable');
+    expect(paused).toBe(false);
+    expect(fake.spinner.has('warmup')).toBe(false);
   });
 });

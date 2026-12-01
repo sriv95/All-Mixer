@@ -54,7 +54,19 @@ const warmupSpinner = (on: boolean) => {
   tick();
   warmupTimer = setInterval(tick, 1000);
 };
-const warmupHold = new WarmupHold(() => video, () => warmupSpinner(false));
+// The spinner is shown iff the hold is active: it follows the hold, never a state of its own.
+const warmupHold = new WarmupHold(() => video, undefined, warmupSpinner);
+// The engine switch to ML is posted to the worklet and answered later (that answer sets the picture delay for the silent
+// gap while the first separated chunk fills). Releasing before it would play the live picture against that gap.
+const ARM_WAIT_MS = 2000; // the answer needs a running audio context; a stuck context must not hold the video for good
+let armPending = false;
+let armTimer: ReturnType<typeof setTimeout> | undefined;
+const endHold = () => {
+  armPending = false;
+  clearTimeout(armTimer);
+  warmupHold.release();
+};
+const holdWanted = () => armPending || selector.status.state === 'warming';
 // The toolbar badge follows Separate mode. Only a frame that owns the media reports: the others would clear it.
 let lastBadge = '';
 const reportBadge = () => {
@@ -69,23 +81,24 @@ const reportBadge = () => {
 selector.onChange = ({ state }) => {
   reportBadge();
   if (state === 'warming') {
-    warmupHold.hold();
-    // A video the user had paused is not waiting for anything.
-    warmupSpinner(warmupHold.active);
+    armPending = false;
+    clearTimeout(armTimer);
+    warmupHold.hold(); // a video the user had paused is not held: it is not waiting for anything
     return;
   }
-  warmupSpinner(false);
-  warmupHold.release();
+  if (state === 'on' && warmupHold.active && chain.latency.engine !== 'ml') {
+    armPending = true;
+    armTimer = setTimeout(endHold, ARM_WAIT_MS);
+    return;
+  }
+  endHold();
 };
 // Playback that starts during the warm-up (a new song, play after a user pause, a video that was paused when it began)
 // would run the original mix behind the spinner: hold it again.
 window.addEventListener(
   'playing',
   (e) => {
-    if (e.target !== video || selector.status.state !== 'warming') return;
-    const wasActive = warmupHold.active;
-    warmupHold.hold();
-    if (!wasActive) warmupSpinner(warmupHold.active);
+    if (e.target === video && holdWanted()) warmupHold.hold();
   },
   true,
 );
@@ -140,6 +153,7 @@ const syncDelay = (force = false, want = wantedDelayMs(), effectiveAt?: number) 
 // the speakers) and when device latency moves, e.g. a Bluetooth switch.
 chain.onLatencyChange((info, at) => {
   syncDelay(false, wantedDelayMs(info.videoDelayMs), at);
+  if (armPending && info.engine === 'ml') endHold(); // the picture delay is set: the video may play
   reportBadge();
 });
 

@@ -18,6 +18,8 @@ export class WarmupHold {
     private readonly getVideo: () => HTMLMediaElement | null,
     /** The hold ended without `release()`: the user paused. */
     private readonly onUserPause: () => void = () => {},
+    /** `active` changed (hold started, released, or ended by the user): the spinner follows this, nothing else. */
+    private readonly onActiveChange: (active: boolean) => void = () => {},
   ) {
     window.addEventListener('pause', this.onPause, true);
     window.addEventListener(PAUSE_REQUEST_EVENT, this.onPauseRequest, true);
@@ -34,7 +36,9 @@ export class WarmupHold {
   hold(): void {
     const video = this.getVideo();
     if (!video || video.paused) return;
+    const was = this.held !== null;
     this.held = video;
+    if (!was) this.onActiveChange(true);
     this.swallow = true;
     // The event is queued, not sent in pause(): never let the flag outlive it.
     this.clearSwallow = setTimeout(() => (this.swallow = false), 1000);
@@ -45,6 +49,7 @@ export class WarmupHold {
   release(): void {
     const video = this.held;
     this.held = null;
+    if (video) this.onActiveChange(false);
     if (video) void video.play().catch(() => {}); // autoplay rules can refuse; the user presses play then
   }
 
@@ -65,6 +70,7 @@ export class WarmupHold {
     const video = this.held;
     if (!video || e.target !== video) return;
     this.held = null;
+    this.onActiveChange(false);
     video.dispatchEvent(new Event('pause')); // the player and our hold handlers see the pause now
     this.onUserPause();
   };
