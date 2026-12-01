@@ -21,9 +21,10 @@ def pick(rows, r2_long, margin=MARGIN):  # rows: [{name, short, long}] -> best b
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('run_dir'); ap.add_argument('--holdout', required=True); ap.add_argument('--r2', default=str(g.R2_DEFAULT)); ap.add_argument('--device', default='cuda')
-    ap.add_argument('--songs', default=str(HERE / 'eval_set_49.json')); ap.add_argument('--musdb'); ap.add_argument('--glob', default='snap_*.pt'); ap.add_argument('--out')
+    ap.add_argument('--songs', help='items {dir,name,start,dur}; default: holdout names as MUSDB train songs, 10 s from 30 s in (as train_mdx.py load_eval)'); ap.add_argument('--musdb'); ap.add_argument('--glob', default='snap_*.pt'); ap.add_argument('--out')
     a = ap.parse_args(); run = pathlib.Path(a.run_dir); dev = a.device
     names = {l.strip() for l in open(a.holdout) if l.strip() and not l.startswith('#')}
+    if not a.songs: a.songs = str(run / 'holdout_items.json'); json.dump([dict(name=n, dir=str(pathlib.Path(a.musdb or '.') / n), start=30, dur=10) for n in sorted(names)], open(a.songs, 'w'))
     songs = g.load_songs(a.songs, a.musdb, names=names); miss = names - {s[0] for s in songs}
     print(f'holdout {len(names)} names, {len(songs)} scored, not scored (missing or silent): {sorted(miss)}', flush=True)
     snaps = sorted(run.glob(a.glob), key=lambda p: int(''.join(c for c in p.stem if c.isdigit()) or 0)); assert snaps, f'no {a.glob} in {run}'
