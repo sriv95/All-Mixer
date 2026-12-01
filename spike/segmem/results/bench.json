@@ -1,0 +1,46 @@
+{
+ "A": {
+  "device": "mps",
+  "timed_chunks": 37,
+  "step_ms_median": 1066.0484170075506,
+  "step_ms_min": 1004.5620829914697,
+  "step_ms_max": 1224.056541977916,
+  "gflop_chunk": 598.0536576,
+  "cache_mb": 0,
+  "warmup_dropped": 3,
+  "songs": 2
+ },
+ "B": {
+  "device": "mps",
+  "timed_chunks": 37,
+  "step_ms_median": 1461.2513749743812,
+  "step_ms_min": 1282.4367079883814,
+  "step_ms_max": 3542.3106669913977,
+  "gflop_chunk": 777.2205312,
+  "cache_mb": 0,
+  "warmup_dropped": 3,
+  "songs": 2
+ },
+ "C": {
+  "device": "mps",
+  "timed_chunks": 37,
+  "step_ms_median": 1583.1612090114504,
+  "step_ms_min": 1508.7315000128,
+  "step_ms_max": 3660.6964170350693,
+  "gflop_chunk": 960.0738048,
+  "cache_mb": 0,
+  "warmup_dropped": 3,
+  "songs": 2
+ },
+ "D": {
+  "device": "mps",
+  "timed_chunks": 37,
+  "step_ms_median": 1206.467333016917,
+  "step_ms_min": 1028.7894170032814,
+  "step_ms_max": 1506.789334001951,
+  "gflop_chunk": 661.11100416,
+  "cache_mb": 84.60288,
+  "warmup_dropped": 3,
+  "songs": 2
+ }
+}

@@ -1,0 +1,300 @@
+{
+ "mode": "C",
+ "device": "mps",
+ "per_song": {
+  "AM Contra - Heart Peripheral": {
+   "sdr": 13.667826652526855,
+   "wall_s": 36.212141036987305,
+   "chunks": 20,
+   "step_ms_median": 1691.2166255060583
+  },
+  "Al James - Schoolboy Facination": {
+   "sdr": 10.581100463867188,
+   "wall_s": 38.416297912597656,
+   "chunks": 20,
+   "step_ms_median": 1698.116937535815
+  },
+  "Angels In Amplifiers - I'm Alright": {
+   "sdr": 13.962608337402344,
+   "wall_s": 41.446372985839844,
+   "chunks": 20,
+   "step_ms_median": 1746.2786874966696
+  },
+  "Arise - Run Run Run": {
+   "sdr": 16.428953170776367,
+   "wall_s": 38.66605615615845,
+   "chunks": 20,
+   "step_ms_median": 1661.8617085041478
+  },
+  "BKS - Bulldozer": {
+   "sdr": 17.378753662109375,
+   "wall_s": 40.67893123626709,
+   "chunks": 20,
+   "step_ms_median": 1696.5161459811497
+  },
+  "BKS - Too Much": {
+   "sdr": 15.245294570922852,
+   "wall_s": 46.52294206619263,
+   "chunks": 20,
+   "step_ms_median": 2112.852916470729
+  },
+  "Ben Carrigan - We'll Talk About It All Tonight": {
+   "sdr": 10.178175926208496,
+   "wall_s": 66.50242495536804,
+   "chunks": 20,
+   "step_ms_median": 2195.467458514031
+  },
+  "Bobby Nobody - Stitch Up": {
+   "sdr": 13.915046691894531,
+   "wall_s": 58.50766205787659,
+   "chunks": 20,
+   "step_ms_median": 2145.469041512115
+  },
+  "Buitraker - Revo X": {
+   "sdr": 12.078804016113281,
+   "wall_s": 43.85772395133972,
+   "chunks": 20,
+   "step_ms_median": 2122.1153540245723
+  },
+  "Carlos Gonzalez - A Place For Us": {
+   "sdr": 13.50146770477295,
+   "wall_s": 45.5128231048584,
+   "chunks": 20,
+   "step_ms_median": 1630.0686880131252
+  },
+  "Cristina Vane - So Easy": {
+   "sdr": 14.163286209106445,
+   "wall_s": 35.898208141326904,
+   "chunks": 20,
+   "step_ms_median": 1672.5718959933147
+  },
+  "Detsky Sad - Walkie Talkie": {
+   "sdr": 13.68679428100586,
+   "wall_s": 41.541552782058716,
+   "chunks": 20,
+   "step_ms_median": 1753.9258534961846
+  },
+  "Enda Reilly - Cur An Long Ag Seol": {
+   "sdr": 16.006879806518555,
+   "wall_s": 34.65967392921448,
+   "chunks": 20,
+   "step_ms_median": 1685.2878744830377
+  },
+  "Forkupines - Semantics": {
+   "sdr": 12.599279403686523,
+   "wall_s": 38.94341802597046,
+   "chunks": 20,
+   "step_ms_median": 1634.6806040382944
+  },
+  "Georgia Wonder - Siren": {
+   "sdr": 12.035628318786621,
+   "wall_s": 36.26484799385071,
+   "chunks": 20,
+   "step_ms_median": 1640.4796460119542
+  },
+  "Girls Under Glass - We Feel Alright": {
+   "sdr": 10.71299934387207,
+   "wall_s": 37.17850589752197,
+   "chunks": 20,
+   "step_ms_median": 1650.433916511247
+  },
+  "Hollow Ground - Ill Fate": {
+   "sdr": 8.457831382751465,
+   "wall_s": 43.540416955947876,
+   "chunks": 20,
+   "step_ms_median": 2108.285145513946
+  },
+  "James Elder & Mark M Thompson - The English Actor": {
+   "sdr": 12.425694465637207,
+   "wall_s": 44.062801361083984,
+   "chunks": 20,
+   "step_ms_median": 2124.1861665039323
+  },
+  "Juliet's Rescue - Heartbeats": {
+   "sdr": 13.26405143737793,
+   "wall_s": 64.94484281539917,
+   "chunks": 20,
+   "step_ms_median": 2117.738978995476
+  },
+  "Little Chicago's Finest - My Own": {
+   "sdr": 17.395355224609375,
+   "wall_s": 50.69990873336792,
+   "chunks": 20,
+   "step_ms_median": 1659.0322914998978
+  },
+  "Louis Cressy Band - Good Time": {
+   "sdr": 14.751476287841797,
+   "wall_s": 43.911561250686646,
+   "chunks": 20,
+   "step_ms_median": 1909.0019374853
+  },
+  "Lyndsey Ollard - Catching Up": {
+   "sdr": 18.975204467773438,
+   "wall_s": 46.95815300941467,
+   "chunks": 20,
+   "step_ms_median": 2130.01183301094
+  },
+  "M.E.R.C. Music - Knockout": {
+   "sdr": 13.093072891235352,
+   "wall_s": 33.872416973114014,
+   "chunks": 20,
+   "step_ms_median": 1615.8463544852566
+  },
+  "Moosmusic - Big Dummy Shake": {
+   "sdr": 14.448622703552246,
+   "wall_s": 38.66326093673706,
+   "chunks": 20,
+   "step_ms_median": 1736.1293959838804
+  },
+  "Motor Tapes - Shore": {
+   "sdr": 15.862691879272461,
+   "wall_s": 40.52987480163574,
+   "chunks": 20,
+   "step_ms_median": 1633.1275005068164
+  },
+  "Mu - Too Bright": {
+   "sdr": 16.86627197265625,
+   "wall_s": 34.529568910598755,
+   "chunks": 20,
+   "step_ms_median": 1627.9087709845044
+  },
+  "Nerve 9 - Pray For The Rain": {
+   "sdr": 10.20993709564209,
+   "wall_s": 34.11683106422424,
+   "chunks": 20,
+   "step_ms_median": 1645.1245624921285
+  },
+  "PR - Happy Daze": {
+   "sdr": 1.61729097366333,
+   "wall_s": 35.25399613380432,
+   "chunks": 20,
+   "step_ms_median": 1651.2976874946617
+  },
+  "PR - Oh No": {
+   "sdr": 4.498852729797363,
+   "wall_s": 33.18475294113159,
+   "chunks": 20,
+   "step_ms_median": 1621.468103985535
+  },
+  "Punkdisco - Oral Hygiene": {
+   "sdr": 13.746415138244629,
+   "wall_s": 33.275542974472046,
+   "chunks": 20,
+   "step_ms_median": 1624.000020994572
+  },
+  "Raft Monk - Tiring": {
+   "sdr": 6.448792934417725,
+   "wall_s": 33.86549186706543,
+   "chunks": 20,
+   "step_ms_median": 1657.403979508672
+  },
+  "Sambasevam Shanmugam - Kaathaadi": {
+   "sdr": 16.145729064941406,
+   "wall_s": 35.67059826850891,
+   "chunks": 20,
+   "step_ms_median": 1655.4035414883401
+  },
+  "Secretariat - Borderline": {
+   "sdr": 9.318591117858887,
+   "wall_s": 33.755990982055664,
+   "chunks": 20,
+   "step_ms_median": 1632.7506040106528
+  },
+  "Secretariat - Over The Top": {
+   "sdr": 11.212362289428711,
+   "wall_s": 41.80213928222656,
+   "chunks": 20,
+   "step_ms_median": 1645.9499370248523
+  },
+  "Side Effects Project - Sing With Me": {
+   "sdr": 14.528368949890137,
+   "wall_s": 36.03692412376404,
+   "chunks": 20,
+   "step_ms_median": 1655.78110399656
+  },
+  "Signe Jakobsen - What Have You Done To Me": {
+   "sdr": 14.225579261779785,
+   "wall_s": 33.574342012405396,
+   "chunks": 20,
+   "step_ms_median": 1624.5354790007696
+  },
+  "Speak Softly - Broken Man": {
+   "sdr": 12.271793365478516,
+   "wall_s": 37.63943314552307,
+   "chunks": 20,
+   "step_ms_median": 1652.7599164983258
+  },
+  "Speak Softly - Like Horses": {
+   "sdr": 9.662843704223633,
+   "wall_s": 33.060582876205444,
+   "chunks": 20,
+   "step_ms_median": 1614.2947704938706
+  },
+  "The Doppler Shift - Atrophy": {
+   "sdr": 14.115180969238281,
+   "wall_s": 33.92381477355957,
+   "chunks": 20,
+   "step_ms_median": 1637.6076249871403
+  },
+  "The Easton Ellises (Baumi) - SDRNR": {
+   "sdr": 14.534919738769531,
+   "wall_s": 34.04949402809143,
+   "chunks": 20,
+   "step_ms_median": 1622.748749970924
+  },
+  "The Easton Ellises - Falcon 69": {
+   "sdr": 8.603971481323242,
+   "wall_s": 34.149746894836426,
+   "chunks": 20,
+   "step_ms_median": 1669.7999795142096
+  },
+  "The Long Wait - Dark Horses": {
+   "sdr": 11.459756851196289,
+   "wall_s": 33.83220100402832,
+   "chunks": 20,
+   "step_ms_median": 1652.6604794780724
+  },
+  "The Mountaineering Club - Mallory": {
+   "sdr": 16.189435958862305,
+   "wall_s": 34.766435861587524,
+   "chunks": 20,
+   "step_ms_median": 1630.5462295131292
+  },
+  "The Sunshine Garcia Band - For I Am The Moon": {
+   "sdr": 12.545372009277344,
+   "wall_s": 33.566272020339966,
+   "chunks": 20,
+   "step_ms_median": 1640.7609164889436
+  },
+  "Timboz - Pony": {
+   "sdr": 5.660277366638184,
+   "wall_s": 34.74416899681091,
+   "chunks": 20,
+   "step_ms_median": 1668.8252290186938
+  },
+  "Tom McKenzie - Directions": {
+   "sdr": 20.687292098999023,
+   "wall_s": 34.53514218330383,
+   "chunks": 20,
+   "step_ms_median": 1654.593812476378
+  },
+  "Triviul feat. The Fiend - Widow": {
+   "sdr": 12.886787414550781,
+   "wall_s": 33.352325201034546,
+   "chunks": 20,
+   "step_ms_median": 1622.9153749882244
+  },
+  "We Fell From The Sky - Not You": {
+   "sdr": 9.313095092773438,
+   "wall_s": 38.38630175590515,
+   "chunks": 20,
+   "step_ms_median": 1672.126978985034
+  },
+  "Zeno - Signs": {
+   "sdr": 12.853099822998047,
+   "wall_s": 36.122599840164185,
+   "chunks": 20,
+   "step_ms_median": 1648.3245835115667
+  }
+ }
+}

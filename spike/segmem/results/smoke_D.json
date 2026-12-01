@@ -1,0 +1,18 @@
+{
+ "mode": "D",
+ "device": "mps",
+ "per_song": {
+  "AM Contra - Heart Peripheral": {
+   "sdr": 13.438633918762207,
+   "wall_s": 27.786361932754517,
+   "chunks": 20,
+   "step_ms_median": 1247.7877500350587
+  },
+  "Al James - Schoolboy Facination": {
+   "sdr": 10.758971214294434,
+   "wall_s": 32.02147388458252,
+   "chunks": 20,
+   "step_ms_median": 1293.500291503733
+  }
+ }
+}

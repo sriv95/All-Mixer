@@ -1,0 +1,7 @@
+{
+ "device": "mps",
+ "chunk": "AM Contra - Heart Peripheral",
+ "threshold": 0.0001,
+ "d_none_vs_a": 0.0,
+ "d_empty_tensor_vs_a": 0.0
+}
