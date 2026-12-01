@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAUSE_REQUEST_EVENT } from '../shared/bridge';
+import { HOLD_ATTR, PAUSE_REQUEST_EVENT } from '../shared/bridge';
 import { WarmupHold } from './warmup-hold';
 
 describe('WarmupHold', () => {
@@ -47,6 +47,18 @@ describe('WarmupHold', () => {
     expect(paused).toBe(false);
     expect(seen).toEqual(['play', 'playing']);
     expect(hold.active).toBe(false);
+  });
+
+  it('marks the video while held, so the page bridge refuses the player\'s own play(); unmarks on release and on a user pause', async () => {
+    hold.hold();
+    expect(video.hasAttribute(HOLD_ATTR)).toBe(true);
+    hold.release();
+    expect(video.hasAttribute(HOLD_ATTR)).toBe(false);
+    paused = false;
+    hold.hold();
+    await Promise.resolve();
+    video.dispatchEvent(new Event(PAUSE_REQUEST_EVENT));
+    expect(video.hasAttribute(HOLD_ATTR)).toBe(false);
   });
 
   it('only swallows its own pause', async () => {

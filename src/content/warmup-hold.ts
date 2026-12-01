@@ -1,4 +1,4 @@
-import { PAUSE_REQUEST_EVENT } from '../shared/bridge';
+import { HOLD_ATTR, PAUSE_REQUEST_EVENT } from '../shared/bridge';
 
 /**
  * Holds a playing video for the ML warm-up (10 to 40 s) without telling the player: it keeps showing "playing"
@@ -37,7 +37,9 @@ export class WarmupHold {
     const video = this.getVideo();
     if (!video || video.paused) return;
     const was = this.held !== null;
+    if (this.held && this.held !== video) this.held.removeAttribute(HOLD_ATTR);
     this.held = video;
+    video.setAttribute(HOLD_ATTR, ''); // the page bridge refuses the player's play() while this is set
     if (!was) this.onActiveChange(true);
     this.swallow = true;
     // The event is queued, not sent in pause(): never let the flag outlive it.
@@ -49,12 +51,14 @@ export class WarmupHold {
   release(): void {
     const video = this.held;
     this.held = null;
+    video?.removeAttribute(HOLD_ATTR);
     if (video) this.onActiveChange(false);
     if (video) void video.play().catch(() => {}); // autoplay rules can refuse; the user presses play then
   }
 
   destroy(): void {
     clearTimeout(this.clearSwallow);
+    this.held?.removeAttribute(HOLD_ATTR);
     window.removeEventListener('pause', this.onPause, true);
     window.removeEventListener(PAUSE_REQUEST_EVENT, this.onPauseRequest, true);
   }
@@ -70,6 +74,7 @@ export class WarmupHold {
     const video = this.held;
     if (!video || e.target !== video) return;
     this.held = null;
+    video.removeAttribute(HOLD_ATTR);
     this.onActiveChange(false);
     video.dispatchEvent(new Event('pause')); // the player and our hold handlers see the pause now
     this.onUserPause();

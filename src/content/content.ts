@@ -86,7 +86,9 @@ selector.onChange = ({ state }) => {
     warmupHold.hold(); // a video the user had paused is not held: it is not waiting for anything
     return;
   }
-  if (state === 'on' && warmupHold.active && chain.latency.engine !== 'ml') {
+  // Armed whether or not the video plays now: a play that starts before the answer (after a pause, or between play() and
+  // 'playing') is held by holdWanted(). endHold() is the only way out.
+  if (state === 'on' && chain.latency.engine !== 'ml') {
     armPending = true;
     armTimer = setTimeout(endHold, ARM_WAIT_MS);
     return;

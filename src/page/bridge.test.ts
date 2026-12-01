@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BRIDGE_TAG } from '../shared/bridge';
+import { BRIDGE_TAG, HOLD_ATTR } from '../shared/bridge';
 import { onPlayerTimedText, timedText } from './bridge';
 
 // bridge.ts keeps window.fetch as it was at import time, so install the mock first.
@@ -7,6 +7,28 @@ const fetchMock = vi.hoisted(() => {
   const m = vi.fn();
   (globalThis as unknown as { fetch: unknown }).fetch = m;
   return m;
+});
+
+// bridge.ts wraps play() at import time: give it a native one to wrap (jsdom has none).
+const nativePlay = vi.hoisted(() => {
+  const m = vi.fn(() => Promise.resolve());
+  HTMLMediaElement.prototype.play = m;
+  return m;
+});
+
+describe('player play() during the warm-up hold', () => {
+  it('is answered without starting the element, so the original mix does not play behind the spinner', async () => {
+    const video = document.createElement('video');
+    video.setAttribute(HOLD_ATTR, '');
+    await video.play();
+    expect(nativePlay).not.toHaveBeenCalled();
+  });
+
+  it('starts the element as usual when it is not held', async () => {
+    const video = document.createElement('video');
+    await video.play();
+    expect(nativePlay).toHaveBeenCalledTimes(1);
+  });
 });
 
 const base = 'https://www.youtube.com/api/timedtext?v=vid1&caps=asr&key=yt8&lang=en';

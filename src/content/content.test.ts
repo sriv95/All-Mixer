@@ -91,6 +91,8 @@ beforeEach(() => {
   fake.spinner.clear();
 });
 afterEach(() => {
+  // Earlier loads of content.ts stay alive on window and find the next test's element: let each one's armed hold end.
+  for (const cb of fake.chain.latencyCbs) cb({ engine: 'ml' }, 0);
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
@@ -190,6 +192,20 @@ describe('warm-up hold', () => {
     expect(paused).toBe(true);
     engineAnswers();
     expect(paused).toBe(false);
+  });
+
+  it('holds a play that starts after the engine switch when the video was paused during the warm-up', async () => {
+    paused = true; // the user had paused: warming holds nothing
+    choose('warming');
+    choose('on'); // the answer is still to come
+    paused = false; // the user presses play now
+    el.dispatchEvent(new Event('playing'));
+    await Promise.resolve();
+    expect(paused).toBe(true);
+    expect(fake.spinner.has('warmup')).toBe(true);
+    engineAnswers();
+    expect(paused).toBe(false);
+    expect(fake.spinner.has('warmup')).toBe(false);
   });
 
   it('releases at once when separation did not start', async () => {

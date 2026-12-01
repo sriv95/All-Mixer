@@ -6,7 +6,7 @@
  * YouTube requires a proof-of-origin token.
  */
 import { installAudioTap, tapStatus, tapTake } from './audio-tap';
-import { BRIDGE_TAG, PAUSE_REQUEST_EVENT, type BridgeEventMsg, type BridgeRequestMsg, type BridgeResponseMsg, type CaptionTrack, type PlayerInfo } from '../shared/bridge';
+import { BRIDGE_TAG, HOLD_ATTR, PAUSE_REQUEST_EVENT, type BridgeEventMsg, type BridgeRequestMsg, type BridgeResponseMsg, type CaptionTrack, type PlayerInfo } from '../shared/bridge';
 
 interface PlayerApi extends HTMLElement {
   getPlayerResponse?: () => PlayerResponse | null | undefined;
@@ -182,4 +182,13 @@ const origPause = HTMLMediaElement.prototype.pause;
 HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
   if (this.paused || this.ended) this.dispatchEvent(new Event(PAUSE_REQUEST_EVENT));
   return origPause.call(this);
+};
+
+// The player still believes it is playing while the warm-up hold has the element paused, and calls play() again (its
+// playVideo / state handlers do, 0.2 s after our pause). That would run the original mix behind the spinner: while the
+// content script marks the element, the call is answered as done and nothing starts. A user pause ends the hold first.
+const origPlay = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+  if (this.hasAttribute(HOLD_ATTR)) return Promise.resolve();
+  return origPlay.call(this);
 };

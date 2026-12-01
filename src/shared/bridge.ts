@@ -9,6 +9,9 @@ export const BRIDGE_TAG = '__allMixer';
 /** Fired on a media element (main world -> content script) when the page calls pause() on one that has ended or is already paused. */
 export const PAUSE_REQUEST_EVENT = '__allMixerPauseRequest';
 
+/** Set on the media element while the warm-up hold has it paused behind the player's back: the page bridge then refuses the player's play() calls. */
+export const HOLD_ATTR = 'data-all-mixer-hold';
+
 export interface CaptionTrack {
   baseUrl: string;
   languageCode: string;
