@@ -28,8 +28,15 @@ CHECKS = [
     ("fixed", "heldIsPausedStrict", "pass", "a held video is paused at every instant (player play() refused while held)"),
     ("fixed", "noPlayBeforeSeparatedExceptBackstop", "pass", "invariant 1 in full: 'on' while paused or between play and 'playing' is armed too"),
     ("norefuse", "heldIsPausedStrict", "fail", "pre-round-2: the player's own play() resumes the held element"),
+    ("fixed", "noSilentPicture", "pass", "restart: no picture advances before separated sound at the new delay"),
+    ("fixed", "resumeAtHeard", "pass", "restart: video seeks to T - D_old, never ahead of what was heard"),
+    ("fixed", "pictureNotAheadOfVideo", "pass", "restart: overlay never shows a frame beyond the video position"),
+    ("nofreeze", "noSilentPicture", "fail", "bug: overlay plays out its old queue during the hold"),
+    ("seekdelta", "resumeAtHeard", "fail", "bug: seek by the added delay instead of T - D_old"),
     ("fixed", "noPlayBeforeSeparated", "fail", "DOCUMENTED EXCEPTION: ARM_WAIT_MS backstop releases before the answer (legitimate only when the engine never answers)"),
 ]
+# restart checks need deep traces (restart after queue fill): more samples; the older checks stay at 3000 to keep the run under the time limit
+RESTART = ("noSilentPicture", "resumeAtHeard", "pictureNotAheadOfVideo")
 start = time.time()
 procs = []
 def kill(*_):
@@ -42,7 +49,7 @@ signal.signal(signal.SIGINT, die); signal.signal(signal.SIGTERM, die)
 bad = 0
 for mod, inv, expect, why in CHECKS:
     if mode == "run":
-        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", "--max-samples=10000", "--max-steps=12", "--seed=7"]
+        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", f"--max-samples={10000 if inv in RESTART or mod in ('nofreeze', 'seekdelta') else 3000}", "--max-steps=12", "--seed=7"]
     else:
         cmd = [quint, "verify", spec, f"--main={mod}", f"--invariant={inv}", "--max-steps=12"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)

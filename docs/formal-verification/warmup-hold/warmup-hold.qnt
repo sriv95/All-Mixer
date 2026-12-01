@@ -6,6 +6,10 @@ module warmup {
   // true = page bridge play() wrapper refuses the player's play() while the element carries HOLD_ATTR (src/page/bridge.ts);
   // false = pre-round-2: the player's own play() resumed the held element.
   const REFUSE_PLAY: bool
+  // true = delay-change restart freezes the overlay and drops its old queue (DelayedVideo); false = overlay keeps playing out its old queue during the hold.
+  const FREEZE: bool
+  // true = restart seeks the video to T - D_old (the position last heard/shown); false = seeks back only by the added delay (D_new - D_old).
+  const SEEK_EXACT: bool
 
   // selector.status.state (engine-select.ts SeparationChoiceState)
   var sel: str            // "off" | "warming" | "on" | "unavailable" | "stopped"
@@ -18,10 +22,21 @@ module warmup {
   var timer: bool         // armTimer pending
   var timedOut: bool      // the ARM_WAIT_MS backstop released the hold before the answer
   var last: str
+  // delay-change restart (Separate mode). Positions are abstract frame counts.
+  var vpos: int           // <video> currentTime (T)
+  var shown: int          // position of the picture the overlay shows = position of the sound heard (D_old behind T in steady state)
+  var qlen: int           // frames queued in the overlay, not yet shown (steady state: qlen == D)
+  var D: int              // picture/sound delay in force
+  var rs: bool            // a delay-change restart happened and has not been closed by rsDone
+  var silent: bool        // sticky: a picture advanced while a restart was still waiting for separated sound
 
-  action init = all {
+  action init = {
+   nondet d0 = oneOf(Set(1, 2, 3))
+   all {
     sel' = "off", engine' = "bypass", vplaying' = true, playingEvt' = false, held' = false,
     spinner' = false, armPending' = false, timer' = false, timedOut' = false, last' = "init",
+    vpos' = 0, shown' = 0, qlen' = 0, D' = d0, rs' = false, silent' = false,
+   }
   }
 
   // WarmupHold.hold(): a paused video is left alone; otherwise held and paused (onActiveChange(true) if newly held).
@@ -107,7 +122,58 @@ module warmup {
     sel' = sel, engine' = engine, armPending' = armPending, timer' = timer, timedOut' = timedOut,
   }
 
-  action step = any { selWarming, selOn, selEnd, engineAnswer, backstop, play, playingEvent, userPause }
+  // restart waiting for separated sound at the new delay: hold active, armed for the answer, or engine still warming
+  pure def rsAct(r: bool, h: bool, ap: bool, st: str): bool = r and (h or ap or st == "warming")
+
+  // a finished restart episode is closed (rsDone) before anything else happens, so a later warm-up is not mistaken for it
+  action keep = all { rs implies rsAct(rs, held, armPending, sel), vpos' = vpos, shown' = shown, qlen' = qlen, D' = D, rs' = rs, silent' = silent }
+
+  // content.ts onDelayChange -> engine-select restart (src/content/audio/engine-select.ts ~130-150): while playing in 'on'/'ml' and the
+  // delay budget changes (grow or shrink), engine -> bypass, state -> warming (hold pauses the video), DelayedVideo seeks the video to
+  // T - D_old and freezes the overlay on that frame, dropping the old queue.
+  action restart = {
+    nondet dn = oneOf(Set(1, 2, 3).exclude(Set(D)))
+    all {
+      sel == "on", engine == "ml", vplaying, not(held), not(playingEvt), not(rs), qlen == D,
+      onChange("warming", "bypass", "restart"),
+      vpos' = if (SEEK_EXACT) vpos - D else vpos - (dn - D),
+      shown' = shown,
+      qlen' = if (FREEZE) 0 else qlen,
+      D' = dn, rs' = true, silent' = silent,
+    }
+  }
+
+  // video plays on: one more frame queued in the overlay. During a restart wait this is a picture advancing without separated sound.
+  action tick = all {
+    vplaying, not(held), not(playingEvt), vpos < 6, rs implies rsAct(rs, held, armPending, sel),
+    vpos' = vpos + 1, qlen' = qlen + 1, shown' = shown, D' = D, rs' = rs,
+    silent' = (silent or rsAct(rs, held, armPending, sel)),
+    sel' = sel, engine' = engine, vplaying' = vplaying, playingEvt' = playingEvt, held' = held, spinner' = spinner,
+    armPending' = armPending, timer' = timer, timedOut' = timedOut, last' = "tick",
+  }
+
+  // overlay shows the next queued frame once the queue is longer than the delay. Frozen (disabled) during a restart wait when FREEZE.
+  action ovStep = all {
+    qlen > D, rs implies rsAct(rs, held, armPending, sel), (not(rsAct(rs, held, armPending, sel)) or not(FREEZE)),
+    shown' = shown + 1, qlen' = qlen - 1, vpos' = vpos, D' = D, rs' = rs,
+    silent' = (silent or rsAct(rs, held, armPending, sel)),
+    sel' = sel, engine' = engine, vplaying' = vplaying, playingEvt' = playingEvt, held' = held, spinner' = spinner,
+    armPending' = armPending, timer' = timer, timedOut' = timedOut, last' = "ovStep",
+  }
+
+  // restart episode over (hold released): the overlay resumes
+  action rsDone = all {
+    rs, not(rsAct(rs, held, armPending, sel)), rs' = false,
+    vpos' = vpos, shown' = shown, qlen' = qlen, D' = D, silent' = silent,
+    sel' = sel, engine' = engine, vplaying' = vplaying, playingEvt' = playingEvt, held' = held, spinner' = spinner,
+    armPending' = armPending, timer' = timer, timedOut' = timedOut, last' = "rsDone",
+  }
+
+  action step = any {
+    all { selWarming, keep }, all { selOn, keep }, all { selEnd, keep }, all { engineAnswer, keep }, all { backstop, keep },
+    all { play, keep }, all { playingEvent, keep }, all { userPause, keep },
+    restart, tick, ovStep, rsDone,
+  }
 
   // (2) spinner shown iff hold active
   val spinnerIffHeld = spinner == held
@@ -123,9 +189,19 @@ module warmup {
   val noPlayWhileArmed = not(vplaying and not(held) and not(playingEvt) and armPending)
   // (1) with the backstop exempt (original audio after ARM_WAIT_MS is the designed fallback)
   val noPlayBeforeSeparatedExceptBackstop = not(vplaying and not(held) and not(playingEvt) and not(timedOut) and (sel == "warming" or (sel == "on" and engine != "ml")))
+
+  // restart: no picture advances while the restart waits for separated sound (no silent picture)
+  val noSilentPicture = not(silent)
+  // restart: resume position is T - D_old = the position last heard/shown: never ahead (no media skipped) nor behind (no repeat)
+  val resumeAtHeard = rsAct(rs, held, armPending, sel) implies (vpos == shown)
+  val pictureNotAheadOfVideo = shown <= vpos
 }
 
-module fixed { import warmup(ARM_FIRST = true, REFUSE_PLAY = true).* }
-module prefix { import warmup(ARM_FIRST = false, REFUSE_PLAY = true).* }
+module fixed { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true).* }
+module prefix { import warmup(ARM_FIRST = false, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true).* }
 // pre-round-2: no play() wrapper, the player's play() resumes the held element
-module norefuse { import warmup(ARM_FIRST = true, REFUSE_PLAY = false).* }
+module norefuse { import warmup(ARM_FIRST = true, REFUSE_PLAY = false, FREEZE = true, SEEK_EXACT = true).* }
+// bugged restart: overlay keeps playing out its old queue during the hold
+module nofreeze { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = false, SEEK_EXACT = true).* }
+// bugged restart: seek by the added delay only instead of T - D_old
+module seekdelta { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = false).* }

@@ -1,3 +1,4 @@
+import { WARMUP_HOLD_EVENT } from '../../shared/bridge';
 import type { AvProbe } from '../av-probe';
 import { DelaySchedule, FrameQueue, PresentedClock, VIDEO_DELAY_BUDGET_BYTES, captureSize } from './schedule';
 
@@ -105,6 +106,7 @@ export class DelayedVideo {
     this.styleObserver = new MutationObserver(() => this.layout());
     for (const e of RESET_EVENTS) video.addEventListener(e, this.onSeeking);
     for (const e of HOLD_EVENTS) video.addEventListener(e, this.onHold);
+    video.addEventListener(WARMUP_HOLD_EVENT, this.onHold); // a pause the player never sees
     video.addEventListener('playing', this.onRelease);
     probe?.setOverlayInfo(() => ({ queue: this.queue.size, delay: this.schedule.target, shown: this.shown ? 1 : 0 }));
   }
@@ -230,6 +232,7 @@ export class DelayedVideo {
     this.destroyed = true;
     for (const e of RESET_EVENTS) this.video.removeEventListener(e, this.onSeeking);
     for (const e of HOLD_EVENTS) this.video.removeEventListener(e, this.onHold);
+    this.video.removeEventListener(WARMUP_HOLD_EVENT, this.onHold);
     this.video.removeEventListener('playing', this.onRelease);
   }
 

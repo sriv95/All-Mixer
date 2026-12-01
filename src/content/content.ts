@@ -66,6 +66,8 @@ const endHold = () => {
   clearTimeout(armTimer);
   warmupHold.release();
 };
+/** The picture delay in force when the engine restarts: the hold rewinds the video by it. Set around selector.update(). */
+let delayBeforeUpdateMs = 0;
 const holdWanted = () => armPending || selector.status.state === 'warming';
 // The toolbar badge follows Separate mode. Only a frame that owns the media reports: the others would clear it.
 let lastBadge = '';
@@ -83,7 +85,7 @@ selector.onChange = ({ state }) => {
   if (state === 'warming') {
     armPending = false;
     clearTimeout(armTimer);
-    warmupHold.hold(); // a video the user had paused is not held: it is not waiting for anything
+    warmupHold.hold(delayBeforeUpdateMs, overlay?.presentedTime() ?? null); // a video the user had paused is not held: it is not waiting for anything
     return;
   }
   // Armed whether or not the video plays now: a play that starts before the answer (after a pause, or between play() and
@@ -175,7 +177,9 @@ const push = () => {
   chain.setSeparation(sep);
   chain.setPreloadActive(cacheOn);
   syncPlayer(cache, cacheOn);
+  delayBeforeUpdateMs = overlay?.delayMs ?? 0; // read before the restart collapses it to the bypass delay
   selector.update({ on: sep.on, model: settings.mlModel, delayMs: mlDelayMsFor(settings), drums: settings.splitInstrumental && settings.mlModel !== 'sw', guitar: settings.splitGuitar && settings.mlModel !== 'sw', gpu: settings.gpu }); // the all-stems model has its own splits
+  delayBeforeUpdateMs = 0;
   syncDelay();
 };
 /** The player follows the cache of the open video: made when the cache first plays, dropped with the cache or the element. */

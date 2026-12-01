@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOLD_ATTR, PAUSE_REQUEST_EVENT } from '../shared/bridge';
+import { HOLD_ATTR, PAUSE_REQUEST_EVENT, WARMUP_HOLD_EVENT } from '../shared/bridge';
 import { WarmupHold } from './warmup-hold';
 
 describe('WarmupHold', () => {
@@ -47,6 +47,33 @@ describe('WarmupHold', () => {
     expect(paused).toBe(false);
     expect(seen).toEqual(['play', 'playing']);
     expect(hold.active).toBe(false);
+  });
+
+  it('tells our own listeners about the hold, which the player never sees as a pause', async () => {
+    const heard: string[] = [];
+    video.addEventListener(WARMUP_HOLD_EVENT, () => heard.push('hold'));
+    hold.hold();
+    expect(heard).toEqual(['hold']);
+    hold.hold(); // already held: nothing new
+    expect(heard).toEqual(['hold']);
+  });
+
+  it('rewinds the video to what the user has seen and heard (T - old delay) when it takes the hold', async () => {
+    video.currentTime = 100;
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    hold.hold(3000);
+    expect(video.currentTime).toBeCloseTo(97, 5);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('hold'), expect.objectContaining({ oldDelayMs: 3000, heardS: 97 }));
+    paused = false;
+    hold.hold(3000); // re-armed while held: no second rewind
+    expect(video.currentTime).toBeCloseTo(97, 5);
+    log.mockRestore();
+  });
+
+  it('never rewinds below 0', () => {
+    video.currentTime = 1;
+    hold.hold(3000);
+    expect(video.currentTime).toBe(0);
   });
 
   it('marks the video while held, so the page bridge refuses the player\'s own play(); unmarks on release and on a user pause', async () => {

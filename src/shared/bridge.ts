@@ -10,6 +10,8 @@ export const BRIDGE_TAG = '__allMixer';
 export const PAUSE_REQUEST_EVENT = '__allMixerPauseRequest';
 
 /** Set on the media element while the warm-up hold has it paused behind the player's back: the page bridge then refuses the player's play() calls. */
+/** Sent on the video when the warm-up hold pauses it out of sight: only our own listeners (the delayed overlay) hear it. */
+export const WARMUP_HOLD_EVENT = 'all-mixer-warmup-hold';
 export const HOLD_ATTR = 'data-all-mixer-hold';
 
 export interface CaptionTrack {

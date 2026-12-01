@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WARMUP_HOLD_EVENT } from '../../shared/bridge';
 import { DelayedVideo } from './delayed-video';
 
 type Vfc = (now: number, md: { expectedDisplayTime: number; mediaTime: number }) => void;
@@ -179,6 +180,23 @@ describe('DelayedVideo', () => {
       expect(dv.stats.drawn).toBe(0);
       rafCb!(3900);
       expect(dv.stats.drawn).toBe(1);
+    });
+
+    it('the warm-up hold (a pause the player never sees) freezes the queue, and the rewind seek replaces it', async () => {
+      const dv = mk();
+      frame(1400); // due 1900: would play out during the hold
+      await flush();
+      video.dispatchEvent(new Event(WARMUP_HOLD_EVENT));
+      now = 2500;
+      rafCb!(2500);
+      expect(dv.stats.drawn).toBe(0);
+      expect(dv.stats.queued).toBe(1);
+      video.dispatchEvent(new Event('seeking')); // the rewind to what the user last saw
+      expect(dv.stats.queued).toBe(0);
+      frame(1e9);
+      await flush();
+      rafCb!(2516);
+      expect(dv.stats.drawn).toBe(1); // the still of the rewound frame
     });
 
     it('first frame after a seek is drawn at the next rAF regardless of its due', async () => {
