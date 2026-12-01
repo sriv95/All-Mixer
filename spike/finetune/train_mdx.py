@@ -77,6 +77,14 @@ def lr_at(a, step, elapsed):  # elapsed seconds since run start
 def read_holdout(f): return [l.strip() for l in open(f) if l.strip() and not l.startswith('#')]
 
 
+def build_ds(a):
+    hold = read_holdout(a.holdout) if a.holdout else []
+    fw = [float(x) for x in a.frame_weights.split(',')] if a.frame_weights else None
+    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, [f + EXTRA for f in FRAMES], mt.HOP, mt.NFFT, a.seed, weights=fw, exclude=hold, by_duration=a.by_duration)
+    print(f'dataset items {len(ds.items)} teacher {sum(i["teacher"] is not None for i in ds.items)} real {sum(i["real"] is not None for i in ds.items)} hours {sum(i["len"] for i in ds.items) / SR / 3600:.2f} by_duration {a.by_duration} holdout {len(hold)}', flush=True)
+    return hold, ds
+
+
 def train(a):
     dev = torch.device(('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu') if a.device == 'auto' else a.device)
     model = mt.load(a.onnx).to(dev)
@@ -87,9 +95,7 @@ def train(a):
         c = torch.load(out / 'last.pt', map_location=dev, weights_only=False)
         model.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best = c['step'], c['best_sdr']; el0 = c.get('elapsed', 0.)
     if a.sched == 'time': assert a.deadline_hours > 0, '--sched time needs --deadline-hours'
-    hold = read_holdout(a.holdout) if a.holdout else []
-    fw = [float(x) for x in a.frame_weights.split(',')] if a.frame_weights else None
-    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, [f + EXTRA for f in FRAMES], mt.HOP, mt.NFFT, a.seed, weights=fw, exclude=hold)
+    hold, ds = build_ds(a)
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(ds, range(step, a.steps)), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None)
     ef = [int(x) for x in a.eval_frames.split(',')]; clips = (load_eval(a.musdb if hold else a.eval_root, a.eval_clips, hold) if a.eval_every else [])
     print(f'device {dev} bs {a.bs} lr {a.lr} items {len(ds.items)} step {step} holdout {len(hold)} sched {a.sched}', flush=True); t0 = time.time() - el0; last_snap = time.time()
@@ -112,7 +118,7 @@ def train(a):
 
 def parser():
     a = argparse.ArgumentParser()
-    a.add_argument('--onnx', default=str(mt.SRC)); a.add_argument('--teacher-dir'); a.add_argument('--musdb', help='MUSDB18-HQ train dir')
+    a.add_argument('--onnx', default=str(mt.SRC)); a.add_argument('--teacher-dir', nargs='+', help='one or more target roots (each with targets.tsv)'); a.add_argument('--musdb', help='MUSDB18-HQ train dir')
     a.add_argument('--eval-root', default=str(MUSDB_REPO / 'test'), help='MUSDB18-HQ test dir'); a.add_argument('--out', default=str(mt.ROOT / '.cache/finetune/mdx'))
     a.add_argument('--init', help='trainable-params state dict (best_sdr.pt/snap) to start from')
     a.add_argument('--steps', type=int, default=60000); a.add_argument('--bs', type=int, default=2); a.add_argument('--lr', type=float, default=1e-5)
@@ -122,6 +128,8 @@ def parser():
     a.add_argument('--sched', choices=['steps', 'time'], default='steps'); a.add_argument('--deadline-hours', type=float, default=0); a.add_argument('--warmup-steps', type=int, default=0)
     a.add_argument('--frame-weights', help='comma weights for T in 64..256 step 32 (7 values); default uniform'); a.add_argument('--snap-minutes', type=float, default=0)
     a.add_argument('--holdout', help='file of song names kept out of training; in-run eval uses them (GT from --musdb)')
+    a.add_argument('--by-duration', action='store_true', help='pick songs with probability proportional to length (default uniform per song)')
+    a.add_argument('--dry-run', action='store_true', help='build the dataset index, print counts, exit')
     a.add_argument('--device', default='auto'); a.add_argument('--resume', action='store_true'); a.add_argument('--selftest', action='store_true')
     return a
 
@@ -157,4 +165,4 @@ def selftest():  # CPU only
 
 if __name__ == '__main__':
     a = parser().parse_args()
-    selftest() if a.selftest else train(a)
+    selftest() if a.selftest else build_ds(a) if a.dry_run else train(a)
