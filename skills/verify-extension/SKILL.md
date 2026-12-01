@@ -31,6 +31,27 @@ Run the script once. The first line, `PASS 1`, shows the service worker loaded a
 
 Handles: `#tab-default`, `#tab-separate`, `#vocal` (range), `#vocal-value`. Storage is read through the service worker (`chrome.storage.local` and `.session`).
 
+## Audio and picture timing checks
+
+These two checks run the real extension against a time-coded clip and a tap on the audio output. They need ffmpeg and a built `dist/`. Run from the repo root and keep the generated files outside the repo (the examples use `$OUT`).
+
+1. Generate the clip: `node skills/verify-extension/gen-marker.mjs $OUT/marker.mp4 600`. The picture holds a frame counter. The audio has a two-tone burst every 0.5 s that encodes the media time. The scripts do not ship a video.
+2. Build the tapped dist: `bun run build`, then `node skills/verify-extension/build-tap.mjs dist $OUT/dist-tap`. It copies `dist/` and prepends `tap.js` to `content.js`. The tap logs the output level and tone ids every 20 ms as `[All Mixer tap]` console lines.
+3. Delay-change check: `PW_MODULES=<worktree> HEADED=1 node skills/verify-extension/delay-change.mjs $OUT/dist-tap $OUT/marker.mp4 $OUT/run.jsonl 4,2,4,3`. It turns Separate on, waits `WARM` seconds (default 60), then sets each delay in the Advanced field and presses Apply, watching `HOLD` seconds (default 70) after each. Pass `none` to skip the changes.
+4. Fresh-load check: `PW_MODULES=<worktree> HEADED=1 node skills/verify-extension/fresh-load.mjs $OUT/dist-tap $OUT/marker.mp4 $OUT/fresh.jsonl 3`. Each load is a new page with Separate already on. The last argument is the number of loads.
+5. Read the delay-change run with `node skills/verify-extension/analyze.mjs $OUT/run.jsonl`. It prints one row per change. The columns are seconds of picture with no sound, picture with the wrong sound, picture skipped, picture replayed, audio skipped, audio replayed, hold span and heard-silent time, counted from the click to 65 s later. `TL=1` adds a timeline and `DBG=1` prints the heard minus picture offset. The fresh-load script prints a `summary` line per load in its jsonl.
+
+Targets:
+
+- 0 s of silent picture.
+- 0 s of picture or audio skipped.
+- The picture does not move before the audio starts (`pictureMotionBeforeAudioMs` is 0 in the fresh-load summary).
+- Heard minus picture stays within 0.1 s.
+
+Run these headed: `HEADED=1` is needed for audio and WebGPU. Each run takes several minutes.
+
+Delays do not map one to one. The requested delay snaps to an ML segment bucket (`planMdx` in `src/ml/mdx-plan.ts:51-57` picks the longest segment whose latency fits). Apply is disabled when the value equals the current delay, so a change to the same value does nothing. Alternate values, as in `4,2,4,3`.
+
 ## Gotchas
 
 - The popup is opened as a normal tab at `chrome-extension://<id>/popup/popup.html`, so its active-tab query would return itself. The script overrides `chrome.tabs.query` in that page to return the page under test. The popup code path is otherwise unchanged.

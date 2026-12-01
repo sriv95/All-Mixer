@@ -1,0 +1,6 @@
+(()=>{const o=AudioNode.prototype.connect;const buf=[];let id=0;
+const FA=[...Array(12)].map((_,i)=>500+150*i),FB=[...Array(12)].map((_,i)=>2600+170*i);
+const gz=(f,fr,N,sr)=>{const w=2*Math.cos(2*Math.PI*f/sr);let a=0,b=0;for(let i=0;i<N;i++){const c=fr[i]+w*a-b;b=a;a=c}return a*a+b*b-w*a*b};
+const best=(F,fr,N,sr)=>{let bi=0,bm=-1,t=0;for(let i=0;i<F.length;i++){const e=gz(F[i],fr,N,sr);t+=e;if(e>bm){bm=e;bi=i}}return[bi,bm/(t||1)]};
+AudioNode.prototype.connect=function(d,...a){if(typeof AudioDestinationNode!=='undefined'&&d instanceof AudioDestinationNode&&!this.__tap){this.__tap=++id;const k=id;try{const an=this.context.createAnalyser();an.fftSize=1024;o.call(this,an);const f=new Float32Array(1024);const sr=this.context.sampleRate;setInterval(()=>{an.getFloatTimeDomainData(f);let s=0;for(let i=0;i<1024;i++)s+=f[i]*f[i];const r=Math.sqrt(s/1024);let ia=-1,ib=-1,ra=0,rb=0;if(r>0.003){[ia,ra]=best(FA,f,1024,sr);[ib,rb]=best(FB,f,1024,sr)}buf.push([Date.now(),k,+r.toFixed(4),ia,ib,+ra.toFixed(2),+rb.toFixed(2)])},20)}catch(e){console.log('[All Mixer tap] err '+e)}}return o.call(this,d,...a)};
+setInterval(()=>{if(buf.length)console.log('[All Mixer tap] '+JSON.stringify(buf.splice(0)))},1000)})();
