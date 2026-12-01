@@ -131,6 +131,9 @@ export function App() {
   }, [refresh]);
 
   const view = separationView(settings.mode, loaded?.s);
+  // The delay the ML engine applies now (it snaps to a segment size); only while it runs.
+  const sepLatency = loaded?.s?.separation?.latency;
+  const usingS = view.kind === 'live' && sepLatency?.engine === 'ml' ? (sepLatency.processingMs / 1000).toFixed(2) : null;
   // While the separator starts or ML warms up, poll so the banner moves on by itself; while live, slowly, to catch a stop.
   const exporting = loaded?.s?.export?.state === 'running' || loaded?.s?.preload?.state === 'loading';
   // Preload mode: the state of the cache can change under the popup (an ad, another video).
@@ -233,7 +236,7 @@ export function App() {
             <AnimatePresence mode="wait" initial={false}>
               {preloadMode ? <PreloadBanner key="preload-banner" api={preloadApi} settings={settings} update={update} compact={compact} /> : view.kind !== 'off' && <Banner key="banner" compact={compact} view={view} settings={settings} update={update} retry={retry} />}
             </AnimatePresence>
-            <SeparateControls settings={settings} update={update} ready={ready} compact={compact} advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen} splitOpen={splitOpen} setSplitOpen={setSplitOpen} exportApi={exportApi} />
+            <SeparateControls settings={settings} update={update} ready={ready} compact={compact} advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen} splitOpen={splitOpen} setSplitOpen={setSplitOpen} exportApi={exportApi} usingS={usingS} />
           </motion.div>
         ) : (
           <motion.div key="default" custom={-1} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} className="flex flex-col gap-3.5">
@@ -442,7 +445,8 @@ const PRESETS = [
   { id: 'preset-reset', label: 'Reset', tip: 'Vocal, instrumental and the split levels back to 100%', vocal: 100, instrumental: 100, icon: <RotateCcw size={15} aria-hidden /> },
 ];
 
-function SeparateControls({ settings, update, ready, compact, advancedOpen, setAdvancedOpen, splitOpen, setSplitOpen, exportApi }: {
+function SeparateControls({ settings, update, ready, compact, advancedOpen, setAdvancedOpen, splitOpen, setSplitOpen, exportApi, usingS }: {
+  usingS: string | null;
   settings: MixerSettings;
   update: Update;
   ready: boolean;
@@ -553,7 +557,7 @@ function SeparateControls({ settings, update, ready, compact, advancedOpen, setA
           <div id="chunk-row" className="flex flex-col gap-3">
             <SliderRow id="ml-delay" icon={<Timer size={15} />} label="Delay limit" unit=" s" value={delayDraft} min={DELAY_RANGE[settings.mlModel].min} max={DELAY_RANGE[settings.mlModel].max} step={1} onValue={(v) => setDelayDraft(clampDelayS(v, settings.mlModel))} />
             <div className="flex items-center justify-between gap-3">
-              <p className="m-0 text-xs leading-snug text-muted">More audio delay gives more quality but uses more GPU.</p>
+              <p id="ml-delay-hint" className="m-0 text-xs leading-snug text-muted">{usingS !== null && `Now using ${usingS} s. `}More audio delay gives more quality but uses more GPU.</p>
               <Btn id="ml-delay-apply" tone="small" disabled={delayDraft === effectiveDelayS(settings)} onClick={() => update({ mlDelayS: clampDelayS(delayDraft, settings.mlModel) })}>Apply</Btn>
             </div>
           </div>

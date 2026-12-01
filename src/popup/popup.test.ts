@@ -325,6 +325,19 @@ describe('popup', () => {
       expect(has('ml-auto')).toBe(false);
     });
 
+    it('hint shows the delay in use with 2 decimals while ML runs, and only the plain text otherwise', async () => {
+      const st = (state: string, engine: string, ms: number, choice: object) =>
+        ({ ...okStatus, separation: { state, latency: { engine, processingMs: ms }, choice } }) as unknown as ContentStatus;
+      await load({ stored: { mode: 'separate' }, status: st('on', 'ml', 3510.4, { state: 'on' }) });
+      expect(el('ml-delay-hint').textContent).toBe('Now using 3.51 s. More audio delay gives more quality but uses more GPU.');
+      await unmountRoots();
+      await load({ stored: { mode: 'separate' }, status: st('loading', 'ml', 0, { state: 'warming' }) });
+      expect(el('ml-delay-hint').textContent).toBe('More audio delay gives more quality but uses more GPU.');
+      await unmountRoots();
+      await load({ stored: { mode: 'separate' }, status: st('on', 'bypass', 0, { state: 'on' }) });
+      expect(el('ml-delay-hint').textContent).toBe('More audio delay gives more quality but uses more GPU.');
+    });
+
     it('dragging only moves the label; Apply sends the delay limit once', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'duality', mlDelayS: 4 } });
       const before = sent().length;
