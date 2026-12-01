@@ -61,14 +61,24 @@ const warmupHold = new WarmupHold(() => video, undefined, warmupSpinner);
 const ARM_WAIT_MS = 2000; // the answer needs a running audio context; a stuck context must not hold the video for good
 let armPending = false;
 let armTimer: ReturnType<typeof setTimeout> | undefined;
+// The engine dropped from ML to bypass or stopped (Separate off, a deadline miss): the picture, still D_old behind, would jump
+// ahead by D_old when the delay collapses. Rewind by D_old and hold until the bypass delay is applied (syncDelay), like a restart.
+let bypassPending = false;
+let bypassInfo: { oldDelayMs: number; pictureS: number | null; heardS: number | null } | null = null;
+let lastState = 'off';
 const endHold = () => {
+  if (bypassPending && bypassInfo) console.info('[All Mixer!] bypass hold release', bypassInfo);
+  bypassPending = false;
+  bypassInfo = null;
   armPending = false;
   clearTimeout(armTimer);
   warmupHold.release();
 };
-/** The picture delay in force when the engine restarts: the hold rewinds the video by it. Set around selector.update(). */
+/** The picture delay and picture time in force when the engine restarts: the hold rewinds the video by it. Set around selector.update(). */
 let delayBeforeUpdateMs = 0;
-const holdWanted = () => armPending || selector.status.state === 'warming';
+let pictureBeforeUpdateS: number | null = null;
+let inUpdate = false;
+const holdWanted = () => armPending || bypassPending || selector.status.state === 'warming';
 // The toolbar badge follows Separate mode. Only a frame that owns the media reports: the others would clear it.
 let lastBadge = '';
 const reportBadge = () => {
@@ -80,16 +90,34 @@ const reportBadge = () => {
   const msg: SetBadge = { type: 'set-badge', view };
   chrome.runtime.sendMessage(msg).catch(() => {});
 };
-selector.onChange = ({ state }) => {
+selector.onChange = (choice) => {
+  const { state } = choice;
+  const from = lastState;
+  lastState = state;
+  if (from !== state) console.info('[All Mixer!] engine switch', { from, to: state });
+  if (state === 'stopped') console.info('[All Mixer!] ML stopped', { cause: (choice as { cause?: string }).cause });
   reportBadge();
   if (state === 'warming') {
     armPending = false;
     clearTimeout(armTimer);
-    warmupHold.hold(delayBeforeUpdateMs, overlay?.presentedTime() ?? null); // a video the user had paused is not held: it is not waiting for anything
+    warmupHold.hold(delayBeforeUpdateMs, inUpdate ? pictureBeforeUpdateS : overlay?.presentedTime() ?? null); // a video the user had paused is not held: it is not waiting for anything
     return;
   }
   // Armed whether or not the video plays now: a play that starts before the answer (after a pause, or between play() and
   // 'playing') is held by holdWanted(). endHold() is the only way out.
+  // ML was running (the picture trails by D_old) and now is not. A delay not yet answered (armPending) means no ML picture delay.
+  if (from === 'on' && (state === 'stopped' || state === 'off' || state === 'unavailable') && !armPending) {
+    const oldDelayMs = inUpdate ? delayBeforeUpdateMs : overlay?.delayMs ?? 0;
+    const pictureS = inUpdate ? pictureBeforeUpdateS : overlay?.presentedTime() ?? null;
+    if (oldDelayMs > 0 && video && !video.paused) {
+      bypassPending = true;
+      bypassInfo = { oldDelayMs, pictureS, heardS: Math.max(0, video.currentTime - oldDelayMs / 1000) };
+      clearTimeout(armTimer);
+      armTimer = setTimeout(endHold, ARM_WAIT_MS); // the bypass answer needs a running audio context
+      warmupHold.hold(oldDelayMs, pictureS);
+      return;
+    }
+  }
   if (state === 'on' && chain.latency.engine !== 'ml') {
     armPending = true;
     armTimer = setTimeout(endHold, ARM_WAIT_MS);
@@ -158,12 +186,16 @@ const syncDelay = (force = false, want = wantedDelayMs(), effectiveAt?: number) 
 chain.onLatencyChange((info, at) => {
   syncDelay(false, wantedDelayMs(info.videoDelayMs), at);
   if (armPending && info.engine === 'ml') endHold(); // the picture delay is set: the video may play
+  if (bypassPending && info.engine === 'bypass') endHold(); // the bypass delay is set: no jump ahead left
   reportBadge();
 });
 
 let modeKnown = false; // the first settings load is not a toggle
 // Nothing starts (audio context, ML host) in a frame or page until it has media: most frames have none.
 const push = () => {
+  // Read before anything below collapses the delay (setSeparation(off) emits the bypass delay at once).
+  delayBeforeUpdateMs = overlay?.delayMs ?? 0;
+  pictureBeforeUpdateS = overlay?.presentedTime() ?? null;
   chain.setGain(masterGainFor(settings));
   chain.setEffects(effectsFor(settings));
   // Live separation is off while an export or a preload records (the GPU and the picture are theirs), and in Preload mode.
@@ -177,10 +209,13 @@ const push = () => {
   chain.setSeparation(sep);
   chain.setPreloadActive(cacheOn);
   syncPlayer(cache, cacheOn);
-  delayBeforeUpdateMs = overlay?.delayMs ?? 0; // read before the restart collapses it to the bypass delay
+  inUpdate = true;
   selector.update({ on: sep.on, model: settings.mlModel, delayMs: mlDelayMsFor(settings), drums: settings.splitInstrumental && settings.mlModel !== 'sw', guitar: settings.splitGuitar && settings.mlModel !== 'sw', gpu: settings.gpu }); // the all-stems model has its own splits
+  inUpdate = false;
   delayBeforeUpdateMs = 0;
+  pictureBeforeUpdateS = null;
   syncDelay();
+  if (bypassPending && chain.latency.engine === 'bypass') endHold(); // Separate went off: the bypass delay is applied above
 };
 /** The player follows the cache of the open video: made when the cache first plays, dropped with the cache or the element. */
 const syncPlayer = (cache: StemCache | null, on: boolean) => {
