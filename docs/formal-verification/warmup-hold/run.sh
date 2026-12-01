@@ -34,9 +34,10 @@ CHECKS = [
     ("nofreeze", "noSilentPicture", "fail", "bug: overlay plays out its old queue during the hold"),
     ("seekdelta", "resumeAtHeard", "fail", "bug: seek by the added delay instead of T - D_old"),
     ("fixed", "overlayKeptWhileHeld", "pass", "push() keeps the old overlay delay while held or warming"),
-    ("fixed", "delayAtRelease", "pass", "at release on the ml answer the overlay delay equals the ml latency"),
+    ("fixed", "delayAtRelease", "pass", "at every frozen hold end (ml answer, backstop) the overlay delay equals the chain latency"),
     ("syncwarm", "overlayKeptWhileHeld", "fail", "old push(): syncDelay during warming moves the overlay delay to the bypass latency"),
     ("noapply", "delayAtRelease", "fail", "bug: release on the ml answer without applying the ml delay"),
+    ("nobackstopsync", "delayAtRelease", "fail", "bug: ARM_WAIT_MS backstop releases without applying the chain's delay"),
     ("fixed", "noPlayBeforeSeparated", "fail", "DOCUMENTED EXCEPTION: ARM_WAIT_MS backstop releases before the answer (legitimate only when the engine never answers)"),
 ]
 # restart checks need deep traces (restart after queue fill): more samples; the older checks stay at 3000 to keep the run under the time limit
@@ -53,7 +54,7 @@ signal.signal(signal.SIGINT, die); signal.signal(signal.SIGTERM, die)
 bad = 0
 for mod, inv, expect, why in CHECKS:
     if mode == "run":
-        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", f"--max-samples={30000 if mod == 'nofreeze' else 10000 if inv in RESTART or mod in ('seekdelta', 'syncwarm', 'noapply') else 3000}", "--max-steps=12", "--seed=7"]
+        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", f"--max-samples={30000 if mod == 'nofreeze' else 10000 if inv in RESTART or mod in ('seekdelta', 'syncwarm', 'noapply', 'nobackstopsync') else 3000}", "--max-steps=12", "--seed=7"]
     else:
         cmd = [quint, "verify", spec, f"--main={mod}", f"--invariant={inv}", "--max-steps=12"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
