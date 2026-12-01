@@ -24,6 +24,8 @@ import { DelaySchedule, FrameQueue, PresentedClock, VIDEO_DELAY_BUDGET_BYTES, ca
 
 /** Give up after this many capture failures in a row (e.g. tainted video). */
 const MAX_CAPTURE_ERRORS = 30;
+const STALE_STILL_S = 0.1; // a still this far from currentTime is a pre-seek frame
+const STALE_LOG_MS = 5000; // throttle for the stale-frame log line
 
 const FPS_SAMPLES = 30;
 const FPS_MIN_SAMPLES = 10;
@@ -88,6 +90,7 @@ export class DelayedVideo {
   private errs: number[] = [];
   private offsets: number[] = [];
   private awaitStill = false;
+  private lastStaleLog = -Infinity;
   private stopTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -108,6 +111,7 @@ export class DelayedVideo {
     for (const e of HOLD_EVENTS) video.addEventListener(e, this.onHold);
     video.addEventListener(WARMUP_HOLD_EVENT, this.onHold); // a pause the player never sees
     video.addEventListener('playing', this.onRelease);
+    video.addEventListener('seeked', this.onSeeked);
     probe?.setOverlayInfo(() => ({ queue: this.queue.size, delay: this.schedule.target, shown: this.shown ? 1 : 0 }));
   }
 
@@ -234,6 +238,7 @@ export class DelayedVideo {
     for (const e of HOLD_EVENTS) this.video.removeEventListener(e, this.onHold);
     this.video.removeEventListener(WARMUP_HOLD_EVENT, this.onHold);
     this.video.removeEventListener('playing', this.onRelease);
+    this.video.removeEventListener('seeked', this.onSeeked);
   }
 
   private start(): void {
@@ -323,6 +328,11 @@ export class DelayedVideo {
     });
   }
 
+  /** The seek ended and no frame callback gave the still: take the picture now. */
+  private readonly onSeeked = (): void => {
+    if (this.running && this.awaitStill) this.captureStill();
+  };
+
   private readonly onSeeking = (): void => {
     this.epoch++;
     this.queue.clear();
@@ -390,6 +400,16 @@ export class DelayedVideo {
         if (epoch !== this.epoch || !this.running) return bmp.close();
         if (this.probe?.on) this.probe.trace('bitmap', { mediaTime: md.mediaTime, due, captureMs: performance.now() - rvfcAt });
         const at = performance.now();
+        if (this.awaitStill && (this.video.seeking || Math.abs(md.mediaTime - this.video.currentTime) > STALE_STILL_S)) {
+          // A frame callback queued before the seek: its picture is the old position and would stay frozen as the still.
+          // Keep awaiting the real one ('seeked' takes it if no callback follows).
+          const t = performance.now();
+          if (t - this.lastStaleLog > STALE_LOG_MS) {
+            this.lastStaleLog = t;
+            console.info('[All Mixer!] video delay overlay dropped a stale pre-seek frame', { mediaTime: md.mediaTime, currentTime: this.video.currentTime });
+          }
+          return bmp.close();
+        }
         if (this.awaitStill) {
           // First picture after a seek: show it at the next rAF, not `delay` later.
           this.awaitStill = false;

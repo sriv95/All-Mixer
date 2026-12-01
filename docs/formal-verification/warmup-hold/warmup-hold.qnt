@@ -10,6 +10,11 @@ module warmup {
   const FREEZE: bool
   // true = restart seeks the video to T - D_old (the position last heard/shown); false = seeks back only by the added delay (D_new - D_old).
   const SEEK_EXACT: bool
+  // true = push() calls syncDelay while the hold is active or the engine is warming (old: overlay delay chases the bypass latency);
+  // false = push() skips syncDelay then; the old overlay delay is kept through the hold (content.ts push()).
+  const SYNC_WARM: bool
+  // true = chain.onLatencyChange applies the engine's delay (syncDelay) before endHold() releases; false = release without applying it.
+  const APPLY_ANSWER: bool
 
   // selector.status.state (engine-select.ts SeparationChoiceState)
   var sel: str            // "off" | "warming" | "on" | "unavailable" | "stopped"
@@ -29,13 +34,20 @@ module warmup {
   var D: int              // picture/sound delay in force
   var rs: bool            // a delay-change restart happened and has not been closed by rsDone
   var silent: bool        // sticky: a picture advanced while a restart was still waiting for separated sound
+  // overlay delay (overlay.delayMs), abstract units. Engine latency: ml -> dml, bypass -> 0 (wantedDelayMs(chain.latency.videoDelayMs)).
+  var ov: int
+  var dml: int            // the ML engine's picture delay (fixed per run)
+  var ovMoved: bool       // sticky: push() changed the overlay delay while the hold was active or the engine warming
+  var relBad: bool        // sticky: the hold was released on the ml answer while the overlay delay != the ml latency
 
   action init = {
    nondet d0 = oneOf(Set(1, 2, 3))
+   nondet m0 = oneOf(Set(1, 2, 3))
    all {
     sel' = "off", engine' = "bypass", vplaying' = true, playingEvt' = false, held' = false,
     spinner' = false, armPending' = false, timer' = false, timedOut' = false, last' = "init",
     vpos' = 0, shown' = 0, qlen' = 0, D' = d0, rs' = false, silent' = false,
+    ov' = 0, dml' = m0, ovMoved' = false, relBad' = false,
    }
   }
 
@@ -70,7 +82,8 @@ module warmup {
   // off / unavailable / stopped; the engine falls back to bypass
   action selEnd = {
     nondet s = oneOf(Set("off", "unavailable", "stopped"))
-    all { sel == "warming" or sel == "on", onChange(s, "bypass", "end") }
+    // the bypass delay is applied (push() syncDelay after selector.update, or the bypassPending hold) no later than the release
+    all { sel == "warming" or sel == "on", onChange(s, "bypass", "end"), ov' = 0, dml' = dml, ovMoved' = ovMoved, relBad' = relBad }
   }
 
   // worklet 'engine' message -> chain.onLatencyChange: armPending && engine == ml -> endHold()
@@ -78,6 +91,9 @@ module warmup {
     sel == "on", engine == "bypass",
     engine' = "ml", sel' = sel, playingEvt' = playingEvt, timedOut' = timedOut, last' = "answer",
     armPending' = false, timer' = if (armPending) false else timer,
+    // chain.onLatencyChange: syncDelay(ml latency) first, then endHold() -- atomic from the model's view
+    ov' = if (APPLY_ANSWER) dml else ov, dml' = dml, ovMoved' = ovMoved,
+    relBad' = (relBad or (armPending and (if (APPLY_ANSWER) dml else ov) != dml)),
     vplaying' = if (armPending) doRelease(vplaying, held, spinner)._1 else vplaying,
     held' = if (armPending) doRelease(vplaying, held, spinner)._2 else held,
     spinner' = if (armPending) doRelease(vplaying, held, spinner)._3 else spinner,
@@ -169,10 +185,28 @@ module warmup {
     armPending' = armPending, timer' = timer, timedOut' = timedOut, last' = "rsDone",
   }
 
+  // overlay delay untouched by an action
+  action ovKeep = all { ov' = ov, dml' = dml, ovMoved' = ovMoved, relBad' = relBad }
+
+  // content.ts push() -> syncDelay(): fires any time (settings change, device change). Fixed code skips it while the hold is
+  // active or the engine is warming, so the overlay keeps the delay from before the hold.
+  action push = {
+    val skip = (held or sel == "warming") and not(SYNC_WARM)
+    val want = if (engine == "ml") dml else 0
+    all {
+      ov' = if (skip) ov else want, dml' = dml, relBad' = relBad,
+      ovMoved' = (ovMoved or ((held or sel == "warming") and want != ov and not(skip))),
+      last' = "push",
+      sel' = sel, engine' = engine, vplaying' = vplaying, playingEvt' = playingEvt, held' = held, spinner' = spinner,
+      armPending' = armPending, timer' = timer, timedOut' = timedOut,
+      vpos' = vpos, shown' = shown, qlen' = qlen, D' = D, rs' = rs, silent' = silent,
+    }
+  }
+
   action step = any {
-    all { selWarming, keep }, all { selOn, keep }, all { selEnd, keep }, all { engineAnswer, keep }, all { backstop, keep },
-    all { play, keep }, all { playingEvent, keep }, all { userPause, keep },
-    restart, tick, ovStep, rsDone,
+    all { selWarming, keep, ovKeep }, all { selOn, keep, ovKeep }, all { selEnd, keep }, all { engineAnswer, keep }, all { backstop, keep, ovKeep },
+    all { play, keep, ovKeep }, all { playingEvent, keep, ovKeep }, all { userPause, keep, ovKeep },
+    all { restart, ovKeep }, all { tick, ovKeep }, all { ovStep, ovKeep }, all { rsDone, ovKeep }, push,
   }
 
   // (2) spinner shown iff hold active
@@ -195,13 +229,21 @@ module warmup {
   // restart: resume position is T - D_old = the position last heard/shown: never ahead (no media skipped) nor behind (no repeat)
   val resumeAtHeard = rsAct(rs, held, armPending, sel) implies (vpos == shown)
   val pictureNotAheadOfVideo = shown <= vpos
+  // overlay delay: push() never moves it while the hold is active or the engine warming (old delay kept through the hold)
+  val overlayKeptWhileHeld = not(ovMoved)
+  // overlay delay: at the release on the ml answer it equals the ml latency (applied before endHold)
+  val delayAtRelease = not(relBad)
 }
 
-module fixed { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true).* }
-module prefix { import warmup(ARM_FIRST = false, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true).* }
+module fixed { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true, SYNC_WARM = false, APPLY_ANSWER = true).* }
+module prefix { import warmup(ARM_FIRST = false, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true, SYNC_WARM = false, APPLY_ANSWER = true).* }
 // pre-round-2: no play() wrapper, the player's play() resumes the held element
-module norefuse { import warmup(ARM_FIRST = true, REFUSE_PLAY = false, FREEZE = true, SEEK_EXACT = true).* }
+module norefuse { import warmup(ARM_FIRST = true, REFUSE_PLAY = false, FREEZE = true, SEEK_EXACT = true, SYNC_WARM = false, APPLY_ANSWER = true).* }
 // bugged restart: overlay keeps playing out its old queue during the hold
-module nofreeze { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = false, SEEK_EXACT = true).* }
+module nofreeze { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = false, SEEK_EXACT = true, SYNC_WARM = false, APPLY_ANSWER = true).* }
 // bugged restart: seek by the added delay only instead of T - D_old
-module seekdelta { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = false).* }
+module seekdelta { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = false, SYNC_WARM = false, APPLY_ANSWER = true).* }
+// old push(): syncDelay while the hold is active or warming (overlay chases the bypass latency during the hold)
+module syncwarm { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true, SYNC_WARM = true, APPLY_ANSWER = true).* }
+// bugged: ml answer releases the hold without applying the ml delay
+module noapply { import warmup(ARM_FIRST = true, REFUSE_PLAY = true, FREEZE = true, SEEK_EXACT = true, SYNC_WARM = false, APPLY_ANSWER = false).* }

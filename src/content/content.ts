@@ -68,10 +68,12 @@ let bypassInfo: { oldDelayMs: number; pictureS: number | null; heardS: number | 
 let lastState = 'off';
 const endHold = () => {
   if (bypassPending && bypassInfo) console.info('[All Mixer!] bypass hold release', bypassInfo);
+  const wasFrozen = delayFrozen();
   bypassPending = false;
   bypassInfo = null;
   armPending = false;
   clearTimeout(armTimer);
+  if (wasFrozen) syncDelay(); // a timeout or a bypass answer skipped during the hold: apply the chain's delay before the release seek
   warmupHold.release();
 };
 /** The picture delay and picture time in force when the engine restarts: the hold rewinds the video by it. Set around selector.update(). */
@@ -175,6 +177,11 @@ let playerCache: StemCache | null = null;
 const wantedDelayMs = (videoDelayMs = chain.latency.videoDelayMs): number => debugDelayMs ?? overlayDelayMs(settings.mode, videoDelayMs);
 
 /** Apply the wanted picture delay; ignore moves under 5 ms (latency jitter). */
+// During a restart hold the overlay keeps the old delay: the sound is still the original mix or silent, and the new delay
+// is applied when the worklet confirms ML (onLatencyChange), just before the hold ends. Earlier, frames captured for the
+// 52 ms bypass delay would play ahead of the silent ML gap.
+const delayFrozen = () => selector.status.state === 'warming' || armPending;
+
 const syncDelay = (force = false, want = wantedDelayMs(), effectiveAt?: number) => {
   if (!overlay) return;
   if (!force && Math.abs(want - overlay.delayMs) < 5 && (want > 0) === (overlay.delayMs > 0)) return;
@@ -184,7 +191,7 @@ const syncDelay = (force = false, want = wantedDelayMs(), effectiveAt?: number) 
 // Fires when separation switches on/off (at the moment the new audio reaches
 // the speakers) and when device latency moves, e.g. a Bluetooth switch.
 chain.onLatencyChange((info, at) => {
-  syncDelay(false, wantedDelayMs(info.videoDelayMs), at);
+  if (info.engine === 'ml' || !delayFrozen()) syncDelay(false, wantedDelayMs(info.videoDelayMs), at);
   if (armPending && info.engine === 'ml') endHold(); // the picture delay is set: the video may play
   if (bypassPending && info.engine === 'bypass') endHold(); // the bypass delay is set: no jump ahead left
   reportBadge();
@@ -214,7 +221,7 @@ const push = () => {
   inUpdate = false;
   delayBeforeUpdateMs = 0;
   pictureBeforeUpdateS = null;
-  syncDelay();
+  if (!delayFrozen()) syncDelay();
   if (bypassPending && chain.latency.engine === 'bypass') endHold(); // Separate went off: the bypass delay is applied above
 };
 /** The player follows the cache of the open video: made when the cache first plays, dropped with the cache or the element. */

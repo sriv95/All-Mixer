@@ -102,6 +102,47 @@ describe('DelayedVideo', () => {
     expect(dv.state).toBe('waiting'); // nothing left to draw
   });
 
+  it('a stale pre-seek frame does not become the still after a seek; the first frame at the new position does', async () => {
+    let seeking = false;
+    let time = 250.12;
+    Object.defineProperty(video, 'seeking', { get: () => seeking, configurable: true });
+    Object.defineProperty(video, 'currentTime', { get: () => time, configurable: true });
+    const dv = new DelayedVideo(video);
+    dv.setDelay(100);
+    video.dispatchEvent(new Event(WARMUP_HOLD_EVENT));
+    time = 246.61;
+    seeking = true;
+    video.dispatchEvent(new Event('seeking'));
+    vfcCb!(0, { expectedDisplayTime: 0, mediaTime: 250.12 }); // rVFC queued before the seek
+    await flush();
+    expect(closed).toBe(1); // dropped
+    seeking = false;
+    vfcCb!(0, { expectedDisplayTime: 0, mediaTime: 246.61 });
+    await flush();
+    rafCb!(1000);
+    expect(dv.presentedTime(1000)).toBeCloseTo(246.61, 2);
+  });
+
+  it('takes the still on seeked when no frame callback follows the seek', async () => {
+    let seeking = false;
+    let time = 250.12;
+    Object.defineProperty(video, 'seeking', { get: () => seeking, configurable: true });
+    Object.defineProperty(video, 'currentTime', { get: () => time, configurable: true });
+    const dv = new DelayedVideo(video);
+    dv.setDelay(100);
+    video.dispatchEvent(new Event(WARMUP_HOLD_EVENT));
+    time = 246.61;
+    seeking = true;
+    video.dispatchEvent(new Event('seeking'));
+    vfcCb!(0, { expectedDisplayTime: 0, mediaTime: 250.12 });
+    await flush();
+    seeking = false;
+    video.dispatchEvent(new Event('seeked'));
+    await flush();
+    rafCb!(1000);
+    expect(dv.presentedTime(1000)).toBeCloseTo(246.61, 2);
+  });
+
   it('fails and removes the canvas after 30 capture errors in a row', async () => {
     const states: string[] = [];
     const dv = new DelayedVideo(video, (s) => states.push(s));

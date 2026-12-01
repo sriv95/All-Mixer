@@ -5,6 +5,7 @@ import type { ContentStatus } from '../shared/messages';
 const fake = vi.hoisted(() => ({
   chain: { sepState: 'off', sepError: undefined as string | undefined, onStateChange: () => {}, engine: 'bypass', videoDelayMs: 0, latencyCbs: [] as Array<(info: { engine: string; videoDelayMs?: number }, at: number) => void> },
   spinner: new Map<string, string>(),
+  overlays: [] as Array<{ delayMs: number }>,
   selector: { status: { state: 'off' } as { state: string; cause?: string }, onChange: null as ((c: unknown) => void) | null },
 }));
 vi.mock('./audio/master-chain', () => ({
@@ -39,6 +40,9 @@ vi.mock('./video-delay/delayed-video', () => ({
   DelayedVideo: class {
     state = 'on';
     delayMs = 0;
+    constructor() {
+      fake.overlays.push(this);
+    }
     setDelay(ms: number) {
       this.delayMs = ms;
     }
@@ -283,6 +287,39 @@ describe('engine drops from ML to bypass mid-video', () => {
     engineAnswers('bypass', 53);
     expect(paused).toBe(false);
     expect(fake.spinner.has('warmup')).toBe(false);
+  });
+
+  it('keeps the old picture delay through a warm-up restart until ML answers, so no early frame plays ahead of the silent sound', async () => {
+    const overlay = fake.overlays[fake.overlays.length - 1];
+    expect(overlay.delayMs).toBeGreaterThan(2000);
+    choose('warming'); // restart (e.g. a delay change): the engine is bypass again, 53 ms of graph delay
+    fake.chain.engine = 'bypass';
+    fake.chain.videoDelayMs = 53;
+    el.dispatchEvent(new Event('durationchange', { bubbles: true })); // any settings push while warming
+    expect(overlay.delayMs).toBeGreaterThan(2000);
+    choose('on');
+    engineAnswers('ml', 1000); // the new delay is applied before the hold ends
+    expect(overlay.delayMs).toBeGreaterThan(900);
+    expect(overlay.delayMs).toBeLessThan(1100);
+    expect(fake.spinner.has('warmup')).toBe(false);
+  });
+
+  it('a warm-up whose ML answer never comes releases with the bypass picture delay, not the old ML one', async () => {
+    vi.useFakeTimers();
+    try {
+      const overlay = fake.overlays[fake.overlays.length - 1];
+      expect(overlay.delayMs).toBeGreaterThan(2000);
+      choose('warming'); // restart: the engine is bypass again
+      fake.chain.engine = 'bypass';
+      fake.chain.videoDelayMs = 53;
+      choose('on'); // armed: waits for the ML answer
+      engineAnswers('bypass', 53); // only a bypass latency event during the hold, the ML answer never comes
+      vi.advanceTimersByTime(2100);
+      expect(fake.spinner.has('warmup')).toBe(false);
+      expect(overlay.delayMs).toBeLessThan(100);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('turning Separate off from ML does the same', async () => {
