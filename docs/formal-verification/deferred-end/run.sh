@@ -52,7 +52,7 @@ for mod, inv, expect, why in CHECKS:
         out, _ = p.communicate(timeout=max(1, limit - (time.time() - start)))
     except subprocess.TimeoutExpired:
         kill(); print(f"FAILED (not a pass): timeout after {limit:.0f}s in {mod}:{inv}"); sys.exit(3)
-    violated = "Invariant violated" in out
+    violated = "Invariant violated" in out or "found a counterexample" in out
     ok = p.returncode == 0 and not violated
     got = "pass" if ok else ("fail" if violated else "error")
     if got == "error":
