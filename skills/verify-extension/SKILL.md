@@ -52,7 +52,17 @@ Run these headed: `HEADED=1` is needed for audio and WebGPU. Each run takes seve
 
 Delays do not map one to one. The requested delay snaps to an ML segment bucket (`planMdx` in `src/ml/mdx-plan.ts:51-57` picks the longest segment whose latency fits). Apply is disabled when the value equals the current delay, so a change to the same value does nothing. Alternate values, as in `4,2,4,3`.
 
+## Spinner recipe (real youtube.com)
+
+`node skills/verify-extension/spinner-probe.mjs dist $OUT [video-id]` (headed, Separate on, needs network and a built `dist/`, about 2 min). For the first warm-up, a delay change and a fresh reload it samples every 80 ms: spinner shown, label text, and whether the overlay picture moved. It saves one player screenshot per label ("Preparing vocal separation", "Syncing the sound") and ends with `PASS` or `FAIL <why>`: the spinner must be on through each picture freeze and off while the picture moves. "Playing the last seconds" is allowed over a moving picture.
+
+`fresh-load.mjs` and `delay-change.mjs` mock `#movie_player` without `.ytp-spinner`, so they cannot catch spinner bugs. `.ytp-spinner` has a zero-height box: read its inline `display` and the label, and judge the look from the screenshot.
+
 ## Gotchas
+
+- ML (Separate) needs headed Chrome. Headless fails with "no fp16 support".
+- Click the Advanced button before using its controls. Playwright cannot fill or click inside the collapsed inert body.
+- Popup `#ml-delay` Apply fails while the popup tab is in the background. Send `set-tab-settings` with the `tab:<id>` settings read from `chrome.storage.session` instead (as `spinner-probe.mjs` does).
 
 - The popup is opened as a normal tab at `chrome-extension://<id>/popup/popup.html`, so its active-tab query would return itself. The script overrides `chrome.tabs.query` in that page to return the page under test. The popup code path is otherwise unchanged.
 - The script finds a tab by exact URL. Two tabs with the same URL pick the first one and give false results, so use a distinct path for each tab.
