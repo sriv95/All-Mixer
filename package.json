@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.2",
   "scripts": {
-    "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts && ENTRY=page vite build --config vite.content.config.ts && ENTRY=media vite build --config vite.content.config.ts && vite build --config vite.worklet.config.ts && vite build --config vite.export.config.ts",
+    "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts && ENTRY=page vite build --config vite.content.config.ts && ENTRY=media vite build --config vite.content.config.ts && ENTRY=volume vite build --config vite.content.config.ts && vite build --config vite.worklet.config.ts && vite build --config vite.export.config.ts",
     "dev": "vite build --watch --config vite.content.config.ts",
     "typecheck": "tsc --noEmit",
     "fetch-model": "node scripts/fetch-model.mjs && node scripts/fetch-mdx-model.mjs",

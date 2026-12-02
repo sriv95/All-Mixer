@@ -24,12 +24,16 @@ import { toPerformanceTime, type EngineReason, type LatencyInfo, type LatencyLis
 import type { AvProbe } from '../av-probe';
 import { createEffects, hasEffects, NO_EFFECTS, type EffectsParams, type EffectsStage } from '../../shared/effects';
 import { createLimiter } from './limiter';
+import { CAPTURE_ATTR, CAPTURE_EVENT, VOLUME_EVENT, readElementGain } from '../../shared/element-volume';
 
 /**
  * Audio graph for both modes:
  *
  *   <video> → MediaElementSource ─┬─ direct (gain) ───────────────────────┬→ effects (EQ + reverb) → master (0–6×) → limiter → destination
  *                                 └─ separator worklet (vocal/inst 0–6×) ─ sepOut (gain) ┘
+ *
+ * The element's own volume / muted are taken over by the MAIN-world hook (src/page/volume-hook.ts) while it is captured:
+ * the element stays at 1 and `elemVol` (after the delay, before the master gain) applies what the page set.
  *
  * Default mode plays through `direct` with no added delay, until a pitch shift is asked for: then it runs through the
  * separator on the original mix (the worklet's pitch stage adds PITCH_LATENCY_SAMPLES, also in Separate mode). Separate mode
@@ -106,6 +110,9 @@ export class MasterChain {
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
   private fx: EffectsStage | null = null;
+  /** Page volume × mute of the captured element, applied after the separator delay. */
+  private elemVol: GainNode | null = null;
+  private elemGain = 1;
   private effects: EffectsParams = NO_EFFECTS;
   private direct: GainNode | null = null;
   private sepOut: GainNode | null = null;
@@ -148,6 +155,9 @@ export class MasterChain {
       workletOn: this.workletOn,
     });
     this.flush();
+  };
+  private readonly onVolume = (e: Event) => {
+    if (e.target instanceof Element) this.setElementGain(readElementGain(e.target));
   };
   private readonly onHold = () => this.setHold(true);
   private readonly onRelease = () => this.setHold(false);
@@ -288,6 +298,8 @@ export class MasterChain {
       video.addEventListener(RELEASE_EVENT, this.onRelease);
     }
     const changed = this.video !== video;
+    if (changed && this.video) this.releaseVolume(this.video);
+    if (changed && this.sources.has(video)) this.captureVolume(video);
     this.video = video;
     if (changed) this.probe?.trace('video', { changed: true, paused: video.paused, workletOn: this.workletOn });
     // A swapped-in element fires no pause/playing event of its own: re-sync the freeze state.
@@ -301,6 +313,24 @@ export class MasterChain {
     if (this.ctx && this.gain) {
       this.gain.gain.setTargetAtTime(linear, this.ctx.currentTime, GAIN_TAU);
     }
+    this.logGains('master');
+  }
+
+  /** The page changed the captured element's volume or mute: applied here, after the delay, with the usual ramp. */
+  private setElementGain(g: number): void {
+    this.elemGain = g;
+    if (this.ctx && this.elemVol) this.elemVol.gain.setTargetAtTime(g, this.ctx.currentTime, GAIN_TAU);
+    this.logGains('element');
+  }
+
+  /** One line per gain change (a slider move, not per audio quantum): what the engine does and how much of the mix is the original. */
+  private logGains(what: string): void {
+    const s = this.separation;
+    const bypass = this.separating ? (this.engine === 'ml' ? 0 : 1) : 1;
+    console.info(
+      `[All Mixer!] gain ${what}: engine=${this.engine} separating=${this.separating} bypass=${bypass} master=${this.targetGain} element=${this.elemGain}` +
+        ` stems=v${s.vocal}/i${s.instrumental}`,
+    );
   }
 
   /** Whole-mix EQ and reverb; anything but flat routes the audio through the graph, like a gain change. */
@@ -330,7 +360,9 @@ export class MasterChain {
       const gain = new GainNode(ctx, { gain: this.targetGain });
       const limiter = createLimiter(ctx);
       const fx = createEffects(ctx, this.effects);
-      fx.output.connect(gain);
+      const elemVol = new GainNode(ctx, { gain: this.elemGain });
+      fx.output.connect(elemVol);
+      elemVol.connect(gain);
       gain.connect(limiter.input);
       limiter.output.connect(ctx.destination);
       this.direct = new GainNode(ctx, { gain: 1 });
@@ -341,6 +373,7 @@ export class MasterChain {
       this.preloadOut.connect(fx.input);
       this.ctx = ctx;
       this.fx = fx;
+      this.elemVol = elemVol;
       this.gain = gain;
       ctx.addEventListener('statechange', () => {
         this.connectIfReady();
@@ -372,6 +405,7 @@ export class MasterChain {
     if (want) {
       // Only pitching (Default mode): the stem gains of the last Separate session do not apply.
       const gain = (v: number | undefined) => (on ? v ?? 1 : 1);
+      this.logGains('stem');
       sep.parameters.get(PARAM_VOCAL)?.setTargetAtTime(gain(this.separation.vocal), now, GAIN_TAU);
       sep.parameters.get(PARAM_INSTRUMENTAL)?.setTargetAtTime(gain(this.separation.instrumental), now, GAIN_TAU);
       sep.parameters.get(PARAM_DRUMS)?.setTargetAtTime(gain(this.separation.drums), now, GAIN_TAU);
@@ -542,6 +576,7 @@ export class MasterChain {
       this.sources.set(video, source);
       this.probe?.attachAudio(ctx, source, () => this.latency);
       video.setAttribute(OWNER_ATTR, this.instanceId);
+      this.captureVolume(video);
       this.lastError = undefined;
     } catch (e) {
       // An element feeds at most one MediaElementSource, for its whole life: someone else got there first.
@@ -550,6 +585,21 @@ export class MasterChain {
       this.fail(owner && owner !== this.instanceId ? ERR_OTHER_COPY : ERR_OTHER_OWNER);
     }
     this.onStateChange();
+  }
+
+  /** Ask the MAIN-world hook to take over the element's volume / muted; it answers with the seeded values. */
+  private captureVolume(video: HTMLMediaElement): void {
+    video.addEventListener(VOLUME_EVENT, this.onVolume);
+    video.setAttribute(CAPTURE_ATTR, '1');
+    video.dispatchEvent(new Event(CAPTURE_EVENT, { bubbles: true }));
+  }
+
+  /** Give the element its own volume back (the hook restores the virtual values onto it). */
+  private releaseVolume(video: HTMLMediaElement): void {
+    video.removeEventListener(VOLUME_EVENT, this.onVolume);
+    if (!video.hasAttribute(CAPTURE_ATTR)) return;
+    video.removeAttribute(CAPTURE_ATTR);
+    video.dispatchEvent(new Event(CAPTURE_EVENT, { bubbles: true }));
   }
 
   private listenForGesture(): void {

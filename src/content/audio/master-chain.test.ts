@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ML_LATENCY_SAMPLES, PITCH_LATENCY_SAMPLES } from '../../worklet/protocol';
 import type { AvProbe } from '../av-probe';
+import { VOLUME_ATTR, MUTED_ATTR, VOLUME_EVENT, CAPTURE_ATTR } from '../../shared/element-volume';
 import { ERR_OTHER_COPY, ERR_OTHER_OWNER, MasterChain, OWNER_ATTR, isOpaqueMedia } from './master-chain';
 
 // Minimal Web Audio fakes: enough to observe graph wiring and context state.
@@ -567,6 +568,66 @@ describe('MasterChain separation', () => {
     expect(chain.state).toBe('active');
     expect(chain.latency.engine).toBe('bypass');
     expect(worklets).toHaveLength(0);
+  });
+});
+
+describe('MasterChain element volume', () => {
+  const running = () =>
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeContext {
+        state: AudioContextState = 'running';
+      },
+    );
+  // The MAIN-world hook publishes the page's volume / mute as attributes plus an event on the element.
+  const pageSets = (v: HTMLMediaElement, volume: number, muted: boolean) => {
+    v.setAttribute(VOLUME_ATTR, String(volume));
+    v.setAttribute(MUTED_ATTR, muted ? '1' : '0');
+    v.dispatchEvent(new Event(VOLUME_EVENT, { bubbles: true }));
+  };
+  // The element's gain stage: the GainNode between the effects and the master gain.
+  const elemStage = (chain: MasterChain) => (chain as unknown as { elemVol: FakeGain }).elemVol;
+
+  it('asks the hook to take over the element, then scales the output stage at once with the usual ramp', () => {
+    running();
+    const chain = new MasterChain();
+    const v = video();
+    chain.setVideo(v);
+    chain.setGain(2);
+    expect(v.getAttribute(CAPTURE_ATTR)).toBe('1');
+    const stage = elemStage(chain);
+    expect(stage.gain.value).toBe(1);
+    pageSets(v, 0.4, false);
+    expect(stage.gain.value).toBeCloseTo(0.4);
+    expect(stage.gain.targets.at(-1)![0]).toBeCloseTo(0.4);
+    pageSets(v, 0.4, true); // mute
+    expect(stage.gain.value).toBe(0);
+    pageSets(v, 0.4, false); // unmute back to the same level
+    expect(stage.gain.value).toBeCloseTo(0.4);
+    expect(chain.requestedGain).toBe(2); // the extension master gain stays separate
+  });
+
+  it('applies it after the separator delay too, with Separate on', async () => {
+    running();
+    const chain = new MasterChain(undefined, () => 'worklet.js');
+    const v = video();
+    chain.setVideo(v);
+    chain.setSeparation({ on: true, vocal: 1, instrumental: 1 });
+    await flushPromises();
+    pageSets(v, 0.25, false);
+    expect(elemStage(chain).gain.value).toBeCloseTo(0.25);
+    // the worklet got no volume message: the delay line holds volume-independent audio
+    expect(worklets[0].messages.some((m) => JSON.stringify(m).includes('olume'))).toBe(false);
+  });
+
+  it('releases the element when the video is replaced', () => {
+    running();
+    const chain = new MasterChain();
+    const a = video();
+    chain.setVideo(a);
+    chain.setGain(2);
+    chain.setVideo(video());
+    expect(a.hasAttribute(CAPTURE_ATTR)).toBe(false);
   });
 });
 
