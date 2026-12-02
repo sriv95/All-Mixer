@@ -6,7 +6,7 @@ Contract v2 (K/V cache; L = 6 time-transformer layers, B = 60 bands, HD = heads*
            cache_k_0 .. cache_k_5, cache_v_0 .. cache_v_5  [60, Lc, 512]  post-projection, PRE-RoPE keys/values of the previous chunk's first `keep` frames; Lc dynamic, 0 = no cache
   outputs  masks     [1, T, Fin]     as today
            cache_k_out_i, cache_v_out_i  [60, keep, 512]   feed back as cache_k_i / cache_v_i of the next step
-Lc + T must be <= 1101 (rotary table warmed to WARM_FRAMES in duality_torch).  Keys are cached before RoPE (norm and to_qkv are per-frame, so the cached rows equal a recompute); each step concatenates [cache | chunk] and applies RoPE at positions 0..Lc+T-1, queries offset by Lc, exactly mode D."""
+Lc + T must be <= 1101 (rotary table warmed to WARM_FRAMES in duality_torch).  Keys are cached before RoPE (norm and to_qkv are per-frame, so the cached rows equal a recompute); each step concatenates [cache | chunk] and applies RoPE at positions 0..Lc+T-1, queries offset by Lc, exactly mode D. RoPE is one cos/sin table per model (rotate_half = MatMul with a signed pair-swap matrix), not per layer: about -50 ms at T=112 on M1 WebGPU (s2b)."""
 import argparse, pathlib, subprocess, sys
 import torch
 from torch.export import Dim
@@ -20,19 +20,29 @@ MAX_T = 1100  # Lc + T <= WARM_FRAMES (1101)
 NL = 6
 
 
-def kv_attn(att, x, ck, cv):  # segmem.mem_attn with cached post-projection K/V: x [N,T,D], ck/cv [N,Lc,HD] pre-RoPE. Returns out, new k, new v (pre-RoPE, [N,T,HD])
+def rope(t, cos, sin, perm):  # t [b,h,n,64]; rotate_half(t) == t @ perm (perm [64,64] signed pair swap), cos/sin [n,64] -> t*cos + rot(t)*sin
+    return t * cos + (t @ perm) * sin
+
+
+def kv_attn(att, x, ck, cv, tab):  # segmem.mem_attn with cached post-projection K/V: x [N,T,D], ck/cv [N,Lc,HD] pre-RoPE. Returns out, new k, new v (pre-RoPE, [N,T,HD]); RoPE = rope() with the model-wide cos/sin tables
     xn = att.norm(x)
     w = att.to_qkv.weight; hd = att.heads * (w.shape[0] // 3 // att.heads)
     q = rearrange(xn @ w[:hd].T, 'b n (h d) -> b h n d', h=att.heads)
     k0, v0 = (xn @ w[hd:].T).split(hd, -1)
-    lc = ck.shape[1]
+    lc = ck.shape[1]; T = q.shape[2]; C, S, P = tab
     k = rearrange(torch.cat([ck.to(k0.dtype), k0], 1), 'b n (h d) -> b h n d', h=att.heads)
     v = rearrange(torch.cat([cv.to(v0.dtype), v0], 1), 'b n (h d) -> b h n d', h=att.heads)
-    q = att.rotary_embed.rotate_queries_or_keys(q, offset=lc)
-    k = att.rotary_embed.rotate_queries_or_keys(k)
+    q = rope(q, C[lc:lc + T].to(q.dtype), S[lc:lc + T].to(q.dtype), P.to(q.dtype))  # queries at positions Lc..Lc+T-1, keys 0..Lc+T-1 (relative RoPE, exactly mode D)
+    k = rope(k, C[:lc + T].to(k.dtype), S[:lc + T].to(k.dtype), P.to(k.dtype))
     out = att.attend(q, k, v)
     out = out * rearrange(att.to_gates(xn), 'b n h -> b h n 1').sigmoid()
     return att.to_out(rearrange(out, 'b h n d -> b n (h d)')), k0, v0
+
+
+def rope_tables(rot):  # constant cos/sin [1101,64] (warmed freqs of the first layer; every layer has identical freqs) and the signed pair-swap matrix
+    fr = rot.cached_freqs.detach().float(); P = torch.zeros(64, 64)
+    for i in range(32): P[2 * i + 1, 2 * i] = -1.0; P[2 * i, 2 * i + 1] = 1.0
+    return fr.cos(), fr.sin(), P
 
 
 class MemCore(torch.nn.Module):  # segmem.core_mem with the K/V cache as tensors (length 0 = empty) and `keep` as an input
@@ -45,11 +55,13 @@ class MemCore(torch.nn.Module):  # segmem.core_mem with the K/V cache as tensors
         for w, net in zip(bs.dim_inputs, bs.to_features):
             outs.append(net(x[..., o:o + w]).unsqueeze(-2)); o += w
         x = dt.hcat(outs, -2); nk, nv = [], []
+        tab = rope_tables(core.m.layers[0][0].layers[0][0].rotary_embed)
         for i, (tt, ft) in enumerate(core.m.layers):
             x = rearrange(x, 'b t f d -> b f t d'); b, f, t, dd = x.shape
             h = x.reshape(b * f, t, dd)
             attn, ff = tt.layers[0]
-            a, k0, v0 = kv_attn(attn, h, cks[i], cvs[i]); nk.append(k0[:, :n]); nv.append(v0[:, :n])
+            a, k0, v0 = kv_attn(attn, h, cks[i], cvs[i], tab)
+            nk.append(k0[:, :n]); nv.append(v0[:, :n])
             h = a + h; h = ff(h) + h; h = tt.norm(h)
             x = h.reshape(b, f, t, dd)
             x = rearrange(x, 'b f t d -> b t f d').reshape(b * t, f, dd)
