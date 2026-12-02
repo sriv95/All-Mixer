@@ -231,7 +231,11 @@ export class SeparatorCore {
    * the delay line, at once when there is no delay. Until then the output is silent (the line was emptied).
    */
   expectAudio(): void {
-    if (!this.active || this.delay === 0) this.onEngine({ type: 'audible' });
+    if (this.active && this.phase === 'to-ml') {
+      // An engine restart is pending: the delay is still 0, but the output stays silent until the ML output starts.
+      this.audibleAt = this.switchPos + this.g.latency;
+      console.info('[All Mixer!] audible deferred: ML switch pending', { at: this.audibleAt, pos: this.pos });
+    } else if (!this.active || this.delay === 0) this.onEngine({ type: 'audible' });
     else this.audibleAt = this.pos + this.delay;
   }
 

@@ -90,6 +90,7 @@ export class DelayedVideo {
   private errs: number[] = [];
   private offsets: number[] = [];
   private awaitStill = false;
+  private newFrameCbs: Array<() => void> = [];
   private lastStaleLog = -Infinity;
   private stopTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -131,6 +132,16 @@ export class DelayedVideo {
   /** True while frames are queued for the overlay (it is still playing out or about to show a new position). */
   presentedBusy(): boolean {
     return this.state === 'on' && !this.queue.held && this.queue.size > 0;
+  }
+
+  /** Calls `cb` when the next frame after a still is drawn (at once, async, while the overlay is not running). Returns the cancel function. */
+  whenNewFrame(cb: () => void): () => void {
+    if (!this.running) {
+      const t = setTimeout(cb, 0);
+      return () => clearTimeout(t);
+    }
+    this.newFrameCbs.push(cb);
+    return () => (this.newFrameCbs = this.newFrameCbs.filter((c) => c !== cb));
   }
 
   get delayMs(): number {
@@ -284,6 +295,9 @@ export class DelayedVideo {
     if (!this.running) return;
     this.running = false;
     this.epoch++;
+    const cbs = this.newFrameCbs; // no picture will follow: do not keep a waiter up
+    this.newFrameCbs = [];
+    for (const c of cbs) c();
     this.video.cancelVideoFrameCallback(this.vfc);
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
@@ -436,6 +450,11 @@ export class DelayedVideo {
     this.errs[slot] = performance.now() - frame.due;
     this.offsets[slot] = (this.video.currentTime - frame.mediaTime) * 1000 - (frame.delay ?? 0);
     const first = !this.shown;
+    if (!frame.still && this.newFrameCbs.length) {
+      const cbs = this.newFrameCbs;
+      this.newFrameCbs = [];
+      for (const c of cbs) c();
+    }
     if (this.probe?.on) this.probe.trace('draw', {
       rafT: t,
       mediaTime: frame.mediaTime,

@@ -46,6 +46,32 @@ describe('watchDelayGap', () => {
     expect(waits).toEqual([true, true, false]);
   });
 
+  it('ends only when the sound is out and the new picture is drawn', () => {
+    let frame: (() => void) | null = null;
+    off();
+    off = watchDelayGap(
+      () => video,
+      () => delay,
+      (cb) => ((sound = cb), () => (sound = null)),
+      (w) => waits.push(w),
+      (cb) => ((frame = cb), () => (frame = null)),
+    );
+    waits.length = 0;
+    fire('seeking');
+    fire('playing');
+    sound!();
+    expect(waits.at(-1)).toBe(true); // sound alone is not enough
+    frame!();
+    expect(waits.at(-1)).toBe(false);
+    waits.length = 0;
+    fire('seeking');
+    fire('playing');
+    frame!();
+    expect(waits.at(-1)).toBe(true); // picture alone is not enough
+    sound!();
+    expect(waits.at(-1)).toBe(false);
+  });
+
   it('waits for play when the seek happened on a paused video', () => {
     Object.defineProperty(video, 'paused', { value: true, configurable: true });
     fire('seeking');

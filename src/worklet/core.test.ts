@@ -535,6 +535,22 @@ describe('SeparatorCore, audible (sound back after a seek)', () => {
     expect(audible(r)).toBe(1); // once
   });
 
+  it('stays silent until the ML output starts when an engine restart is pending (expect-audio during to-ml)', () => {
+    const r = rig(14);
+    r.core.setActive(true, 'bypass');
+    r.run(8);
+    r.core.requestEngine('ml', 'auto');
+    r.run(3);
+    r.core.expectAudio();
+    expect(audible(r)).toBe(0); // not at once: the output is silent until the switch completes
+    const start = r.q;
+    r.run(Math.floor(ML_LATENCY_SAMPLES / QUANTUM) - 6);
+    expect(audible(r)).toBe(0);
+    r.run(12);
+    expect(audible(r)).toBe(1);
+    expect(r.q - start).toBeGreaterThanOrEqual(ML_LATENCY_SAMPLES / QUANTUM - 6);
+  });
+
   it('does not count while held: a pause stops the clock', () => {
     const r = rig(14);
     r.core.setActive(true, 'ml');
