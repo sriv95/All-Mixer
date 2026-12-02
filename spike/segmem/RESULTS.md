@@ -82,3 +82,44 @@ Caveats:
 - SDR uses 30 s windows, not full songs.
 - The live extension run has not been done.
 - The model is the Duality teacher; no fine-tuned checkpoint exists.
+
+### Option A: K/V cache
+
+The cache holds each time-transformer layer's keys and values instead of its layer input. Model: `models-out/segmem/duality_segmemkv_{fp32,fp16}.onnx` (`export_segmem.py`, commit 48c8a3d). Inputs `x`, `keep`, `cache_k_i` / `cache_v_i [60, Lc, 512]` for the 6 layers; outputs `masks`, `cache_k_out_i` / `cache_v_out_i [60, keep, 512]`. Cache I/O is fp16 in both files. Cache size at keep 144: 6 layers x 2 x 60 x 144 x 512 x 2 B = 106 MB.
+
+Why it is exact. Norm and `to_qkv` act on each frame alone, so K and V of a cached frame do not depend on the frames around it. K is cached before RoPE. At run time the model applies RoPE to all K at positions 0..Lc+T-1 and to the queries at positions Lc..Lc+T-1 (queries offset by Lc), which is what mode D does when it recomputes the cached frames from layer inputs. So the output equals mode D, and the layer-input model, up to rounding. The saving: the cached frames skip norm, `to_qkv` and their own attention rows.
+
+Parity (`parity_onnx.py`, CPU ORT, real MUSDB test clips, chained cache, vs torch mode D):
+
+| geometry | fp32 mask max diff | fp32 SDR | fp16 mask max diff | fp16 SDR | NaN/Inf |
+|---|---|---|---|---|---|
+| 166 frames | 1.8e-05 | 128.6 dB | 0.37 | 56.5 dB | 0 |
+| 276 frames | 1.9e-05 | 128.8 dB | 0.40 | 53.3 dB | 0 |
+
+Empty cache (Lc = 0) vs today's export: max diff 0.0. Largest K/V value 19.36 in absolute terms, inside the fp16 range, so the fp16 cache does not overflow. Wave SDR was not rerun for this model: the fp32 output equals mode D (1e-5 on masks), so the 49-song result above (+0.493 dB at the 3 s plan) stands.
+
+WebGPU timing, ORT-web 1.30.0, Chrome via Playwright, Apple M1, fp16 models, today (`models-out/segmem/old/duality_fp16.onnx`) and K/V cached interleaved step by step, 36 timed steps per side after 4 warm-up steps, 5 separate page launches. Time is `session.run` plus the masks read back to the CPU. Machine: load average (1 min) 1.27 to 1.96 at each launch start and 1.61 to 2.38 at the end; no user process above 18% CPU (the top ones were system services and this agent). The raw numbers are the median over the 5 runs; the spread of the per-run p50 is in the last column.
+
+| frames | side | p50 (ms) | p90 (ms) | p95 (ms) | per-run p50 range (ms) |
+|---|---|---|---|---|---|
+| T = 166 (3 s plan, keep 144) | today | 1043.7 | 1048.2 | 1049.5 | 1043 to 1045 |
+| T = 166 | K/V cached | 1134.5 | 1143.0 | 1147.8 | 1130 to 1137 |
+| T = 112 (keep 90) | today | 700.5 | 702.5 | 703.1 | 700 to 701 |
+| T = 112 | K/V cached | 756.1 | 759.4 | 760.2 | 755 to 757 |
+
+Per-run ratio of cached p50 to today: 1.083 to 1.089 at T = 166, 1.079 to 1.080 at T = 112. K/V cached is about 8% slower than today, not faster, and the run-to-run spread (under 1%) is far smaller than the gap. This replaces the "16% slower" figure for the layer-input model above, measured at load average 1.3 with a different model. No profile was taken, so the limiter is not named; the cache feed (2 x 6 GPU buffers in, same out) and the extra attention keys are the likely cost, unverified.
+
+Plan fit at 3 s (`planRof` in src/ml/rof-plan.ts run with bun, baseMs = the p90 of the 112-frame step as in ml-worker.ts:313-317):
+- Largest baseMs that still returns a plan at 3 s: 742.4 ms (162 frames, block 61696).
+- K/V cached baseMs 759.4: `planRof` returns null at 3 s. DOES NOT FIT.
+- Smallest delay that fits it: 3.51 s (10 ms scan), so the 1 s slider gives 4 s (187 frames).
+- Today at baseMs 702.5 fits at 3 s.
+The cached model misses the 3 s budget by 17 ms of baseMs (2.3%). Plan numbers come from running `planRof`, not from a result file.
+
+WebGPU accuracy and NaN: 6 chained real chunks at T = 166 against torch fp32 on the same inputs. Largest mask difference per chunk 0.171, 0.369, 0.573, 0.288, 0.766, 0.262; SDR vs torch mode D 47.17 dB (today vs torch mode A 49.26 dB). 0 NaN or Inf in all 5 launches. These masks are the K/V model's own (gD files written by `web_bench.mjs` at the K/V run, checked by timestamp). They are bit-identical to the masks of the earlier layer-input run: both graphs run the same fp16 norm, `to_qkv` and attention kernels on the same inputs, and the K/V cache stores exactly the fp16 values the layer-input model recomputes, so identical output is expected.
+
+Rerun (repo root, with `.venv`; `<dir>` is a scratch dir):
+- `.venv/bin/python -I spike/segmem/web_bench_ref.py ref <dir>`
+- `node spike/segmem/web_bench.mjs <dir> 36` (one page launch; repeat with a fresh launch per run and copy `<dir>/web_bench_result.json`; `LAYERIN=1` also times the layer-input model)
+- `.venv/bin/python -I spike/segmem/web_bench_ref.py eval <dir>`
+- Parity: `.venv/bin/python -I spike/segmem/parity_onnx.py --dir models-out/segmem --frames 166 --chunks 6`. Smoke: `web_smoke_dump.py <dir> --chunks 6`, then `node spike/segmem/web_smoke_kv.mjs <dir>`.
