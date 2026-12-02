@@ -1,5 +1,7 @@
 /** After these the audio delay line is empty: the sound comes back one delay after playback resumes. */
 const FLUSH_EVENTS = ['seeking', 'emptied', 'loadstart'] as const;
+/** Sent on window when a warm-up hold is released: the video starts over an empty delay line without a seek. */
+export const GAP_EXPECT_EVENT = 'allmixer-gap-expect';
 /** Gives up on a sound that never reports, so the spinner cannot stay for good. */
 const GIVE_UP_MS = 5000;
 
@@ -49,6 +51,12 @@ export function watchDelayGap(
     waiting = delayMs() > 0;
     onWait(waiting && !video.paused);
   };
+  const onExpect = () => {
+    disarm();
+    waiting = delayMs() > 0;
+    onWait(waiting);
+    if (waiting) giveUp = setTimeout(done, delayMs() + GIVE_UP_MS); // a refused play() never reaches 'playing'
+  };
   const onPlaying = (e: Event) => {
     if (!waiting || e.target !== getVideo()) return;
     onWait(true);
@@ -69,6 +77,7 @@ export function watchDelayGap(
       cf();
     }
     if (!armed) return;
+    clearTimeout(giveUp);
     giveUp = setTimeout(done, delayMs() + GIVE_UP_MS);
   };
   const onPause = (e: Event) => {
@@ -76,12 +85,14 @@ export function watchDelayGap(
   };
 
   for (const type of FLUSH_EVENTS) window.addEventListener(type, onFlush, true);
+  window.addEventListener(GAP_EXPECT_EVENT, onExpect);
   window.addEventListener('playing', onPlaying, true);
   window.addEventListener('pause', onPause, true);
   return () => {
     disarm();
     if (waiting) onWait(false);
     for (const type of FLUSH_EVENTS) window.removeEventListener(type, onFlush, true);
+    window.removeEventListener(GAP_EXPECT_EVENT, onExpect);
     window.removeEventListener('playing', onPlaying, true);
     window.removeEventListener('pause', onPause, true);
   };

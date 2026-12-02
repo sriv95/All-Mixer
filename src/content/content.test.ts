@@ -52,6 +52,9 @@ vi.mock('./video-delay/delayed-video', () => ({
     presentedBusy() {
       return false;
     }
+    whenNewFrame() {
+      return () => {};
+    }
     setBudget() {}
     destroy() {}
   },

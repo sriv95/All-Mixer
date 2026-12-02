@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { watchDelayGap } from './delay-gap';
+import { GAP_EXPECT_EVENT, watchDelayGap } from './delay-gap';
 
 describe('watchDelayGap', () => {
   let video: HTMLVideoElement;
@@ -44,6 +44,15 @@ describe('watchDelayGap', () => {
     expect(waits).toEqual([true, true]);
     sound!();
     expect(waits).toEqual([true, true, false]);
+  });
+
+  it('shows from a warm-up release with no seek, until the sound is out', () => {
+    window.dispatchEvent(new Event(GAP_EXPECT_EVENT));
+    expect(waits).toEqual([true]);
+    fire('playing');
+    expect(waits).toEqual([true, true]);
+    sound!();
+    expect(waits.at(-1)).toBe(false);
   });
 
   it('ends only when the sound is out and the new picture is drawn', () => {

@@ -10,7 +10,7 @@ import { stemLevels, type StemCache } from './audio/stem-cache';
 import { MODEL_IDS, keyInstalled } from '../shared/model-store';
 import { AvProbe } from './av-probe';
 import { deferEnd } from './deferred-end';
-import { watchDelayGap } from './delay-gap';
+import { GAP_EXPECT_EVENT, watchDelayGap } from './delay-gap';
 import { PlayerSpinner } from './spinner';
 import { TimeDisplay } from './time-display';
 import { WarmupHold } from './warmup-hold';
@@ -69,12 +69,16 @@ let lastState = 'off';
 const endHold = () => {
   if (bypassPending && bypassInfo) console.info('[All Mixer!] bypass hold release', bypassInfo);
   const wasFrozen = delayFrozen();
+  const wasBypass = bypassPending;
   bypassPending = false;
   bypassInfo = null;
   armPending = false;
   clearTimeout(armTimer);
   if (wasFrozen) syncDelay(); // a timeout or a bypass answer skipped during the hold: apply the chain's delay before the release seek
+  const wasHeld = warmupHold.active;
   warmupHold.release();
+  // A fresh start has no seek, so the gap watcher saw no flush: the sound still comes one delay after the release.
+  if (wasHeld && !wasBypass) window.dispatchEvent(new Event(GAP_EXPECT_EVENT));
 };
 /** The picture delay and picture time in force when the engine restarts: the hold rewinds the video by it. Set around selector.update(). */
 let delayBeforeUpdateMs = 0;
