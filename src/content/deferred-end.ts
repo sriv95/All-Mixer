@@ -3,6 +3,10 @@ import { PAUSE_REQUEST_EVENT } from '../shared/bridge';
 /** Events that cancel a deferred end: the user seeked, or the source changed. */
 const CANCEL_EVENTS = ['seeking', 'emptied', 'loadstart'] as const;
 
+/** YouTube plays pre-roll ads on the main <video>; their end must not be held. */
+const isAdShowing = (video: HTMLMediaElement): boolean =>
+  !!video.closest('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting');
+
 /**
  * In Separate mode the sound and picture trail the video by `delayMs`, so when
  * the video really ends the user still has that much left to hear. Without
@@ -50,6 +54,7 @@ export function deferEnd(
   const onEnd = (e: Event) => {
     const video = getVideo();
     if (replaying || !video || e.target !== video || !video.ended) return;
+    if (isAdShowing(video)) return;
     const d = delayMs();
     if (d <= 0) return;
     e.stopImmediatePropagation();

@@ -68,4 +68,29 @@ describe('deferEnd', () => {
     video.dispatchEvent(new Event('pause'));
     expect(seen).toEqual(['pause']);
   });
+
+  describe('ads on the same video element', () => {
+    let player: HTMLElement;
+    beforeEach(() => {
+      player = document.createElement('div');
+      player.className = 'html5-video-player';
+      video.replaceWith(player);
+      player.append(video);
+    });
+
+    for (const cls of ['ad-showing', 'ad-interrupting']) {
+      it(`does not hold an ended ad (${cls})`, () => {
+        player.classList.add(cls);
+        end();
+        expect(seen).toEqual(['pause', 'ended']);
+        expect(waits).toEqual([]);
+      });
+    }
+
+    it('still holds the end of the main video without ad classes', () => {
+      end();
+      expect(seen).toEqual([]);
+      expect(waits).toEqual([true]);
+    });
+  });
 });
