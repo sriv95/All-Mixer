@@ -26,3 +26,20 @@ D with an empty cache vs A, same real chunk, fp32, device mps: max abs diff 0.0e
 ## Notes
 - planRof in the app with the current MARGIN 1.3 gives 166 frames / block 63488, not 175. The spike keeps 175 to stay comparable; the geometry gap is untested here.
 - Timing: one run per mode, bench.py times the model step only (device synced, first 3 chunks dropped as warmup, first 2 songs, songs reset between). The machine was not idle (other jobs running, load average ~9-10 on 8 cores at start, not controlled), so ms are noisy and modes ran in sequence, not interleaved; read ratios, not absolutes. GFLOP is counted on cpu with torch FlopCounterMode for a steady-state chunk (D: the call with a cache).
+
+## ONNX export of mode D (stage 1, feat/segment-memory-proto)
+
+`export_segmem.py` (dynamo, opset 18, then `to_fp16.py` keep_io_types; same patches as the shipped Duality: eps 1e-9 RMSNorm, fp32 attention scores) writes `models-out/segmem/duality_segmem_{fp32,fp16}.onnx` (gitignored; 917 / 460 MB).
+Contract: inputs `x [1,T,7916]`, `keep [1] int64`, `cache_0..5 [60,Lc,384]`; outputs `masks [1,T,7916]`, `cache_out_0..5 [60,keep,384]`. T 16..1100, Lc 0..1084 dynamic (Lc = 0 is the empty cache and exports fine), all I/O float32 also in the fp16 file. `keep = ceil(block / 441)`.
+App chaining (src/ml/roformer.ts): the next chunk starts `block` samples after the previous one, so the cache is the previous chunk's first `ceil(block/441)` frames (those before the new chunk's frame 0), as in the spike (153 at the 175-frame plan; 144 at 166 frames).
+Geometry: planRof(3 s, baseMs 701.8 = the M1 step at 112 frames) = 166 frames / block 63488 / overlap 8832; it varies with the delay slider (4 s: 221, 5 s: 276).
+
+`parity_onnx.py` (CPU ORT, real MUSDB test clips, 5 to 6 chained chunks, ONNX chains its own cache, vs torch mode D):
+
+| geometry | fp32 masks / wave max diff | fp32 SDR vs torch | fp16 masks / wave max diff | fp16 SDR vs torch | NaN/Inf |
+|---|---|---|---|---|---|
+| 166 fr, AM Contra, 6 chunks | 1.8e-05 / 1.5e-07 | 128.6 dB | 0.37 / 1.2e-03 | 56.5 dB | 0 |
+| 166 fr, Arise, 5 chunks | 5.0e-05 / 2.8e-07 | 126.7 dB | 0.24 / 2.4e-03 | 51.6 dB | 0 |
+| 276 fr, AM Contra, 5 chunks | 2.3e-05 / 2.1e-07 | 128.5 dB | 0.59 / 2.6e-03 | 52.0 dB | 0 |
+
+Empty cache (Lc = 0): new fp32 vs today's fp32 export, masks max diff 0.0; vs torch plain 1.3e-05 to 2.3e-05; new fp16 vs today's fp32 mean 5e-4, max 0.14 to 0.23 (fp16 rounding).
