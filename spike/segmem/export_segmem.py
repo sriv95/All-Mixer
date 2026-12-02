@@ -73,7 +73,26 @@ def cache_io_fp16(src, dst, n_in):  # fp16 file: drop the f32<->f16 Casts keep_i
     for n in drop: g.node.remove(n)
     for v in list(g.input) + list(g.output):
         if v.name in ins or v.name in outs: v.type.tensor_type.elem_type = TP.FLOAT16
-    onnx.save(m, dst)  # no checker: the converter leaves its Casts out of topological order (ORT accepts)
+    topo_sort(g)  # the converter leaves its Casts out of topological order (ORT accepts, onnx.checker does not)
+    onnx.save(m, dst)
+
+
+def topo_sort(g):  # stable Kahn sort of g.node in place (graph inputs, initializers and outer-scope names count as available)
+    have = {i.name for i in g.input} | {i.name for i in g.initializer} | {''}
+    pending = list(g.node); done = []
+    while pending:
+        ready = [n for n in pending if all(t in have for t in n.input)]
+        assert ready, 'cycle or missing input: ' + pending[0].name
+        for n in ready: have.update(n.output)
+        done += ready; ids = {id(n) for n in ready}; pending = [n for n in pending if id(n) not in ids]
+    for n in list(g.node): g.node.remove(n)
+    g.node.extend(done)
+
+
+def check(*paths):  # onnx.checker on each written model (by path: no 2 GB protobuf limit); raises ValidationError -> non-zero exit
+    import onnx
+    for p in paths:
+        if p: onnx.checker.check_model(str(p)); print('onnx.checker OK', p)
 
 
 def load_core(ckpt=None):
@@ -97,6 +116,7 @@ def export(core, out, fp16=True, T=167, Lc=145):
         tmp = out / 'tmp_fp16.onnx'
         subprocess.run([sys.executable, '-I', str(HERE.parent / 'duality_ft/to_fp16.py'), str(f32), str(tmp)], check=True)
         cache_io_fp16(tmp, f16, 2 * NL); tmp.unlink()
+    check(f32, f16 if fp16 else None)
     return f32, f16
 
 

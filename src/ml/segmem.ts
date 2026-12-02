@@ -1,8 +1,15 @@
-// Segment-memory prototype (dev flag, Duality only): the cached RoFormer graph (spike/segmem/export_segmem.py) takes the K/V cache
-// of the previous step (`cache_0..5`, [60, Lc, 384]) and returns the one for the next (`cache_out_0..5`, [60, keep, 384]).
+// Segment-memory prototype (dev flag, Duality only): the cached RoFormer graph (spike/segmem/export_segmem.py, contract v2) takes the K/V cache
+// of the previous step (`cache_k_0..5`, `cache_v_0..5`, float16 [60, Lc, 512], pre-RoPE) and returns the one for the next
+// (`cache_k_out_0..5`, `cache_v_out_0..5`, [60, keep, 512]). The cache is one flat list of SEGMEM_TENSORS, order k0..k5, v0..v5.
 // This holds that cache between steps and drops it on every reset. No ORT here: the session is behind `SegmemCall`, so Node can test it.
 
 export const SEGMEM_LAYERS = 6;
+/** Cache tensors per step: K and V of every layer. */
+export const SEGMEM_TENSORS = 2 * SEGMEM_LAYERS;
+/** Graph input names of the cache, in cache-array order. */
+export const SEGMEM_IN: readonly string[] = ['k', 'v'].flatMap((t) => Array.from({ length: SEGMEM_LAYERS }, (_, i) => `cache_${t}_${i}`));
+/** Graph output names of the new cache, same order as SEGMEM_IN. */
+export const SEGMEM_OUT: readonly string[] = ['k', 'v'].flatMap((t) => Array.from({ length: SEGMEM_LAYERS }, (_, i) => `cache_${t}_out_${i}`));
 /** The graph's cap on cache + new frames (Lc + T). */
 export const SEGMEM_MAX_FRAMES = 1100;
 /** Dev flag, read on the ml.html page: localStorage['allMixer.segmem'] === '1' (same pattern as 'allMixer.avProbe'). */

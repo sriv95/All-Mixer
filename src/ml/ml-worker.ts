@@ -33,7 +33,7 @@ import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, p
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
-import { SegmemState, SEGMEM_LAYERS, type SegmemCall } from './segmem';
+import { SegmemState, SEGMEM_IN, SEGMEM_OUT, type SegmemCall } from './segmem';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
@@ -255,7 +255,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   }
   const measure = async (g: RofGeometry, w: { skip: number; n: number }): Promise<Run> => {
     const segmemOn = !!init.segmemUrl && id === 'duality';
-    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(Array.from({ length: SEGMEM_LAYERS }, (_, i) => [`cache_out_${i}`, 'gpu-buffer' as const])) } : {}) });
+    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(SEGMEM_OUT.map((n) => [n, 'gpu-buffer' as const])) } : {}) });
     let segmem: SegmemState<CacheTensor> | undefined;
     const close = (): void => {
       segmem?.reset();
@@ -273,15 +273,15 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
         return data;
       };
       if (init.segmemUrl && id === 'duality') {
-        // Cached graph: x, keep and the six caches in, masks (CPU) and the six new caches (GPU buffers, fed back next step) out.
+        // Cached graph: x, keep and the 12 fp16 K/V caches in, masks (CPU) and the 12 new caches (fp16 GPU buffers, fed back next step) out.
         const fin = stream.x.length / g.frames;
         const call: SegmemCall<CacheTensor> = async (x, keep, cache) => {
           const feeds: Record<string, InstanceType<Ort['Tensor']>> = { x: new ort.Tensor('float32', x, [1, g.frames, fin]), keep: new ort.Tensor('int64', BigInt64Array.of(BigInt(keep)), [1]) };
-          for (let i = 0; i < SEGMEM_LAYERS; i++) feeds[`cache_${i}`] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float32', new Float32Array(0), [60, 0, 384]);
+          SEGMEM_IN.forEach((n, i) => { feeds[n] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float16', new Uint16Array(0), [60, 0, 512]); });
           const out = await session.run(feeds);
           const masks = (await out.masks.getData()) as Float32Array;
           out.masks.dispose();
-          return { masks, cache: Array.from({ length: SEGMEM_LAYERS }, (_, i) => out[`cache_out_${i}`] as CacheTensor) };
+          return { masks, cache: SEGMEM_OUT.map((n) => out[n] as CacheTensor) };
         };
         segmem = new SegmemState(g.frames, g.block, meta.hop, call);
       }

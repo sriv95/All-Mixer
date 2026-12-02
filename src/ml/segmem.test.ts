@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SegmemState, segmemKeep, segmemUrl, SEGMEM_LAYERS, type SegmemCall } from './segmem';
+import { SegmemState, segmemKeep, segmemUrl, SEGMEM_TENSORS, type SegmemCall } from './segmem';
 import { serve } from './ml-worker';
 import { ML_HEADER_BYTES } from '../worklet/protocol';
 
@@ -19,7 +19,7 @@ const fake = () => {
   const call: SegmemCall<Buf> = async (x, keep, cache) => {
     calls.push({ keep, cache, lenX: x.length });
     const n = made.length;
-    const cs = Array.from({ length: SEGMEM_LAYERS }, (_, i) => new Buf(n * 10 + i, cache ? cache[i].id : null));
+    const cs = Array.from({ length: SEGMEM_TENSORS }, (_, i) => new Buf(n * 10 + i, cache ? cache[i].id : null));
     made.push(cs);
     return { masks: new Float32Array(x.length).fill(n), cache: cs };
   };
@@ -53,7 +53,7 @@ describe('segmem cache', () => {
     expect(f.made[1].every((b) => !b.disposed)).toBe(true);
     await s.step(x);
     expect(f.calls[2].cache).toBe(f.made[1]);
-    expect(f.made.flat().filter((b) => !b.disposed)).toHaveLength(SEGMEM_LAYERS); // one live set, no leak
+    expect(f.made.flat().filter((b) => !b.disposed)).toHaveLength(SEGMEM_TENSORS); // one live set, no leak
   });
 
   it('reset disposes the held buffers and the next step runs with Lc = 0', async () => {

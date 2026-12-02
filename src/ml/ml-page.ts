@@ -86,8 +86,8 @@ window.addEventListener('message', (e: MessageEvent) => {
             stallMs,
             stallAfterMs,
             timing,
-            // Dev: public/ml/duality_segmem_fp16.onnx (copy of models-out/segmem/, gitignored by hand) when localStorage['allMixer.segmem'] === '1' on this page.
-            segmemUrl: segmemUrl(model, localStorage.getItem(SEGMEM_FLAG), chrome.runtime.getURL('ml/duality_segmem_fp16.onnx')),
+            // Dev: public/ml/duality_segmemkv_fp16.onnx (copy of models-out/segmem/, gitignored by hand) when localStorage['allMixer.segmem'] === '1' on this page.
+            segmemUrl: segmemUrl(model, localStorage.getItem(SEGMEM_FLAG), chrome.runtime.getURL('ml/duality_segmemkv_fp16.onnx')),
           } satisfies MlWorkerInit,
           [port],
         );
