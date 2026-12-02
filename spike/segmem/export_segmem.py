@@ -1,12 +1,12 @@
 """Duality + segment memory (mode D) -> fp32 ONNX -> fp16 ONNX (same recipe as spike/duality_ft/export_duality.py: dynamo, opset 18, to_fp16.py keep_io_types).
   .venv/bin/python -I spike/segmem/export_segmem.py [--ckpt ft.pt] --out DIR   (DIR must be gitignored/temp; default models-out/segmem)
-Contract (stage 2 depends on it; L = 6 time-transformer layers, B = 60 bands, D = 384, Fin = 7916, all float32 at the I/O, also in the fp16 file):
+Contract v2 (K/V cache; L = 6 time-transformer layers, B = 60 bands, HD = heads*dim_head = 512, Fin = 7916; x/masks float32, cache I/O float32 in the fp32 file, float16 in the fp16 file):
   inputs   x         [1, T, Fin]     features, as today (T = frames, dynamic 16..1100 with the cache)
            keep      [1]  int64      frames of THIS chunk to put in the next cache = ceil(block / hop) (144 at the 3 s plan); keep <= T
-           cache_0 .. cache_5  [60, Lc, 384]  layer-input hidden states of the previous chunk's first `keep` frames; Lc dynamic, 0 = no cache (first step)
+           cache_k_0 .. cache_k_5, cache_v_0 .. cache_v_5  [60, Lc, 512]  post-projection, PRE-RoPE keys/values of the previous chunk's first `keep` frames; Lc dynamic, 0 = no cache
   outputs  masks     [1, T, Fin]     as today
-           cache_out_0 .. cache_out_5  [60, keep, 384]   feed back as cache_0..5 of the next step
-Lc + T must be <= 1101 (rotary table warmed to WARM_FRAMES in duality_torch).  Attention: queries = the T chunk frames, keys/values = [cache | chunk], RoPE relative (queries offset by Lc)."""
+           cache_k_out_i, cache_v_out_i  [60, keep, 512]   feed back as cache_k_i / cache_v_i of the next step
+Lc + T must be <= 1101 (rotary table warmed to WARM_FRAMES in duality_torch).  Keys are cached before RoPE (norm and to_qkv are per-frame, so the cached rows equal a recompute); each step concatenates [cache | chunk] and applies RoPE at positions 0..Lc+T-1, queries offset by Lc, exactly mode D."""
 import argparse, pathlib, subprocess, sys
 import torch
 from torch.export import Dim
@@ -15,32 +15,65 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / 'duality_ft'))
 import duality_torch as dt
 from einops import rearrange
-from segmem import mem_attn
 
 MAX_T = 1100  # Lc + T <= WARM_FRAMES (1101)
 NL = 6
 
 
-class MemCore(torch.nn.Module):  # segmem.core_mem with the cache as tensors (length 0 = empty) and `keep` as an input
+def kv_attn(att, x, ck, cv):  # segmem.mem_attn with cached post-projection K/V: x [N,T,D], ck/cv [N,Lc,HD] pre-RoPE. Returns out, new k, new v (pre-RoPE, [N,T,HD])
+    xn = att.norm(x)
+    w = att.to_qkv.weight; hd = att.heads * (w.shape[0] // 3 // att.heads)
+    q = rearrange(xn @ w[:hd].T, 'b n (h d) -> b h n d', h=att.heads)
+    k0, v0 = (xn @ w[hd:].T).split(hd, -1)
+    lc = ck.shape[1]
+    k = rearrange(torch.cat([ck.to(k0.dtype), k0], 1), 'b n (h d) -> b h n d', h=att.heads)
+    v = rearrange(torch.cat([cv.to(v0.dtype), v0], 1), 'b n (h d) -> b h n d', h=att.heads)
+    q = att.rotary_embed.rotate_queries_or_keys(q, offset=lc)
+    k = att.rotary_embed.rotate_queries_or_keys(k)
+    out = att.attend(q, k, v)
+    out = out * rearrange(att.to_gates(xn), 'b n h -> b h n 1').sigmoid()
+    return att.to_out(rearrange(out, 'b h n d -> b n (h d)')), k0, v0
+
+
+class MemCore(torch.nn.Module):  # segmem.core_mem with the K/V cache as tensors (length 0 = empty) and `keep` as an input
     def __init__(s, core): super().__init__(); s.core = core
 
-    def forward(s, x, keep, c0, c1, c2, c3, c4, c5):
-        caches = (c0, c1, c2, c3, c4, c5)
+    def forward(s, x, keep, *kv):
+        cks, cvs = kv[:NL], kv[NL:]
         n = keep[0].item(); torch._check_is_size(n)
         core = s.core; bs = core.m.band_split; outs, o = [], 0
         for w, net in zip(bs.dim_inputs, bs.to_features):
             outs.append(net(x[..., o:o + w]).unsqueeze(-2)); o += w
-        x = dt.hcat(outs, -2); new = []
+        x = dt.hcat(outs, -2); nk, nv = [], []
         for i, (tt, ft) in enumerate(core.m.layers):
             x = rearrange(x, 'b t f d -> b f t d'); b, f, t, dd = x.shape
-            h = x.reshape(b * f, t, dd); new.append(h[:, :n])
+            h = x.reshape(b * f, t, dd)
             attn, ff = tt.layers[0]
-            h = mem_attn(attn, h, caches[i]) + h; h = ff(h) + h; h = tt.norm(h)
+            a, k0, v0 = kv_attn(attn, h, cks[i], cvs[i]); nk.append(k0[:, :n]); nv.append(v0[:, :n])
+            h = a + h; h = ff(h) + h; h = tt.norm(h)
             x = h.reshape(b, f, t, dd)
             x = rearrange(x, 'b f t d -> b t f d').reshape(b * t, f, dd)
             x = ft(x).reshape(b, t, f, dd)
         masks = dt.hcat([mlp(x[..., i, :]) for i, mlp in enumerate(core.m.mask_estimators[0].to_freqs)], -1)
-        return (masks, *new)
+        return (masks, *nk, *nv)
+
+
+def cache_io_fp16(src, dst, n_in):  # fp16 file: drop the f32<->f16 Casts keep_io_types put on the cache inputs/outputs; cache I/O becomes float16
+    import onnx
+    from onnx import TensorProto as TP
+    m = onnx.load(src); g = m.graph
+    ins = {i.name for i in g.input if i.name.startswith('cache_')}; outs = {o.name for o in g.output if o.name.startswith('cache_')}
+    ren, drop = {}, []
+    for n in g.node:
+        if n.op_type == 'Cast' and n.input[0] in ins: ren[n.output[0]] = n.input[0]; drop.append(n)
+        if n.op_type == 'Cast' and n.output[0] in outs: ren[n.input[0]] = n.output[0]; drop.append(n)
+    assert len(drop) == len(ins) + len(outs), (len(drop), len(ins), len(outs))
+    for n in g.node:
+        n.input[:] = [ren.get(t, t) for t in n.input]; n.output[:] = [ren.get(t, t) for t in n.output]
+    for n in drop: g.node.remove(n)
+    for v in list(g.input) + list(g.output):
+        if v.name in ins or v.name in outs: v.type.tensor_type.elem_type = TP.FLOAT16
+    onnx.save(m, dst)  # no checker: the converter leaves its Casts out of topological order (ORT accepts)
 
 
 def load_core(ckpt=None):
@@ -53,14 +86,17 @@ def load_core(ckpt=None):
 def export(core, out, fp16=True, T=167, Lc=145):
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     fin = 2 * len(core.m.freq_indices); core = dt.warm_rotary(core, fin).eval()
-    f32, f16 = out / 'duality_segmem_fp32.onnx', out / 'duality_segmem_fp16.onnx'
+    f32, f16 = out / 'duality_segmemkv_fp32.onnx', out / 'duality_segmemkv_fp16.onnx'
     lc = Dim('cache', min=0, max=MAX_T - 16); fr = Dim('frames', min=16, max=MAX_T)
-    ins = (torch.randn(1, T, fin) * 0.5, torch.tensor([Lc - 1]), *[torch.randn(60, Lc, 384) for _ in range(NL)])
-    ds = ({1: fr}, None, *[{1: lc} for _ in range(NL)])
-    names_in = ['x', 'keep'] + [f'cache_{i}' for i in range(NL)]; names_out = ['masks'] + [f'cache_out_{i}' for i in range(NL)]
+    ins = (torch.randn(1, T, fin) * 0.5, torch.tensor([Lc - 1]), *[torch.randn(60, Lc, 512) for _ in range(2 * NL)])
+    ds = ({1: fr}, None, tuple({1: lc} for _ in range(2 * NL)))
+    names_in = ['x', 'keep'] + [f'cache_{t}_{i}' for t in 'kv' for i in range(NL)]; names_out = ['masks'] + [f'cache_{t}_out_{i}' for t in 'kv' for i in range(NL)]
     with torch.no_grad():
         torch.onnx.export(MemCore(core).eval(), ins, str(f32), input_names=names_in, output_names=names_out, opset_version=18, dynamo=True, dynamic_shapes=ds, external_data=False)
-    if fp16: subprocess.run([sys.executable, '-I', str(HERE.parent / 'duality_ft/to_fp16.py'), str(f32), str(f16)], check=True)
+    if fp16:
+        tmp = out / 'tmp_fp16.onnx'
+        subprocess.run([sys.executable, '-I', str(HERE.parent / 'duality_ft/to_fp16.py'), str(f32), str(tmp)], check=True)
+        cache_io_fp16(tmp, f16, 2 * NL); tmp.unlink()
     return f32, f16
 
 
