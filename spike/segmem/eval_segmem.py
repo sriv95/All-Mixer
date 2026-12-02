@@ -7,15 +7,42 @@ import numpy as np, torch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import segmem as S
 
+def return_app(a, S, core, dev, items, res, out):
+    sa, sd = S.Stepper(core, 'A', dev), S.Stepper(core, 'D', dev); bad = 0
+    for i, (name, mix, voc) in enumerate(S.clips(items, a.root)):
+        if a.limit and i >= a.limit: break
+        if (voc ** 2).sum() < 1e-6: print('skip silent', name); continue
+        if name in res['per_song']: continue
+        r = {}
+        for m, st in (('A', sa), ('D', sd)):
+            st.reset(); st.times = []; t0 = time.time(); est = S.stream(st, mix, 0)
+            nb = int((~np.isfinite(est)).sum()); bad += nb
+            r[m] = float(S.sdr(voc, est)); r[m + '_nonfinite'] = nb; r[m + '_wall_s'] = time.time() - t0; r[m + '_step_ms_median'] = float(np.median(st.times) * 1e3); r['chunks'] = len(st.times)
+        r['delta'] = r['D'] - r['A']; res['per_song'][name] = r
+        print(f'{name:44s} today {r["A"]:8.4f} cached {r["D"]:8.4f} d {r["delta"]:+.4f} ({r["A_wall_s"] + r["D_wall_s"]:.0f}s, nonfinite {r["A_nonfinite"]}/{r["D_nonfinite"]})', flush=True)
+        json.dump(res, open(out, 'w'), indent=1)
+    ps = [v for v in res['per_song'].values() if np.isfinite([v['A'], v['D']]).all()]
+    A = np.array([v['A'] for v in ps]); D = np.array([v['D'] for v in ps]); d = D - A; lo, hi = S.ci(d)
+    n = len(d); se = d.std(ddof=1) / np.sqrt(n); tcrit = __import__('scipy.stats', fromlist=['t']).t.ppf(0.975, n - 1) if n > 1 else float('nan')
+    res['summary'] = dict(n=n, today_mean=float(A.mean()), today_median=float(np.median(A)), cached_mean=float(D.mean()), cached_median=float(np.median(D)), delta_mean=float(d.mean()), boot_ci=[lo, hi], t_ci=[float(d.mean() - tcrit * se), float(d.mean() + tcrit * se)], wins=int((d > 0).sum()), losses=int((d < 0).sum()), ties=int((d == 0).sum()), nonfinite_total=sum(v['A_nonfinite'] + v['D_nonfinite'] for v in res['per_song'].values()))
+    json.dump(res, open(out, 'w'), indent=1); print('SUMMARY', json.dumps(res['summary'])); sys.exit(0)
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--mode', required=True, choices='ABCD'); ap.add_argument('--limit', type=int); ap.add_argument('--out', required=True)
+    ap.add_argument('--mode', choices='ABCD')
+    ap.add_argument('--app', action='store_true', help='paired A (today) vs D (cached) at the app 3 s plan: 166 frames, block 63488, overlap 8832, cache 144 frames; --out is one JSON with both modes per song'); ap.add_argument('--limit', type=int); ap.add_argument('--out', required=True)
     ap.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     ap.add_argument('--set', default=str(S.HERE.parent / 'finetune/eval_set.json')); ap.add_argument('--root')
-    a = ap.parse_args(); dev = torch.device(a.device)
+    a = ap.parse_args(); assert a.app or a.mode, '--mode or --app'; dev = torch.device(a.device)
+    if a.app:
+        S.FR, S.BLOCK, S.OV = 166, 63488, 8832; S.CHUNK = (S.FR - 1) * S.HOP; S.LC = -(-S.BLOCK // S.HOP)  # segmem functions read these module globals at call time
+        assert (S.CHUNK, S.LC) == (72765, 144)
     out = pathlib.Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    res = json.load(open(out)) if out.exists() else dict(mode=a.mode, device=str(dev), per_song={})
-    core = S.dt.load(dev).eval(); st = S.Stepper(core, a.mode, dev); items = json.load(open(a.set))
+    res = json.load(open(out)) if out.exists() else dict(mode='app' if a.app else a.mode, device=str(dev), per_song={})
+    core = S.dt.load(dev).eval(); items = json.load(open(a.set))
+    if a.app: return_app(a, S, core, dev, items, res, out)
+    st = S.Stepper(core, a.mode, dev)
     for i, (name, mix, voc) in enumerate(S.clips(items, a.root)):
         if a.limit and i >= a.limit: break
         if (voc ** 2).sum() < 1e-6: print('skip silent', name); continue

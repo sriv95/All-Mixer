@@ -43,3 +43,42 @@ Geometry: planRof(3 s, baseMs 701.8 = the M1 step at 112 frames) = 166 frames / 
 | 276 fr, AM Contra, 5 chunks | 2.3e-05 / 2.1e-07 | 128.5 dB | 0.59 / 2.6e-03 | 52.0 dB | 0 |
 
 Empty cache (Lc = 0): new fp32 vs today's fp32 export, masks max diff 0.0; vs torch plain 1.3e-05 to 2.3e-05; new fp16 vs today's fp32 mean 5e-4, max 0.14 to 0.23 (fp16 rounding).
+
+## App prototype (M1 WebGPU)
+
+Question: does mode D (cached) beat today's Duality at the geometry the app plans for a 3 s delay, and does it fit the M1 WebGPU step budget?
+
+Geometry. `planRof(3 s, baseMs)` in src/ml/rof-plan.ts gives 166 frames, keep = ceil(block / 441) = 144. The block depends on the baseMs input: 63488 at baseMs 701.8 (the M1 step at 112 frames, used for the SDR run and the parity table above), 63360 at baseMs 704 (the p90 of the timing run below). Both give keep 144. Eval and bench scripts use 63488.
+
+SDR, app-faithful streaming (166 frames, block 63488, overlap 8832, cache 144 frames), torch fp32, device mps, 30 s windows, 49 MUSDB18-HQ test songs, one run (spike/segmem/results/app3s.json, app3s.log):
+
+| mode | SDR mean | SDR median |
+|---|---|---|
+| today (A) | 12.308 | 12.806 |
+| cached (D) | 12.801 | 13.425 |
+
+Paired delta +0.493 dB, 95% CI [+0.369, +0.628] (bootstrap, 2000 resamples, seed 0; t interval [+0.354, +0.631]). Cached wins on 43 songs and loses on 6. 0 NaN or Inf.
+
+WebGPU step time, ORT-web 1.30.0, Chrome via Playwright, fp16 models, interleaved A B A B, n = 36 per side, one page launch, load average 1.32 at the start. Time is `session.run` plus the masks read back to the CPU.
+
+| frames | today p50 / p95 (ms) | cached p50 / p95 (ms) |
+|---|---|---|
+| T = 166 (3 s plan) | 1046 / 1070 | 1214 / 1239 |
+| T = 112 | 700 / 704 | 806 / 812 |
+
+Cached is about 16% slower at both sizes (1214 / 1046 = 1.16 and 806 / 700 = 1.15). No profile was taken, so the limiter is not named.
+
+Plan fit. With today's baseMs 704, the 3 s plan has a warm-up gate of 1045 ms. Today's T = 166 p90 is 1062 ms, already over it. With the cached p90 baseMs 811, `planRof` returns null for every delay from 3 s to 7 s, so on this M1 the app would refuse cached Duality. With the cached p50 baseMs 806 it still returns null from 3 s to 6 s and plans 362 frames at 7 s. Plan gate values come from running `planRof` on those baseMs inputs; they are not in a result file.
+
+WebGPU fp16 accuracy, 6 chained real chunks (T = 166), against torch fp32 on the same inputs: today vs torch mode A 49.26 dB, cached vs torch mode D 47.17 dB. Largest mask difference over the chunks: 0.28 today, 0.77 cached. 0 NaN or Inf. The functional smoke (6 chained steps, GPU-buffer cache fed back, max mask diff 0.40 against CPU fp16) passed.
+
+Rerun (from the repo root, with `.venv`):
+- SDR: `.venv/bin/python spike/segmem/eval_segmem.py --app --device mps --out spike/segmem/results/app3s.json`
+- Smoke: `.venv/bin/python -I spike/segmem/web_smoke_dump.py <dir> --chunks 6`, then `node spike/segmem/web_smoke.mjs <dir>`
+- Bench: `.venv/bin/python -I spike/segmem/web_bench_ref.py ref <dir>`, then `node spike/segmem/web_bench.mjs <dir> 36`, then `.venv/bin/python -I spike/segmem/web_bench_ref.py eval <dir>`
+
+Caveats:
+- Timing is one page launch, so launch-to-launch variance is not measured.
+- SDR uses 30 s windows, not full songs.
+- The live extension run has not been done.
+- The model is the Duality teacher; no fine-tuned checkpoint exists.

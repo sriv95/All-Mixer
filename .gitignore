@@ -33,3 +33,6 @@ spike/bench/vocal_stream_*.mjs
 
 # dev cached-Duality model (segment memory prototype), never commit
 public/ml/duality_segmem*.onnx
+# segmem spike run-wait files
+spike/segmem/results/*.pid
+spike/segmem/results/*.exit
