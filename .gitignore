@@ -30,3 +30,6 @@ spike/bench/vocal_*.py
 spike/bench/vocal_stream_*.mjs
 # local ZFTurbo MSST checkout (manual clone, not vendored; export scripts use .cache/*/msst)
 /msst/
+
+# dev cached-Duality model (segment memory prototype), never commit
+public/ml/duality_segmem*.onnx

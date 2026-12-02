@@ -1,0 +1,60 @@
+// Segment-memory prototype (dev flag, Duality only): the cached RoFormer graph (spike/segmem/export_segmem.py) takes the K/V cache
+// of the previous step (`cache_0..5`, [60, Lc, 384]) and returns the one for the next (`cache_out_0..5`, [60, keep, 384]).
+// This holds that cache between steps and drops it on every reset. No ORT here: the session is behind `SegmemCall`, so Node can test it.
+
+export const SEGMEM_LAYERS = 6;
+/** The graph's cap on cache + new frames (Lc + T). */
+export const SEGMEM_MAX_FRAMES = 1100;
+/** Dev flag, read on the ml.html page: localStorage['allMixer.segmem'] === '1' (same pattern as 'allMixer.avProbe'). */
+export const SEGMEM_FLAG = 'allMixer.segmem';
+
+/** The cached graph's URL when the flag is on and the model is Duality, else undefined (= today's path, no cache inputs). */
+export const segmemUrl = (model: string, flag: string | null, url: string): string | undefined => (model === 'duality' && flag === '1' ? url : undefined);
+
+/** Frames of a step kept as cache: ceil(block / hop), the next chunk starts `block` samples later. */
+export const segmemKeep = (block: number, hop: number): number => Math.ceil(block / hop);
+
+/** Anything that owns a GPU buffer to give back (an ORT gpu-buffer Tensor). */
+export interface Disposable {
+  dispose(): void;
+}
+
+/** One graph run: `cache` is null on the first step (Lc = 0). Returns the masks and the new cache (the caller owns it). */
+export type SegmemCall<T extends Disposable> = (x: Float32Array, keep: number, cache: readonly T[] | null) => Promise<{ masks: Float32Array; cache: T[] }>;
+
+export class SegmemState<T extends Disposable> {
+  private cache: T[] | null = null;
+  readonly keep: number;
+
+  constructor(
+    frames: number,
+    block: number,
+    hop: number,
+    private readonly call: SegmemCall<T>,
+  ) {
+    this.keep = segmemKeep(block, hop);
+    if (this.keep > frames) throw new Error(`segmem: keep ${this.keep} > frames ${frames}`);
+    if (this.keep + frames > SEGMEM_MAX_FRAMES) throw new Error(`segmem: cache ${this.keep} + frames ${frames} > ${SEGMEM_MAX_FRAMES}`);
+  }
+
+  /** Whether a cache is held (false = the next step runs with Lc = 0). */
+  get warm(): boolean {
+    return this.cache !== null;
+  }
+
+  /** One step: the cache of the last step in, the new one kept, the old one disposed. */
+  async step(x: Float32Array): Promise<Float32Array> {
+    const { masks, cache } = await this.call(x, this.keep, this.cache);
+    const old = this.cache;
+    this.cache = cache;
+    old?.forEach((t) => t.dispose());
+    return masks;
+  }
+
+  /** Back to Lc = 0 and give the GPU buffers back. */
+  reset(): void {
+    const old = this.cache;
+    this.cache = null;
+    old?.forEach((t) => t.dispose());
+  }
+}

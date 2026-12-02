@@ -33,10 +33,12 @@ import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, p
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
+import { SegmemState, SEGMEM_LAYERS, type SegmemCall } from './segmem';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
 type Session = Awaited<ReturnType<Ort['InferenceSession']['create']>>;
+type CacheTensor = InstanceType<Ort['Tensor']>;
 const costOf = (s: Split): StageCost => ({ ...s.shape, ms: s.ms });
 const runsMs = (stages: readonly Split[]): number => stages.reduce((sum, s) => sum + s.ms, 0);
 
@@ -226,7 +228,8 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     const files = opfsFiles();
     const [onnx, metaFile] = modelFileNames(id);
     const [b, m] = await Promise.all([
-      readModelFile(files, inst.version, onnx, inst.files[onnx]).then((x) => x.arrayBuffer()),
+      // Dev flag (segmem): the cached Duality graph from the extension's own files (public/ml/), not the downloaded model; meta is the same.
+      init.segmemUrl && id === 'duality' ? fetch(init.segmemUrl).then((x) => x.arrayBuffer()) : readModelFile(files, inst.version, onnx, inst.files[onnx]).then((x) => x.arrayBuffer()),
       readModelFile(files, inst.version, metaFile, inst.files[metaFile]).then((x) => x.text()),
     ]);
     buf = b;
@@ -245,19 +248,43 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     /** The all-stems model: one block step, the stems into `outs[stem]` = [L, R]. */
     processStems: (l: Float32Array, r: Float32Array, outs: ReadonlyArray<readonly [Float32Array, Float32Array] | undefined>) => Promise<void>;
     wu: WarmUpResult;
+    /** Drops the session and the cache buffers. */
+    close: () => void;
+    /** Seek, new stream or lost block: the stream's history and the cache. */
+    reset: () => void;
   }
   const measure = async (g: RofGeometry, w: { skip: number; n: number }): Promise<Run> => {
-    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames } });
+    const segmemOn = !!init.segmemUrl && id === 'duality';
+    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(Array.from({ length: SEGMEM_LAYERS }, (_, i) => [`cache_out_${i}`, 'gpu-buffer' as const])) } : {}) });
+    let segmem: SegmemState<CacheTensor> | undefined;
+    const close = (): void => {
+      segmem?.reset();
+      void session.release();
+    };
     try {
       const stream = new RoformerStream(meta, g);
       const input = new ort.Tensor('float32', stream.x, [1, g.frames, stream.x.length / g.frames]);
       const run = async (): Promise<Float32Array> => {
+        if (segmem) return segmem.step(stream.x);
         const out = await session.run({ [session.inputNames[0]]: input });
         const t = out[session.outputNames[0]];
         const data = (await t.getData()) as Float32Array;
         t.dispose();
         return data;
       };
+      if (init.segmemUrl && id === 'duality') {
+        // Cached graph: x, keep and the six caches in, masks (CPU) and the six new caches (GPU buffers, fed back next step) out.
+        const fin = stream.x.length / g.frames;
+        const call: SegmemCall<CacheTensor> = async (x, keep, cache) => {
+          const feeds: Record<string, InstanceType<Ort['Tensor']>> = { x: new ort.Tensor('float32', x, [1, g.frames, fin]), keep: new ort.Tensor('int64', BigInt64Array.of(BigInt(keep)), [1]) };
+          for (let i = 0; i < SEGMEM_LAYERS; i++) feeds[`cache_${i}`] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float32', new Float32Array(0), [60, 0, 384]);
+          const out = await session.run(feeds);
+          const masks = (await out.masks.getData()) as Float32Array;
+          out.masks.dispose();
+          return { masks, cache: Array.from({ length: SEGMEM_LAYERS }, (_, i) => out[`cache_out_${i}`] as CacheTensor) };
+        };
+        segmem = new SegmemState(g.frames, g.block, meta.hop, call);
+      }
       // Noise in, noise out: the time of a step does not depend on the content.
       const nl = new Float32Array(g.block), nr = new Float32Array(g.block);
       const ol = new Float32Array(g.block), or = new Float32Array(g.block);
@@ -269,9 +296,10 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       const want = (meta.stems ?? []).map((n) => (n in SW_PLANES ? ([new Float32Array(g.block), new Float32Array(g.block)] as const) : undefined));
       const wu = await warmUp(() => (sw ? stream.processStems(nl, nr, run, want) : stream.process(nl, nr, run, ol, or)), w);
       stream.reset();
-      return { g, session, stream, process: (l, r) => stream.process(l, r, run, l, r), processStems: (l, r, outs) => stream.processStems(l, r, run, outs), wu };
+      segmem?.reset();
+      return { g, session, stream, close, reset: () => { stream.reset(); segmem?.reset(); }, process: (l, r) => stream.process(l, r, run, l, r), processStems: (l, r, outs) => stream.processStems(l, r, run, outs), wu };
     } catch (e) {
-      void session.release();
+      close();
       throw e;
     }
   };
@@ -284,7 +312,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   const speedKeyOf = speedKey({ model: id, modelVersion: init.installed?.version ?? 0, appVersion: init.appVersion ?? '', adapter: adapterName });
   const measureSpeed = async (): Promise<number> => {
     const first = await measure(sw ? SW_BASE_GEOMETRY : DEFAULT_ROF_GEOMETRY, { skip: 2, n: 6 });
-    void first.session.release();
+    first.close();
     return first.wu.p90;
   };
   /** The speed the plan that was chosen is based on (after corrections). */
@@ -304,7 +332,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
           planBaseMs = baseMs;
         } else {
           baseMs *= r.wu.p95 / stepMs(g.frames, baseMs);
-          void r.session.release();
+          r.close();
         }
       } catch (e) {
         baseMs *= 1.5; // most likely out of GPU memory at this chunk length
@@ -340,7 +368,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   const vocalEngine: BlockEngine = {
     block: g.block,
     resultOffset: g.overlap,
-    reset: () => chosen!.stream.reset(),
+    reset: () => chosen!.reset(),
     process: async (d) => {
       const l = d.subarray(0, g.block), r = d.subarray(g.block, 2 * g.block);
       const rmsIn = init.timing ? rms(l) : 0;
@@ -354,7 +382,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     block: g.block,
     resultOffset: g.overlap,
     planes: 4 + 2 * 4,
-    reset: () => chosen!.stream.reset(),
+    reset: () => chosen!.reset(),
     process: async (d) => {
       const B = g.block;
       const plane = (k: number): Float32Array => d.subarray(k * B, (k + 1) * B);
