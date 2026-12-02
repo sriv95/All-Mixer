@@ -123,3 +123,52 @@ Rerun (repo root, with `.venv`; `<dir>` is a scratch dir):
 - `node spike/segmem/web_bench.mjs <dir> 36` (one page launch; repeat with a fresh launch per run and copy `<dir>/web_bench_result.json`; `LAYERIN=1` also times the layer-input model)
 - `.venv/bin/python -I spike/segmem/web_bench_ref.py eval <dir>`
 - Parity: `.venv/bin/python -I spike/segmem/parity_onnx.py --dir models-out/segmem --frames 166 --chunks 6`. Smoke: `web_smoke_dump.py <dir> --chunks 6`, then `node spike/segmem/web_smoke_kv.mjs <dir>`.
+
+## K/V export, profile, ablation and live check (stages 1 to 3)
+
+All timings: ORT-web 1.30.0, Chrome via Playwright, Apple M1, fp16 models, T = 112 frames (keep 90), 36 timed steps per launch (24 in the ablation), one fresh page launch per row, machine not idle (load average 1.8 to 4.6, noted per run). Read ratios and the spread, not single values.
+
+### Stage 1: 12-tensor K/V contract (commit 41fc145)
+- The TS stream uses the K/V contract: `cache_k_i` / `cache_v_i`, float16, `[60, L, 512]`, i = 0..5 (12 tensors).
+- One-command export: `.venv/bin/python -I spike/segmem/export_segmem.py --out DIR`, now ending with `onnx.checker`. The old fp16 file failed the checker (Cast nodes not in topological order); `topo_sort` fixes it.
+- Parity, fp32 ONNX vs torch mode D: masks max diff 1.8e-05 (1.79e-05 worst chunk), wave 1.49e-07.
+
+### Stage 2: why cached is slower (profile)
+Files: `bench_prof.mjs`, `prof_sum.py`, `node_diff.py`.
+- Model-only p90, today vs cached, 5 launches: today 703 to 711 (median 704), cached 760 to 771 (median 761).
+- Node count, cached minus today: +60 (Transpose +24, Reshape +15, Concat +12, Slice +7, Split +6, MatMul +6, Squeeze -16).
+- Op-group profile diff, cached minus today: Concat +10.3, Transpose +7.7, MatMul +6.5, Split +3.2 ms. ORT-web 1.30.0 per-kernel profiling distorts the totals (it serialises GPU work and adds timestamp overhead), so use the diff to rank ops, not to add up to the 57 ms step gap.
+
+### Stage 2: ablation (`bench_abl.mjs`, p50 ms, one launch per log)
+| config | p50 | note |
+|---|---|---|
+| today (log 1 / log 2) | 723 / 731 | reference of each log |
+| cached, base | 754 / 782 | log 1 / log 2 |
+| cached, empty cache (Lc = 0) | 694 | log 1 |
+| cached, CPU cache round trip | 852 | log 1, +98 vs 754 |
+| cached, head layout | 773 | -9 vs 782, dropped (too small) |
+| cached, no RoPE on cached keys | 786 | not a gain |
+| cached, fast RoPE (one table per model, MatMul `rotate_half`) | 727 | -55 vs 782, kept |
+| cached, fast RoPE + head layout | 729 | no gain over fast alone |
+
+Log 2 has p90 up to 993 ms and max up to 1366 ms in several rows (load average 2.8 to 5.6), so only p50 is used here.
+
+Final 5 launches with fast RoPE (`fin.log`, interleaved today and cached, 36 steps each):
+
+| launch | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| today p90 (ms) | 760 | 702 | 702 | 703 | 702 |
+| cached p90 (ms) | 740 | 705 | 709 | 707 | 705 |
+| load average (1 min) | 4.6 | 3.6 | 2.5 | 1.8 | 2.0 |
+
+Launch 1 is a load outlier for today. All cached p90 are at or below 742.4 ms, the largest baseMs that still plans 3 s (see above).
+
+Verification of the re-export: outputs identical to `models-out` (max diff 0, fp32 and fp16, cache length 0 and 90); parity fp32 1.79e-05; fp16 mask diff unchanged vs the old file; WebGPU masks old vs new differ by 0 over 8 warm steps.
+
+### Live check in the extension (stage 3)
+- Cached Duality never played at any delay: no audio from it, so underruns were not measured (the page stayed in bypass).
+- `planRof` refused the plan with the flag on at 3 s (step 829 ms, then 835 ms) and at 4 s (837 ms).
+- With the flag off (today's Duality) it was refused too: 849 ms and 851 ms at 3 s, the second at load 1.6.
+- Cause: the live baseMs times the whole `stream.process` (JS STFT / iSTFT and input prep, src/ml/ml-worker.ts:284), and takes the p90 of 6 samples, which is the max (src/ml/ml-worker.ts:313-317, src/ml/warmup.ts:12-14). That is about 130 ms above the model-only bench (702 to 705 ms). The gate in src/ml/rof-plan.ts:96-107 (MARGIN 1.3 at :15) fails at any 3 s delay with baseMs above about 790 ms.
+- So the blocker for the flag is the live step timing, not the K/V model: today's Duality fails the same gate on this machine.
+- Logs (scratch): `ev/run-3s.log`, `ev/run-4s.log`, `ev-on1/run-3s.log`, `ev-off1/run-3s.log`, `live-off3.log`.
