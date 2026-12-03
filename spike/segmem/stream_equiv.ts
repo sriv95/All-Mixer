@@ -29,7 +29,7 @@ try {
   let seed = 12345;
   const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 
-  for (const n of [2048, 4096, 1024, 512]) {
+  for (const n of [2048, 4096, 1024, 512, 7680, 16384]) {
     const a = new FN(n), b = new FO(n);
     for (const inv of [false, true]) {
       const r1 = Float64Array.from({ length: n }, () => rnd() - 0.5), i1 = Float64Array.from({ length: n }, () => rnd() - 0.5);
