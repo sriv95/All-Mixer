@@ -7,12 +7,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const URL_ = 'https://huggingface.co/sriv95/all-mixer-models/resolve/main/v2/compat-mdx.onnx'; // same repo as MODEL_BASE_URL (src/shared/model-store.ts)
-const SOURCE_SHA256 = '396cf20f6299a02c76992020dc4156b70bb715605e3be47dd808cac147a48dbf';
+const URL_ = 'https://huggingface.co/sriv95/all-mixer-models/resolve/main/v3/compat-mdx.onnx'; // same repo as MODEL_BASE_URL (src/shared/model-store.ts)
+const SOURCE_SHA256 = '66f1319cbcca4e1aa0155efceec859a67623cb72cd65d7607964fef09eb0b561';
 const OUTPUT_BYTES = 14872262; // fp16 file with onnx 1.23 / onnxconverter-common 1.16; other versions may differ by a few bytes
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const cacheFile = join(root, '.cache/models/compat-mdx-v2.onnx');
+const cacheFile = join(root, '.cache/models/compat-mdx-v3.onnx');
 const outFile = join(root, 'public/ml/mdx.onnx');
 // PY wins; else the uv venv (POSIX bin/ or Windows Scripts/), else whatever python is on PATH.
 const venvPy = ['.venv/bin/python', '.venv/Scripts/python.exe'].map((p) => join(root, p)).find(existsSync);
