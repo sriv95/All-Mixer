@@ -1,0 +1,979 @@
+{
+ "argv": [
+  "spike\\finetune\\select_mdx_r3.py",
+  "runs\\mdx_r4",
+  "--holdout",
+  "spike\\finetune\\holdout_r3.txt",
+  "--r2",
+  "runs\\mdx_r2\\best_by_sdr.pt",
+  "--musdb",
+  "D:\\All-Mixer-Train-model\\data\\train"
+ ],
+ "n": 10,
+ "r2": {
+  "mean": {
+   "64": 13.066143989562988,
+   "256": 13.293641185760498
+  },
+  "per_song": {
+   "64": {
+    "ANiMAL - Easy Tiger": 12.930931091308594,
+    "Clara Berry And Wooldog - Air Traffic": 14.861311912536621,
+    "Fergessen - Nos Palpitants": 14.830747604370117,
+    "James May - All Souls Moon": 14.890810012817383,
+    "Leaf - Wicked": 14.422901153564453,
+    "Music Delta - Disco": 13.08590030670166,
+    "Patrick Talbot - A Reason To Leave": 17.745487213134766,
+    "St Vitus - Word Gets Around": 10.603217124938965,
+    "Tim Taler - Stalker": 8.099592208862305,
+    "Young Griffo - Pennies": 9.19054126739502
+   },
+   "256": {
+    "ANiMAL - Easy Tiger": 13.075199127197266,
+    "Clara Berry And Wooldog - Air Traffic": 15.118918418884277,
+    "Fergessen - Nos Palpitants": 15.43301010131836,
+    "James May - All Souls Moon": 14.942893981933594,
+    "Leaf - Wicked": 14.553631782531738,
+    "Music Delta - Disco": 13.237546920776367,
+    "Patrick Talbot - A Reason To Leave": 17.877906799316406,
+    "St Vitus - Word Gets Around": 11.194519996643066,
+    "Tim Taler - Stalker": 8.46924877166748,
+    "Young Griffo - Pennies": 9.033535957336426
+   }
+  }
+ },
+ "margin": 0.1,
+ "rows": [
+  {
+   "name": "snap_4000.pt",
+   "short": 12.90996150970459,
+   "long": 13.355890464782714,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.938495635986328,
+     "Clara Berry And Wooldog - Air Traffic": 14.734275817871094,
+     "Fergessen - Nos Palpitants": 14.545994758605957,
+     "James May - All Souls Moon": 14.742902755737305,
+     "Leaf - Wicked": 14.3958740234375,
+     "Music Delta - Disco": 13.02731990814209,
+     "Patrick Talbot - A Reason To Leave": 17.745328903198242,
+     "St Vitus - Word Gets Around": 10.872139930725098,
+     "Tim Taler - Stalker": 6.924184799194336,
+     "Young Griffo - Pennies": 9.17309856414795
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.021591186523438,
+     "Clara Berry And Wooldog - Air Traffic": 15.022688865661621,
+     "Fergessen - Nos Palpitants": 15.165010452270508,
+     "James May - All Souls Moon": 14.863481521606445,
+     "Leaf - Wicked": 14.558097839355469,
+     "Music Delta - Disco": 13.165706634521484,
+     "Patrick Talbot - A Reason To Leave": 17.88344383239746,
+     "St Vitus - Word Gets Around": 11.118807792663574,
+     "Tim Taler - Stalker": 8.894807815551758,
+     "Young Griffo - Pennies": 9.86526870727539
+    }
+   }
+  },
+  {
+   "name": "snap_8000.pt",
+   "short": 13.032910633087159,
+   "long": 13.382286930084229,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.892488479614258,
+     "Clara Berry And Wooldog - Air Traffic": 14.748674392700195,
+     "Fergessen - Nos Palpitants": 15.018101692199707,
+     "James May - All Souls Moon": 14.828206062316895,
+     "Leaf - Wicked": 14.275020599365234,
+     "Music Delta - Disco": 13.007002830505371,
+     "Patrick Talbot - A Reason To Leave": 17.66309356689453,
+     "St Vitus - Word Gets Around": 10.731025695800781,
+     "Tim Taler - Stalker": 7.440478324890137,
+     "Young Griffo - Pennies": 9.725014686584473
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 12.975817680358887,
+     "Clara Berry And Wooldog - Air Traffic": 14.9879789352417,
+     "Fergessen - Nos Palpitants": 15.392993927001953,
+     "James May - All Souls Moon": 14.899311065673828,
+     "Leaf - Wicked": 14.471978187561035,
+     "Music Delta - Disco": 13.113422393798828,
+     "Patrick Talbot - A Reason To Leave": 17.805139541625977,
+     "St Vitus - Word Gets Around": 11.04680061340332,
+     "Tim Taler - Stalker": 8.86490249633789,
+     "Young Griffo - Pennies": 10.264524459838867
+    }
+   }
+  },
+  {
+   "name": "snap_12000.pt",
+   "short": 12.97876763343811,
+   "long": 13.168786191940308,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.674219131469727,
+     "Clara Berry And Wooldog - Air Traffic": 14.765023231506348,
+     "Fergessen - Nos Palpitants": 15.412501335144043,
+     "James May - All Souls Moon": 14.846454620361328,
+     "Leaf - Wicked": 14.10439682006836,
+     "Music Delta - Disco": 13.029790878295898,
+     "Patrick Talbot - A Reason To Leave": 17.743274688720703,
+     "St Vitus - Word Gets Around": 10.431373596191406,
+     "Tim Taler - Stalker": 7.742712497711182,
+     "Young Griffo - Pennies": 9.03792953491211
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.008927345275879,
+     "Clara Berry And Wooldog - Air Traffic": 15.051241874694824,
+     "Fergessen - Nos Palpitants": 15.84463119506836,
+     "James May - All Souls Moon": 14.845166206359863,
+     "Leaf - Wicked": 14.493461608886719,
+     "Music Delta - Disco": 13.234357833862305,
+     "Patrick Talbot - A Reason To Leave": 17.926597595214844,
+     "St Vitus - Word Gets Around": 10.849528312683105,
+     "Tim Taler - Stalker": 8.906152725219727,
+     "Young Griffo - Pennies": 7.527797222137451
+    }
+   }
+  },
+  {
+   "name": "snap_16000.pt",
+   "short": 12.667715263366699,
+   "long": 12.937803888320923,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.940205574035645,
+     "Clara Berry And Wooldog - Air Traffic": 14.77225399017334,
+     "Fergessen - Nos Palpitants": 15.04733943939209,
+     "James May - All Souls Moon": 14.806056022644043,
+     "Leaf - Wicked": 14.061508178710938,
+     "Music Delta - Disco": 13.0582914352417,
+     "Patrick Talbot - A Reason To Leave": 17.66514015197754,
+     "St Vitus - Word Gets Around": 8.235618591308594,
+     "Tim Taler - Stalker": 7.020618438720703,
+     "Young Griffo - Pennies": 9.070120811462402
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.034523010253906,
+     "Clara Berry And Wooldog - Air Traffic": 15.074535369873047,
+     "Fergessen - Nos Palpitants": 15.855989456176758,
+     "James May - All Souls Moon": 14.85335922241211,
+     "Leaf - Wicked": 14.36657428741455,
+     "Music Delta - Disco": 13.314678192138672,
+     "Patrick Talbot - A Reason To Leave": 17.787147521972656,
+     "St Vitus - Word Gets Around": 10.259136199951172,
+     "Tim Taler - Stalker": 6.898751258850098,
+     "Young Griffo - Pennies": 7.93334436416626
+    }
+   }
+  },
+  {
+   "name": "snap_20000.pt",
+   "short": 12.70483045578003,
+   "long": 12.97312684059143,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.939528465270996,
+     "Clara Berry And Wooldog - Air Traffic": 14.79822063446045,
+     "Fergessen - Nos Palpitants": 13.789230346679688,
+     "James May - All Souls Moon": 14.888175964355469,
+     "Leaf - Wicked": 14.405757904052734,
+     "Music Delta - Disco": 12.999796867370605,
+     "Patrick Talbot - A Reason To Leave": 17.885852813720703,
+     "St Vitus - Word Gets Around": 8.506775856018066,
+     "Tim Taler - Stalker": 7.389240264892578,
+     "Young Griffo - Pennies": 9.445725440979004
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.008413314819336,
+     "Clara Berry And Wooldog - Air Traffic": 14.94072437286377,
+     "Fergessen - Nos Palpitants": 14.717174530029297,
+     "James May - All Souls Moon": 14.923678398132324,
+     "Leaf - Wicked": 14.4968900680542,
+     "Music Delta - Disco": 13.130193710327148,
+     "Patrick Talbot - A Reason To Leave": 18.055173873901367,
+     "St Vitus - Word Gets Around": 9.783711433410645,
+     "Tim Taler - Stalker": 6.226372241973877,
+     "Young Griffo - Pennies": 10.448936462402344
+    }
+   }
+  },
+  {
+   "name": "snap_24000.pt",
+   "short": 12.854724025726318,
+   "long": 13.24406270980835,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.940185546875,
+     "Clara Berry And Wooldog - Air Traffic": 14.821887016296387,
+     "Fergessen - Nos Palpitants": 14.983833312988281,
+     "James May - All Souls Moon": 14.87133502960205,
+     "Leaf - Wicked": 14.298972129821777,
+     "Music Delta - Disco": 13.02890682220459,
+     "Patrick Talbot - A Reason To Leave": 17.761802673339844,
+     "St Vitus - Word Gets Around": 8.91196346282959,
+     "Tim Taler - Stalker": 7.762529373168945,
+     "Young Griffo - Pennies": 9.165824890136719
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.03017520904541,
+     "Clara Berry And Wooldog - Air Traffic": 15.085630416870117,
+     "Fergessen - Nos Palpitants": 15.313862800598145,
+     "James May - All Souls Moon": 14.879740715026855,
+     "Leaf - Wicked": 14.550052642822266,
+     "Music Delta - Disco": 13.242753982543945,
+     "Patrick Talbot - A Reason To Leave": 17.931596755981445,
+     "St Vitus - Word Gets Around": 10.560160636901855,
+     "Tim Taler - Stalker": 8.60224437713623,
+     "Young Griffo - Pennies": 9.244409561157227
+    }
+   }
+  },
+  {
+   "name": "snap_28000.pt",
+   "short": 13.03951358795166,
+   "long": 13.404531097412109,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.95659065246582,
+     "Clara Berry And Wooldog - Air Traffic": 14.767023086547852,
+     "Fergessen - Nos Palpitants": 15.328045845031738,
+     "James May - All Souls Moon": 14.866351127624512,
+     "Leaf - Wicked": 14.336402893066406,
+     "Music Delta - Disco": 13.054360389709473,
+     "Patrick Talbot - A Reason To Leave": 17.850955963134766,
+     "St Vitus - Word Gets Around": 10.449647903442383,
+     "Tim Taler - Stalker": 7.600748062133789,
+     "Young Griffo - Pennies": 9.185009956359863
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.014378547668457,
+     "Clara Berry And Wooldog - Air Traffic": 15.014948844909668,
+     "Fergessen - Nos Palpitants": 15.36049747467041,
+     "James May - All Souls Moon": 14.945426940917969,
+     "Leaf - Wicked": 14.614996910095215,
+     "Music Delta - Disco": 13.238771438598633,
+     "Patrick Talbot - A Reason To Leave": 18.00588035583496,
+     "St Vitus - Word Gets Around": 11.057601928710938,
+     "Tim Taler - Stalker": 8.846498489379883,
+     "Young Griffo - Pennies": 9.946310043334961
+    }
+   }
+  },
+  {
+   "name": "snap_32000.pt",
+   "short": 12.988079929351807,
+   "long": 13.10093035697937,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.983976364135742,
+     "Clara Berry And Wooldog - Air Traffic": 14.948001861572266,
+     "Fergessen - Nos Palpitants": 15.403929710388184,
+     "James May - All Souls Moon": 14.86275863647461,
+     "Leaf - Wicked": 14.291563034057617,
+     "Music Delta - Disco": 12.958230018615723,
+     "Patrick Talbot - A Reason To Leave": 17.928966522216797,
+     "St Vitus - Word Gets Around": 10.518866539001465,
+     "Tim Taler - Stalker": 6.770686149597168,
+     "Young Griffo - Pennies": 9.213820457458496
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.052894592285156,
+     "Clara Berry And Wooldog - Air Traffic": 15.178699493408203,
+     "Fergessen - Nos Palpitants": 15.505194664001465,
+     "James May - All Souls Moon": 14.869939804077148,
+     "Leaf - Wicked": 14.527539253234863,
+     "Music Delta - Disco": 13.134522438049316,
+     "Patrick Talbot - A Reason To Leave": 18.09585189819336,
+     "St Vitus - Word Gets Around": 10.882177352905273,
+     "Tim Taler - Stalker": 7.545246601104736,
+     "Young Griffo - Pennies": 8.21723747253418
+    }
+   }
+  },
+  {
+   "name": "snap_36000.pt",
+   "short": 13.006688785552978,
+   "long": 13.246889400482178,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.925862312316895,
+     "Clara Berry And Wooldog - Air Traffic": 14.883418083190918,
+     "Fergessen - Nos Palpitants": 15.03465747833252,
+     "James May - All Souls Moon": 14.812051773071289,
+     "Leaf - Wicked": 14.32412052154541,
+     "Music Delta - Disco": 13.016731262207031,
+     "Patrick Talbot - A Reason To Leave": 17.805246353149414,
+     "St Vitus - Word Gets Around": 10.560701370239258,
+     "Tim Taler - Stalker": 7.485907554626465,
+     "Young Griffo - Pennies": 9.218191146850586
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 12.98346996307373,
+     "Clara Berry And Wooldog - Air Traffic": 15.144158363342285,
+     "Fergessen - Nos Palpitants": 15.401215553283691,
+     "James May - All Souls Moon": 14.747395515441895,
+     "Leaf - Wicked": 14.514404296875,
+     "Music Delta - Disco": 13.215686798095703,
+     "Patrick Talbot - A Reason To Leave": 17.95102882385254,
+     "St Vitus - Word Gets Around": 10.923050880432129,
+     "Tim Taler - Stalker": 9.184538841247559,
+     "Young Griffo - Pennies": 8.403944969177246
+    }
+   }
+  },
+  {
+   "name": "snap_40000.pt",
+   "short": 12.884755325317382,
+   "long": 13.250254774093628,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.956657409667969,
+     "Clara Berry And Wooldog - Air Traffic": 14.934995651245117,
+     "Fergessen - Nos Palpitants": 14.90096664428711,
+     "James May - All Souls Moon": 14.903312683105469,
+     "Leaf - Wicked": 14.295766830444336,
+     "Music Delta - Disco": 13.04117202758789,
+     "Patrick Talbot - A Reason To Leave": 17.835613250732422,
+     "St Vitus - Word Gets Around": 10.287996292114258,
+     "Tim Taler - Stalker": 6.451483726501465,
+     "Young Griffo - Pennies": 9.239588737487793
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.02424430847168,
+     "Clara Berry And Wooldog - Air Traffic": 15.129822731018066,
+     "Fergessen - Nos Palpitants": 15.314679145812988,
+     "James May - All Souls Moon": 14.866886138916016,
+     "Leaf - Wicked": 14.488386154174805,
+     "Music Delta - Disco": 13.252062797546387,
+     "Patrick Talbot - A Reason To Leave": 17.945335388183594,
+     "St Vitus - Word Gets Around": 10.921648979187012,
+     "Tim Taler - Stalker": 7.981381893157959,
+     "Young Griffo - Pennies": 9.578100204467773
+    }
+   }
+  },
+  {
+   "name": "snap_44000.pt",
+   "short": 13.012324810028076,
+   "long": 13.266496849060058,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.968242645263672,
+     "Clara Berry And Wooldog - Air Traffic": 14.932586669921875,
+     "Fergessen - Nos Palpitants": 14.934694290161133,
+     "James May - All Souls Moon": 14.881032943725586,
+     "Leaf - Wicked": 14.400845527648926,
+     "Music Delta - Disco": 12.984451293945312,
+     "Patrick Talbot - A Reason To Leave": 17.941476821899414,
+     "St Vitus - Word Gets Around": 10.705714225769043,
+     "Tim Taler - Stalker": 7.112042427062988,
+     "Young Griffo - Pennies": 9.262161254882812
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.038643836975098,
+     "Clara Berry And Wooldog - Air Traffic": 15.13114070892334,
+     "Fergessen - Nos Palpitants": 15.201977729797363,
+     "James May - All Souls Moon": 14.909099578857422,
+     "Leaf - Wicked": 14.523513793945312,
+     "Music Delta - Disco": 13.22906494140625,
+     "Patrick Talbot - A Reason To Leave": 18.11175537109375,
+     "St Vitus - Word Gets Around": 11.15318775177002,
+     "Tim Taler - Stalker": 8.475528717041016,
+     "Young Griffo - Pennies": 8.891056060791016
+    }
+   }
+  },
+  {
+   "name": "snap_48000.pt",
+   "short": 12.981198167800903,
+   "long": 13.20004825592041,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.927593231201172,
+     "Clara Berry And Wooldog - Air Traffic": 14.857233047485352,
+     "Fergessen - Nos Palpitants": 15.501592636108398,
+     "James May - All Souls Moon": 14.813304901123047,
+     "Leaf - Wicked": 14.424262046813965,
+     "Music Delta - Disco": 12.96882438659668,
+     "Patrick Talbot - A Reason To Leave": 17.977622985839844,
+     "St Vitus - Word Gets Around": 9.308809280395508,
+     "Tim Taler - Stalker": 7.863132953643799,
+     "Young Griffo - Pennies": 9.16960620880127
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 12.98226261138916,
+     "Clara Berry And Wooldog - Air Traffic": 15.072393417358398,
+     "Fergessen - Nos Palpitants": 15.482000350952148,
+     "James May - All Souls Moon": 14.885722160339355,
+     "Leaf - Wicked": 14.559331893920898,
+     "Music Delta - Disco": 13.09572696685791,
+     "Patrick Talbot - A Reason To Leave": 18.120710372924805,
+     "St Vitus - Word Gets Around": 10.582347869873047,
+     "Tim Taler - Stalker": 8.557607650756836,
+     "Young Griffo - Pennies": 8.662379264831543
+    }
+   }
+  },
+  {
+   "name": "snap_52000.pt",
+   "short": 13.014905071258545,
+   "long": 13.457325458526611,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.934953689575195,
+     "Clara Berry And Wooldog - Air Traffic": 14.831223487854004,
+     "Fergessen - Nos Palpitants": 14.941905975341797,
+     "James May - All Souls Moon": 14.905006408691406,
+     "Leaf - Wicked": 14.416647911071777,
+     "Music Delta - Disco": 12.975998878479004,
+     "Patrick Talbot - A Reason To Leave": 17.92203712463379,
+     "St Vitus - Word Gets Around": 10.391942024230957,
+     "Tim Taler - Stalker": 7.627979278564453,
+     "Young Griffo - Pennies": 9.201355934143066
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 12.987832069396973,
+     "Clara Berry And Wooldog - Air Traffic": 15.045303344726562,
+     "Fergessen - Nos Palpitants": 15.530896186828613,
+     "James May - All Souls Moon": 14.87989616394043,
+     "Leaf - Wicked": 14.585277557373047,
+     "Music Delta - Disco": 13.148137092590332,
+     "Patrick Talbot - A Reason To Leave": 18.070423126220703,
+     "St Vitus - Word Gets Around": 10.942169189453125,
+     "Tim Taler - Stalker": 8.907587051391602,
+     "Young Griffo - Pennies": 10.475732803344727
+    }
+   }
+  },
+  {
+   "name": "snap_56000.pt",
+   "short": 12.948933172225953,
+   "long": 13.415088081359864,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.967854499816895,
+     "Clara Berry And Wooldog - Air Traffic": 14.883347511291504,
+     "Fergessen - Nos Palpitants": 14.437226295471191,
+     "James May - All Souls Moon": 14.94951343536377,
+     "Leaf - Wicked": 14.391258239746094,
+     "Music Delta - Disco": 12.997102737426758,
+     "Patrick Talbot - A Reason To Leave": 17.964231491088867,
+     "St Vitus - Word Gets Around": 9.823371887207031,
+     "Tim Taler - Stalker": 7.8484625816345215,
+     "Young Griffo - Pennies": 9.22696304321289
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.02977466583252,
+     "Clara Berry And Wooldog - Air Traffic": 15.070172309875488,
+     "Fergessen - Nos Palpitants": 15.238600730895996,
+     "James May - All Souls Moon": 14.995397567749023,
+     "Leaf - Wicked": 14.542617797851562,
+     "Music Delta - Disco": 13.191272735595703,
+     "Patrick Talbot - A Reason To Leave": 18.07608985900879,
+     "St Vitus - Word Gets Around": 10.74240779876709,
+     "Tim Taler - Stalker": 8.729020118713379,
+     "Young Griffo - Pennies": 10.535527229309082
+    }
+   }
+  },
+  {
+   "name": "snap_60000.pt",
+   "short": 13.041617393493652,
+   "long": 13.35210361480713,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.963342666625977,
+     "Clara Berry And Wooldog - Air Traffic": 14.929193496704102,
+     "Fergessen - Nos Palpitants": 14.956183433532715,
+     "James May - All Souls Moon": 14.89250659942627,
+     "Leaf - Wicked": 14.39064884185791,
+     "Music Delta - Disco": 13.030725479125977,
+     "Patrick Talbot - A Reason To Leave": 17.982999801635742,
+     "St Vitus - Word Gets Around": 10.389568328857422,
+     "Tim Taler - Stalker": 7.67548942565918,
+     "Young Griffo - Pennies": 9.20551586151123
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.02634048461914,
+     "Clara Berry And Wooldog - Air Traffic": 15.17082691192627,
+     "Fergessen - Nos Palpitants": 15.625558853149414,
+     "James May - All Souls Moon": 14.91777515411377,
+     "Leaf - Wicked": 14.502863883972168,
+     "Music Delta - Disco": 13.21965217590332,
+     "Patrick Talbot - A Reason To Leave": 18.107969284057617,
+     "St Vitus - Word Gets Around": 11.012191772460938,
+     "Tim Taler - Stalker": 8.802490234375,
+     "Young Griffo - Pennies": 9.135367393493652
+    }
+   }
+  },
+  {
+   "name": "snap_64000.pt",
+   "short": 13.033013582229614,
+   "long": 13.291413974761962,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.969963073730469,
+     "Clara Berry And Wooldog - Air Traffic": 14.902778625488281,
+     "Fergessen - Nos Palpitants": 15.598200798034668,
+     "James May - All Souls Moon": 14.901318550109863,
+     "Leaf - Wicked": 14.352027893066406,
+     "Music Delta - Disco": 13.008757591247559,
+     "Patrick Talbot - A Reason To Leave": 17.96094512939453,
+     "St Vitus - Word Gets Around": 9.833457946777344,
+     "Tim Taler - Stalker": 7.569644451141357,
+     "Young Griffo - Pennies": 9.233041763305664
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.036582946777344,
+     "Clara Berry And Wooldog - Air Traffic": 15.145685195922852,
+     "Fergessen - Nos Palpitants": 15.839496612548828,
+     "James May - All Souls Moon": 14.893050193786621,
+     "Leaf - Wicked": 14.494327545166016,
+     "Music Delta - Disco": 13.279720306396484,
+     "Patrick Talbot - A Reason To Leave": 18.130048751831055,
+     "St Vitus - Word Gets Around": 10.967992782592773,
+     "Tim Taler - Stalker": 9.228423118591309,
+     "Young Griffo - Pennies": 7.898812294006348
+    }
+   }
+  },
+  {
+   "name": "snap_68000.pt",
+   "short": 12.993804454803467,
+   "long": 13.51179370880127,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.952171325683594,
+     "Clara Berry And Wooldog - Air Traffic": 14.895421028137207,
+     "Fergessen - Nos Palpitants": 14.753496170043945,
+     "James May - All Souls Moon": 14.949247360229492,
+     "Leaf - Wicked": 14.39957046508789,
+     "Music Delta - Disco": 13.019461631774902,
+     "Patrick Talbot - A Reason To Leave": 17.97785758972168,
+     "St Vitus - Word Gets Around": 9.888169288635254,
+     "Tim Taler - Stalker": 7.901534080505371,
+     "Young Griffo - Pennies": 9.201115608215332
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.035726547241211,
+     "Clara Berry And Wooldog - Air Traffic": 15.123434066772461,
+     "Fergessen - Nos Palpitants": 15.652383804321289,
+     "James May - All Souls Moon": 14.989097595214844,
+     "Leaf - Wicked": 14.5316162109375,
+     "Music Delta - Disco": 13.232633590698242,
+     "Patrick Talbot - A Reason To Leave": 18.10249137878418,
+     "St Vitus - Word Gets Around": 10.859987258911133,
+     "Tim Taler - Stalker": 9.032295227050781,
+     "Young Griffo - Pennies": 10.558271408081055
+    }
+   }
+  },
+  {
+   "name": "snap_72000.pt",
+   "short": 13.027777671813965,
+   "long": 13.461266708374023,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.965633392333984,
+     "Clara Berry And Wooldog - Air Traffic": 14.960004806518555,
+     "Fergessen - Nos Palpitants": 15.585264205932617,
+     "James May - All Souls Moon": 14.893254280090332,
+     "Leaf - Wicked": 14.373292922973633,
+     "Music Delta - Disco": 13.01247501373291,
+     "Patrick Talbot - A Reason To Leave": 17.950580596923828,
+     "St Vitus - Word Gets Around": 10.362323760986328,
+     "Tim Taler - Stalker": 6.984314918518066,
+     "Young Griffo - Pennies": 9.190632820129395
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.026276588439941,
+     "Clara Berry And Wooldog - Air Traffic": 15.151966094970703,
+     "Fergessen - Nos Palpitants": 15.614195823669434,
+     "James May - All Souls Moon": 14.892364501953125,
+     "Leaf - Wicked": 14.544610977172852,
+     "Music Delta - Disco": 13.236454963684082,
+     "Patrick Talbot - A Reason To Leave": 18.073747634887695,
+     "St Vitus - Word Gets Around": 10.7918119430542,
+     "Tim Taler - Stalker": 8.716235160827637,
+     "Young Griffo - Pennies": 10.565003395080566
+    }
+   }
+  },
+  {
+   "name": "snap_76000.pt",
+   "short": 12.990590953826905,
+   "long": 13.466577434539795,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.97671890258789,
+     "Clara Berry And Wooldog - Air Traffic": 14.986268043518066,
+     "Fergessen - Nos Palpitants": 14.742446899414062,
+     "James May - All Souls Moon": 14.979744911193848,
+     "Leaf - Wicked": 14.401530265808105,
+     "Music Delta - Disco": 13.000505447387695,
+     "Patrick Talbot - A Reason To Leave": 18.007415771484375,
+     "St Vitus - Word Gets Around": 10.015135765075684,
+     "Tim Taler - Stalker": 7.621757507324219,
+     "Young Griffo - Pennies": 9.174386024475098
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.046213150024414,
+     "Clara Berry And Wooldog - Air Traffic": 15.195956230163574,
+     "Fergessen - Nos Palpitants": 15.28095817565918,
+     "James May - All Souls Moon": 15.048482894897461,
+     "Leaf - Wicked": 14.539847373962402,
+     "Music Delta - Disco": 13.257012367248535,
+     "Patrick Talbot - A Reason To Leave": 18.149295806884766,
+     "St Vitus - Word Gets Around": 10.739860534667969,
+     "Tim Taler - Stalker": 8.931251525878906,
+     "Young Griffo - Pennies": 10.476896286010742
+    }
+   }
+  },
+  {
+   "name": "snap_80000.pt",
+   "short": 13.107964849472046,
+   "long": 13.522700023651122,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.97349739074707,
+     "Clara Berry And Wooldog - Air Traffic": 14.986026763916016,
+     "Fergessen - Nos Palpitants": 15.399938583374023,
+     "James May - All Souls Moon": 14.90999698638916,
+     "Leaf - Wicked": 14.375687599182129,
+     "Music Delta - Disco": 13.018712043762207,
+     "Patrick Talbot - A Reason To Leave": 17.972700119018555,
+     "St Vitus - Word Gets Around": 10.477696418762207,
+     "Tim Taler - Stalker": 7.776183605194092,
+     "Young Griffo - Pennies": 9.189208984375
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.031140327453613,
+     "Clara Berry And Wooldog - Air Traffic": 15.162959098815918,
+     "Fergessen - Nos Palpitants": 15.613544464111328,
+     "James May - All Souls Moon": 14.916532516479492,
+     "Leaf - Wicked": 14.5496826171875,
+     "Music Delta - Disco": 13.238096237182617,
+     "Patrick Talbot - A Reason To Leave": 18.14235496520996,
+     "St Vitus - Word Gets Around": 10.986745834350586,
+     "Tim Taler - Stalker": 8.986720085144043,
+     "Young Griffo - Pennies": 10.599224090576172
+    }
+   }
+  },
+  {
+   "name": "snap_84000.pt",
+   "short": 13.059115982055664,
+   "long": 13.540089225769043,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.960807800292969,
+     "Clara Berry And Wooldog - Air Traffic": 14.969891548156738,
+     "Fergessen - Nos Palpitants": 15.45261287689209,
+     "James May - All Souls Moon": 14.975396156311035,
+     "Leaf - Wicked": 14.36937427520752,
+     "Music Delta - Disco": 13.036901473999023,
+     "Patrick Talbot - A Reason To Leave": 17.97947883605957,
+     "St Vitus - Word Gets Around": 10.465764045715332,
+     "Tim Taler - Stalker": 7.174616813659668,
+     "Young Griffo - Pennies": 9.206315994262695
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.025580406188965,
+     "Clara Berry And Wooldog - Air Traffic": 15.16716194152832,
+     "Fergessen - Nos Palpitants": 15.573484420776367,
+     "James May - All Souls Moon": 14.953134536743164,
+     "Leaf - Wicked": 14.519739151000977,
+     "Music Delta - Disco": 13.264670372009277,
+     "Patrick Talbot - A Reason To Leave": 18.143766403198242,
+     "St Vitus - Word Gets Around": 11.008411407470703,
+     "Tim Taler - Stalker": 9.114280700683594,
+     "Young Griffo - Pennies": 10.63066291809082
+    }
+   }
+  },
+  {
+   "name": "snap_88000.pt",
+   "short": 13.101869869232178,
+   "long": 13.54462652206421,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.954065322875977,
+     "Clara Berry And Wooldog - Air Traffic": 14.978760719299316,
+     "Fergessen - Nos Palpitants": 15.511556625366211,
+     "James May - All Souls Moon": 15.001667022705078,
+     "Leaf - Wicked": 14.391668319702148,
+     "Music Delta - Disco": 13.026268005371094,
+     "Patrick Talbot - A Reason To Leave": 18.069969177246094,
+     "St Vitus - Word Gets Around": 10.475852966308594,
+     "Tim Taler - Stalker": 7.408547401428223,
+     "Young Griffo - Pennies": 9.200343132019043
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.01129150390625,
+     "Clara Berry And Wooldog - Air Traffic": 15.179701805114746,
+     "Fergessen - Nos Palpitants": 15.569353103637695,
+     "James May - All Souls Moon": 14.998149871826172,
+     "Leaf - Wicked": 14.563406944274902,
+     "Music Delta - Disco": 13.211603164672852,
+     "Patrick Talbot - A Reason To Leave": 18.221012115478516,
+     "St Vitus - Word Gets Around": 11.020220756530762,
+     "Tim Taler - Stalker": 9.063020706176758,
+     "Young Griffo - Pennies": 10.608505249023438
+    }
+   }
+  },
+  {
+   "name": "snap_92000.pt",
+   "short": 13.086915826797485,
+   "long": 13.548998928070068,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.971660614013672,
+     "Clara Berry And Wooldog - Air Traffic": 15.016286849975586,
+     "Fergessen - Nos Palpitants": 15.537014961242676,
+     "James May - All Souls Moon": 15.013389587402344,
+     "Leaf - Wicked": 14.381889343261719,
+     "Music Delta - Disco": 13.006402969360352,
+     "Patrick Talbot - A Reason To Leave": 18.07712173461914,
+     "St Vitus - Word Gets Around": 10.468836784362793,
+     "Tim Taler - Stalker": 7.18792200088501,
+     "Young Griffo - Pennies": 9.208633422851562
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.021317481994629,
+     "Clara Berry And Wooldog - Air Traffic": 15.22451400756836,
+     "Fergessen - Nos Palpitants": 15.576582908630371,
+     "James May - All Souls Moon": 15.014748573303223,
+     "Leaf - Wicked": 14.543681144714355,
+     "Music Delta - Disco": 13.243669509887695,
+     "Patrick Talbot - A Reason To Leave": 18.215919494628906,
+     "St Vitus - Word Gets Around": 10.993180274963379,
+     "Tim Taler - Stalker": 9.048599243164062,
+     "Young Griffo - Pennies": 10.607776641845703
+    }
+   }
+  },
+  {
+   "name": "snap_96000.pt",
+   "short": 13.07823977470398,
+   "long": 13.362527656555176,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.979820251464844,
+     "Clara Berry And Wooldog - Air Traffic": 14.978391647338867,
+     "Fergessen - Nos Palpitants": 15.38449478149414,
+     "James May - All Souls Moon": 14.99150276184082,
+     "Leaf - Wicked": 14.40466022491455,
+     "Music Delta - Disco": 13.01240062713623,
+     "Patrick Talbot - A Reason To Leave": 18.05894660949707,
+     "St Vitus - Word Gets Around": 10.362516403198242,
+     "Tim Taler - Stalker": 7.42495584487915,
+     "Young Griffo - Pennies": 9.184708595275879
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.042899131774902,
+     "Clara Berry And Wooldog - Air Traffic": 15.187739372253418,
+     "Fergessen - Nos Palpitants": 15.575098991394043,
+     "James May - All Souls Moon": 14.998406410217285,
+     "Leaf - Wicked": 14.544571876525879,
+     "Music Delta - Disco": 13.218235969543457,
+     "Patrick Talbot - A Reason To Leave": 18.192337036132812,
+     "St Vitus - Word Gets Around": 10.945611000061035,
+     "Tim Taler - Stalker": 8.772248268127441,
+     "Young Griffo - Pennies": 9.148128509521484
+    }
+   }
+  },
+  {
+   "name": "snap_100000.pt",
+   "short": 13.056436014175414,
+   "long": 13.473599243164063,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.974784851074219,
+     "Clara Berry And Wooldog - Air Traffic": 15.007970809936523,
+     "Fergessen - Nos Palpitants": 15.246939659118652,
+     "James May - All Souls Moon": 14.982863426208496,
+     "Leaf - Wicked": 14.373196601867676,
+     "Music Delta - Disco": 13.0151948928833,
+     "Patrick Talbot - A Reason To Leave": 18.059165954589844,
+     "St Vitus - Word Gets Around": 10.382034301757812,
+     "Tim Taler - Stalker": 7.318481922149658,
+     "Young Griffo - Pennies": 9.203727722167969
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.039704322814941,
+     "Clara Berry And Wooldog - Air Traffic": 15.211833953857422,
+     "Fergessen - Nos Palpitants": 15.458982467651367,
+     "James May - All Souls Moon": 14.975778579711914,
+     "Leaf - Wicked": 14.530720710754395,
+     "Music Delta - Disco": 13.257335662841797,
+     "Patrick Talbot - A Reason To Leave": 18.19269561767578,
+     "St Vitus - Word Gets Around": 10.951787948608398,
+     "Tim Taler - Stalker": 8.95566177368164,
+     "Young Griffo - Pennies": 10.161491394042969
+    }
+   }
+  },
+  {
+   "name": "snap_104000.pt",
+   "short": 13.061455869674683,
+   "long": 13.455834865570068,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.973090171813965,
+     "Clara Berry And Wooldog - Air Traffic": 15.01823616027832,
+     "Fergessen - Nos Palpitants": 15.294474601745605,
+     "James May - All Souls Moon": 14.981341361999512,
+     "Leaf - Wicked": 14.398112297058105,
+     "Music Delta - Disco": 13.009501457214355,
+     "Patrick Talbot - A Reason To Leave": 18.04876136779785,
+     "St Vitus - Word Gets Around": 10.3737211227417,
+     "Tim Taler - Stalker": 7.325815677642822,
+     "Young Griffo - Pennies": 9.19150447845459
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.039213180541992,
+     "Clara Berry And Wooldog - Air Traffic": 15.224800109863281,
+     "Fergessen - Nos Palpitants": 15.545567512512207,
+     "James May - All Souls Moon": 14.974081039428711,
+     "Leaf - Wicked": 14.55122184753418,
+     "Music Delta - Disco": 13.24055290222168,
+     "Patrick Talbot - A Reason To Leave": 18.184616088867188,
+     "St Vitus - Word Gets Around": 10.949638366699219,
+     "Tim Taler - Stalker": 8.889535903930664,
+     "Young Griffo - Pennies": 9.959121704101562
+    }
+   }
+  },
+  {
+   "name": "snap_108000.pt",
+   "short": 13.07760124206543,
+   "long": 13.461494731903077,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.975980758666992,
+     "Clara Berry And Wooldog - Air Traffic": 15.016149520874023,
+     "Fergessen - Nos Palpitants": 15.385347366333008,
+     "James May - All Souls Moon": 14.991291046142578,
+     "Leaf - Wicked": 14.394594192504883,
+     "Music Delta - Disco": 13.003442764282227,
+     "Patrick Talbot - A Reason To Leave": 18.04685401916504,
+     "St Vitus - Word Gets Around": 10.385793685913086,
+     "Tim Taler - Stalker": 7.385546684265137,
+     "Young Griffo - Pennies": 9.191012382507324
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.034844398498535,
+     "Clara Berry And Wooldog - Air Traffic": 15.221990585327148,
+     "Fergessen - Nos Palpitants": 15.588656425476074,
+     "James May - All Souls Moon": 14.984091758728027,
+     "Leaf - Wicked": 14.552200317382812,
+     "Music Delta - Disco": 13.234654426574707,
+     "Patrick Talbot - A Reason To Leave": 18.184507369995117,
+     "St Vitus - Word Gets Around": 10.9635591506958,
+     "Tim Taler - Stalker": 8.920135498046875,
+     "Young Griffo - Pennies": 9.930307388305664
+    }
+   }
+  },
+  {
+   "name": "snap_112000.pt",
+   "short": 13.074537801742554,
+   "long": 13.444899559020996,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.97784423828125,
+     "Clara Berry And Wooldog - Air Traffic": 15.022501945495605,
+     "Fergessen - Nos Palpitants": 15.33531379699707,
+     "James May - All Souls Moon": 14.995542526245117,
+     "Leaf - Wicked": 14.395355224609375,
+     "Music Delta - Disco": 13.006172180175781,
+     "Patrick Talbot - A Reason To Leave": 18.05230712890625,
+     "St Vitus - Word Gets Around": 10.3641939163208,
+     "Tim Taler - Stalker": 7.4023823738098145,
+     "Young Griffo - Pennies": 9.193764686584473
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.037890434265137,
+     "Clara Berry And Wooldog - Air Traffic": 15.22331428527832,
+     "Fergessen - Nos Palpitants": 15.547304153442383,
+     "James May - All Souls Moon": 14.990964889526367,
+     "Leaf - Wicked": 14.553488731384277,
+     "Music Delta - Disco": 13.239023208618164,
+     "Patrick Talbot - A Reason To Leave": 18.18809700012207,
+     "St Vitus - Word Gets Around": 10.948238372802734,
+     "Tim Taler - Stalker": 8.954826354980469,
+     "Young Griffo - Pennies": 9.765848159790039
+    }
+   }
+  },
+  {
+   "name": "snap_116000.pt",
+   "short": 13.073242664337158,
+   "long": 13.443076419830323,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.977083206176758,
+     "Clara Berry And Wooldog - Air Traffic": 15.020236015319824,
+     "Fergessen - Nos Palpitants": 15.34067153930664,
+     "James May - All Souls Moon": 14.995169639587402,
+     "Leaf - Wicked": 14.39399528503418,
+     "Music Delta - Disco": 13.005292892456055,
+     "Patrick Talbot - A Reason To Leave": 18.04621124267578,
+     "St Vitus - Word Gets Around": 10.364323616027832,
+     "Tim Taler - Stalker": 7.395954132080078,
+     "Young Griffo - Pennies": 9.193489074707031
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.03650951385498,
+     "Clara Berry And Wooldog - Air Traffic": 15.223616600036621,
+     "Fergessen - Nos Palpitants": 15.545242309570312,
+     "James May - All Souls Moon": 14.992474555969238,
+     "Leaf - Wicked": 14.551410675048828,
+     "Music Delta - Disco": 13.239603042602539,
+     "Patrick Talbot - A Reason To Leave": 18.183860778808594,
+     "St Vitus - Word Gets Around": 10.94863510131836,
+     "Tim Taler - Stalker": 8.9506254196167,
+     "Young Griffo - Pennies": 9.75878620147705
+    }
+   }
+  },
+  {
+   "name": "snap_117580.pt",
+   "short": 13.073222064971924,
+   "long": 13.442627811431885,
+   "per_song": {
+    "64": {
+     "ANiMAL - Easy Tiger": 12.976990699768066,
+     "Clara Berry And Wooldog - Air Traffic": 15.020298957824707,
+     "Fergessen - Nos Palpitants": 15.34016227722168,
+     "James May - All Souls Moon": 14.99520492553711,
+     "Leaf - Wicked": 14.39400577545166,
+     "Music Delta - Disco": 13.005270004272461,
+     "Patrick Talbot - A Reason To Leave": 18.04636001586914,
+     "St Vitus - Word Gets Around": 10.364290237426758,
+     "Tim Taler - Stalker": 7.396272659301758,
+     "Young Griffo - Pennies": 9.193365097045898
+    },
+    "256": {
+     "ANiMAL - Easy Tiger": 13.03658390045166,
+     "Clara Berry And Wooldog - Air Traffic": 15.223275184631348,
+     "Fergessen - Nos Palpitants": 15.545721054077148,
+     "James May - All Souls Moon": 14.992378234863281,
+     "Leaf - Wicked": 14.551477432250977,
+     "Music Delta - Disco": 13.23947811126709,
+     "Patrick Talbot - A Reason To Leave": 18.18405532836914,
+     "St Vitus - Word Gets Around": 10.948280334472656,
+     "Tim Taler - Stalker": 8.950226783752441,
+     "Young Griffo - Pennies": 9.754801750183105
+    }
+   }
+  }
+ ],
+ "best": "snap_80000.pt"
+}
