@@ -172,3 +172,54 @@ Verification of the re-export: outputs identical to `models-out` (max diff 0, fp
 - Cause: the live baseMs times the whole `stream.process` (JS STFT / iSTFT and input prep, src/ml/ml-worker.ts:284), and takes the p90 of 6 samples, which is the max (src/ml/ml-worker.ts:313-317, src/ml/warmup.ts:12-14). That is about 130 ms above the model-only bench (702 to 705 ms). The gate in src/ml/rof-plan.ts:96-107 (MARGIN 1.3 at :15) fails at any 3 s delay with baseMs above about 790 ms.
 - So the blocker for the flag is the live step timing, not the K/V model: today's Duality fails the same gate on this machine.
 - Logs (scratch): `ev/run-3s.log`, `ev/run-4s.log`, `ev-on1/run-3s.log`, `ev-off1/run-3s.log`, `live-off3.log`.
+
+## Live stream overhead profile and cut (stages 5 to 7)
+
+Setup: Chrome with the real extension on an Apple M1, ORT-web 1.30.0 webgpu fp16, 112 frames. The page is a local-mp4 route mock on the YouTube page, because real loads hit a captcha. Machine load was 2.5 to 4.2 during the stage 7 runs.
+
+### Stage 5: profile (commit bf3e19b)
+- Profiler: `src/ml/prof.ts`, behind `debug.mlTiming`. Driver: `spike/segmem/live_prof.mjs`, summary: `prof_live_sum.py`.
+- 5 runs of 6 timed warm-up steps each, n=30 per model. Values are median / max in ms.
+
+| part | today | cached |
+|---|---|---|
+| step | 816 / 852 | 807 / 835 |
+| model `session.run` | 799 / 815 | 789 / 802 |
+| JS total | 16 / 39 | 16 / 39 |
+
+- JS parts, median / max ms (one set in the run summary): STFT FFT 4.5 / 5.3, STFT pack 2.8 / 8 (first step 13), mask accumulate 1.7 / 25, mask times spectrum plus overlap-add 1.9 / 14, iSTFT FFT 4.4 / 10, crossfade 0.3 / 3, input prep 0.1 / 0.3.
+- Cold step 1: today 979 ms (model 933 ms), cached 906 ms (model 867 ms).
+
+### Finding: the model dominates
+- The gap to the bench (701 to 756 ms) is about 130 ms: about 100 ms of live model slowdown and about 16 ms of JS.
+- No ORT option differs between the bench (`spike/segmem/web_bench.mjs:30-35`) and the live path (`src/ml/ml-worker.ts:263`). The cause of the live model slowdown is unknown.
+- The max is set by a stall of about 20 ms on the first read of the fresh ORT readback buffer at warm-up step 7, in 7 of 10 runs. The p90 of 6 samples is the 6th sample, so the max decides it. GC and page fault are not told apart.
+
+### Stage 6: JS cut (commit 0d345cd)
+- Changes: fused radix-2 FFT stages (`src/ml/fft.js`), branch-free STFT windowing, mask accumulate fused into the per-frame iSTFT.
+- Output identical to bf3e19b: max diff 0 for FFT sizes 512 to 4096, 7680 and 16384, and for deux, roformer, Duality (2 s and 166-frame plans) and SW. Check: `spike/segmem/stream_equiv.ts` with a deterministic fake mask and no real model.
+- n=30, median / max ms, today and cached, before to after:
+
+| part | today | cached |
+|---|---|---|
+| JS total | 16.2 / 37.3 to 12.5 / 32.5 | 16.4 / 37.9 to 12.4 / 33.6 |
+| step | 817 / 862 to 815 / 847 | 808 / 841 to 802 / 845 |
+| FFT | 4.4 to 3.0 | 4.4 to 3.0 |
+
+- The readback stall remains. It now shows in mask times spectrum plus overlap-add, max 24.4 ms.
+
+### Stage 7: live gate (driver `spike/segmem/live7.mjs`, `run7a.sh`)
+- Base step time (baseMs): today 855 ms at 3 s and 852 ms at 4 s. Cached 861 ms at 3 s and 885 ms at 4 s.
+- `planRof` refuses both variants at 3 s and at 4 s with "Separation unavailable".
+- Gate limits from `spike/segmem/plan7.ts` (MARGIN 1.3): accepts baseMs up to about 750 ms at 3 s, about 770 ms at 4 s and about 790 ms at 5 s.
+- Result: no live Duality playback. The model alone is over the gate.
+- Contention probe (`run7c.sh`, Duality model run, n=18 per side): video playing 823.5 and 837.9 ms (median / max ms), paused 828.0 and 841.9 ms (median / max ms), the two values per side as the run reported them. Video decode does not explain the gap.
+
+### No regression (default mdx)
+- Default mdx (nFft 4096, `src/ml/mdx-plan.ts:22`), A/B of old build 473cb96 against the current build, 40 s playback: both separate live at 2.0 s delay, LEAKS 73, miss 0, slow 0 in both.
+- An earlier "Warming up" stall came from the driver. Runtime.enable and Network.enable on the worklet CDP target stalled audioWorklet.addModule. Fix: send only Runtime.runIfWaitingForDebugger to worklet targets.
+
+### Next levers (not done)
+- Close the live-vs-bench model gap (about 100 ms, cause unknown).
+- Avoid the readback first-touch stall.
+- A faster or smaller model. JS DSP has about 12 ms left.
