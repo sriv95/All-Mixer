@@ -13,6 +13,7 @@
 import { FFT } from './fft.js';
 import { makeGeometry, type RofGeometry } from './rof-plan';
 import { ML_QUANTUM } from '../worklet/protocol';
+import { profAdd, profFlush, profNow, profOn } from './prof';
 
 const N_FFT = 2048;
 const BINS = N_FFT / 2 + 1;
@@ -124,10 +125,14 @@ export class RoformerStream {
   analyze(inL: Float32Array, inR: Float32Array): void {
     const { chunk, win, re, im, fft, specRe, specIm, x, sel, fin, C, H, K, hop } = this;
     const F = this.frames;
+    const p0 = profNow();
     chunk.copyWithin(0, H, C);
     chunk.copyWithin(C, C + H, 2 * C);
     chunk.set(inL.subarray(0, H), K);
     chunk.set(inR.subarray(0, H), C + K);
+    const p1 = profNow();
+    profAdd('prep', p1 - p0);
+    let tFft = 0;
     for (let t = 0; t < F; t++) {
       for (let n = 0; n < N_FFT; n++) {
         let s = t * hop + n - PAD; // reflect padding, torch centre=True
@@ -136,7 +141,9 @@ export class RoformerStream {
         re[n] = chunk[s] * win[n];
         im[n] = chunk[C + s] * win[n];
       }
+      const f0 = profNow();
       fft.transform(re, im);
+      tFft += profNow() - f0;
       for (let k = 0; k < BINS; k++) {
         const nk = (N_FFT - k) & (N_FFT - 1);
         // two real signals in one complex FFT
@@ -157,6 +164,10 @@ export class RoformerStream {
       }
       this.silent[t] = zero;
     }
+    if (profOn()) {
+      profAdd('stft_fft', tFft);
+      profAdd('stft_pack', profNow() - p1 - tFft); // windowing, spectrum unpack, gather into x
+    }
   }
 
   /**
@@ -168,6 +179,7 @@ export class RoformerStream {
     const tail = stems === 1 ? this.tail : this.tail.subarray(stem * 2 * R, (stem + 1) * 2 * R);
     const F = this.frames;
     // masks of the bands that overlap a bin, averaged
+    const q0 = profNow();
     accRe.fill(0);
     accIm.fill(0);
     for (let t = 0; t < F; t++) {
@@ -178,6 +190,9 @@ export class RoformerStream {
         accIm[base + sel[j]] += m[row + 2 * j + 1];
       }
     }
+    const q1 = profNow();
+    profAdd('mask_apply_acc', q1 - q0);
+    let tIfft = 0;
     ola.fill(0);
     const P = F * BINS;
     for (let t = 0; t < F; t++) {
@@ -202,12 +217,19 @@ export class RoformerStream {
           im[N_FFT - k] = yRr - yLi;
         }
       }
+      const i0 = profNow();
       fft.transform(re, im, true);
+      tIfft += profNow() - i0;
       const s = t * hop;
       for (let n = 0; n < N_FFT; n++) {
         ola[s + n] += (re[n] * win[n]) / N_FFT;
         ola[padded + s + n] += (im[n] * win[n]) / N_FFT;
       }
+    }
+    const q2 = profNow();
+    if (profOn()) {
+      profAdd('istft_fft', tIfft);
+      profAdd('mask_apply_ola', q2 - q1 - tIfft); // Y = X * mask, pack, overlap-add
     }
     for (let i = 0; i < H; i++) {
       const a = PAD + E + i;
@@ -225,13 +247,22 @@ export class RoformerStream {
       tail[i] = ola[a] * norm[a];
       tail[R + i] = ola[padded + a] * norm[a];
     }
+    profAdd('crossfade', profNow() - q2);
   }
 
   /** analyze + model + synthesize. */
   async process(inL: Float32Array, inR: Float32Array, model: RoformerModelFn, outL: Float32Array, outR: Float32Array): Promise<void> {
+    const t0 = profNow();
     this.analyze(inL, inR);
+    const t1 = profNow();
     const m = await model(this.x);
+    const t2 = profNow();
     this.synthesize(m, outL, outR);
+    if (profOn()) {
+      profAdd('model_total', t2 - t1); // everything the model callback does, awaits included
+      profAdd('step', profNow() - t0);
+      profFlush();
+    }
   }
 
   /** analyze + model + synthesize for several stems: `outs[stem]` = [L, R] to fill, or undefined for a stem that is not needed. */

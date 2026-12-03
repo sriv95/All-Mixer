@@ -33,6 +33,7 @@ import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, p
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
+import { profAdd, profNow, setProfSink } from './prof';
 import { SegmemState, SEGMEM_IN, SEGMEM_OUT, type SegmemCall } from './segmem';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
@@ -215,6 +216,10 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   const sw = id === 'sw';
   let ort: Ort, buf: ArrayBuffer, meta: RoformerMeta;
   const t0 = performance.now();
+  if (init.timing) {
+    let n = 0; // one record per stream.process step (warm-up steps first), see prof.ts
+    setProfSink((r) => console.info(`[all-mixer ml] [prof] ${JSON.stringify({ i: ++n, at: Math.round(performance.now()), ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v * 10) / 10])) })}`));
+  }
   try {
     ort = await import('onnxruntime-web/webgpu');
     ort.env.wasm.wasmPaths = init.wasmBase;
@@ -266,21 +271,33 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       const input = new ort.Tensor('float32', stream.x, [1, g.frames, stream.x.length / g.frames]);
       const run = async (): Promise<Float32Array> => {
         if (segmem) return segmem.step(stream.x);
+        const p0 = profNow();
         const out = await session.run({ [session.inputNames[0]]: input });
+        const p1 = profNow();
         const t = out[session.outputNames[0]];
         const data = (await t.getData()) as Float32Array;
+        const p2 = profNow();
         t.dispose();
+        profAdd('model_run', p1 - p0); // upload + dispatch, until session.run resolves
+        profAdd('model_getdata', p2 - p1); // wait for the GPU + readback
         return data;
       };
       if (init.segmemUrl && id === 'duality') {
         // Cached graph: x, keep and the 12 fp16 K/V caches in, masks (CPU) and the 12 new caches (fp16 GPU buffers, fed back next step) out.
         const fin = stream.x.length / g.frames;
         const call: SegmemCall<CacheTensor> = async (x, keep, cache) => {
+          const p0 = profNow();
           const feeds: Record<string, InstanceType<Ort['Tensor']>> = { x: new ort.Tensor('float32', x, [1, g.frames, fin]), keep: new ort.Tensor('int64', BigInt64Array.of(BigInt(keep)), [1]) };
           SEGMEM_IN.forEach((n, i) => { feeds[n] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float16', new Uint16Array(0), [60, 0, 512]); });
+          const p1 = profNow();
           const out = await session.run(feeds);
+          const p2 = profNow();
           const masks = (await out.masks.getData()) as Float32Array;
+          const p3 = profNow();
           out.masks.dispose();
+          profAdd('model_feeds', p1 - p0);
+          profAdd('model_run', p2 - p1);
+          profAdd('model_getdata', p3 - p2);
           return { masks, cache: SEGMEM_OUT.map((n) => out[n] as CacheTensor) };
         };
         segmem = new SegmemState(g.frames, g.block, meta.hop, call);
