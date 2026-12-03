@@ -42,6 +42,7 @@ export class CaptionBoot {
     this.videoId = videoId;
     const until = this.now() + GIVE_UP_MS;
     const tick = (): void => {
+      this.poll = undefined;
       const s = this.deps.state();
       if (s) {
         this.deps.onInitial(s === 'on');
@@ -69,14 +70,18 @@ export class CaptionBoot {
     return this.restoring;
   }
 
+  /** True while a boot waits for the CC button or for the captions (a new start would fight it). */
+  get running(): boolean {
+    return this.poll !== undefined || this.restoring;
+  }
+
   /** True shortly after our own press: a CC change then is not the user's. */
   isOwnChange(): boolean {
     return this.now() - this.ownAt < OWN_WINDOW_MS;
   }
 
-  /** The user pressed CC: from now on they decide. */
+  /** The user pressed CC (the caller only reports trusted clicks, ours are untrusted): from now on they decide. */
   userToggled(): void {
-    if (this.isOwnChange()) return;
     this.cancel();
   }
 
@@ -98,4 +103,25 @@ export class CaptionBoot {
     this.ownAt = this.now();
     this.deps.toggle();
   }
+}
+
+export interface BootInput {
+  wanted: boolean;
+  videoId: string | null;
+  /** Stored lyrics prefs have been read: before that `wanted` comes from defaults and means nothing. */
+  prefsLoaded: boolean;
+  /** Video a boot was started for. */
+  bootedFor: string | null;
+  /** Video whose caption data arrived. */
+  dataFor: string | null;
+  /** Lyrics were just switched on. */
+  lyricsTurnedOn: boolean;
+  /** A boot is in progress. */
+  running: boolean;
+}
+
+/** Start a caption boot now? Once per video, or again on lyrics toggle-on while that video still has no caption data. */
+export function shouldStartBoot(i: BootInput): boolean {
+  if (!i.wanted || !i.videoId || !i.prefsLoaded || i.running) return false;
+  return i.bootedFor !== i.videoId || (i.lyricsTurnedOn && i.dataFor !== i.videoId);
 }

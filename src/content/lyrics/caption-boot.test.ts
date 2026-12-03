@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CaptionBoot } from './caption-boot';
+import { CaptionBoot, shouldStartBoot, type BootInput } from './caption-boot';
 
 function setup(initial: 'on' | 'off' | null) {
   let state = initial;
@@ -83,5 +83,46 @@ describe('CaptionBoot', () => {
     t.boot.captionsLoaded('v2');
     vi.advanceTimersByTime(1600);
     expect(t.toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('user press inside our own window still cancels the restore (CC stays on)', () => {
+    const t = setup('off');
+    t.boot.start('v1');
+    vi.advanceTimersByTime(500);
+    t.boot.userToggled();
+    t.boot.captionsLoaded('v1');
+    vi.advanceTimersByTime(20_000);
+    expect(t.toggle).toHaveBeenCalledTimes(1);
+    expect(t.boot.running).toBe(false);
+  });
+
+  it('CC on before: never pressed, also not on the fallback timer', () => {
+    const t = setup('on');
+    t.boot.start('v1');
+    t.boot.captionsLoaded('v1');
+    vi.advanceTimersByTime(20_000);
+    expect(t.toggle).not.toHaveBeenCalled();
+    expect(t.boot.running).toBe(false);
+  });
+});
+
+describe('shouldStartBoot', () => {
+  const base: BootInput = { wanted: true, videoId: 'v1', prefsLoaded: true, bootedFor: null, dataFor: null, lyricsTurnedOn: false, running: false };
+  it('no boot before the stored prefs are loaded', () => {
+    expect(shouldStartBoot({ ...base, prefsLoaded: false })).toBe(false);
+    expect(shouldStartBoot(base)).toBe(true);
+  });
+  it('once per video', () => {
+    expect(shouldStartBoot({ ...base, bootedFor: 'v1' })).toBe(false);
+  });
+  it('toggle-on re-boots a video that has no caption data', () => {
+    expect(shouldStartBoot({ ...base, bootedFor: 'v1', lyricsTurnedOn: true })).toBe(true);
+  });
+  it('toggle-on does not re-boot when the data arrived, or while a boot runs', () => {
+    expect(shouldStartBoot({ ...base, bootedFor: 'v1', dataFor: 'v1', lyricsTurnedOn: true })).toBe(false);
+    expect(shouldStartBoot({ ...base, bootedFor: 'v1', lyricsTurnedOn: true, running: true })).toBe(false);
+  });
+  it('not wanted: no boot', () => {
+    expect(shouldStartBoot({ ...base, wanted: false })).toBe(false);
   });
 });

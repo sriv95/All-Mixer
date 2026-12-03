@@ -12,7 +12,7 @@ import { YtSettingsMenu, YtmSettingsPopover, buildMenuRows, timingLabel, type Ly
 import { openFindDialog, openOwnDialog } from './lyrics-dialog';
 import { showToast, timingKeyDelta } from './timing-keys';
 import { PanelSurface, YtmTabSurface } from './surfaces';
-import { CaptionBoot } from './caption-boot';
+import { CaptionBoot, shouldStartBoot } from './caption-boot';
 import { KaraokeSurface } from './karaoke-overlay';
 import { DEFAULT_LYRICS_PREFS, MAX_LYRICS_OFFSET_MS, loadLyricsPrefs, saveLyricsPrefs, watchLyricsPrefs, type LyricsPrefs } from '../../shared/lyrics-prefs';
 
@@ -49,6 +49,7 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
     onCaptionsAvailable: (cb) =>
       onCaptionsAvailable((id) => {
         boot.captionsLoaded(id);
+        captionDataFor = id;
         cb(id);
       }),
     // From the page, so the request carries the youtube.com Origin (the service worker's chrome-extension:// Origin gets a 403).
@@ -101,12 +102,16 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
   let captionsForced = false;
   let lastVideoId: string | null = null;
   let bootedFor: string | null = null;
+  let captionDataFor: string | null = null;
+  // Until the stored prefs are read, `prefs` are defaults (lyrics visible): no boot from those.
+  let prefsLoaded = !storage;
+  let lyricsTurnedOn = false;
   const syncCaptions = () => {
     if (site !== 'youtube') return;
     const wanted = karaoke.active || panel.active;
     setYtCaptionsHidden(wanted && !captionsForced);
     // Lyrics are wanted for this video: read the CC state (once) and load the captions.
-    if (wanted && lastVideoId && bootedFor !== lastVideoId) {
+    if (lastVideoId && shouldStartBoot({ wanted, videoId: lastVideoId, prefsLoaded, bootedFor, dataFor: captionDataFor, lyricsTurnedOn, running: boot.running })) {
       bootedFor = lastVideoId;
       boot.start(lastVideoId);
     }
@@ -123,6 +128,8 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
     syncCaptions();
   };
   const applyPrefs = (next: LyricsPrefs) => {
+    lyricsTurnedOn = prefsLoaded && next.lyricsVisible && !prefs.lyricsVisible;
+    prefsLoaded = true;
     prefs = next;
     controller.applyStored(next.lyricsSource, next.captionLang);
     if (wantWindow() && !panel.panel.isOpen) panel.panel.show();
@@ -130,6 +137,7 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
     karaoke.refreshPrefs();
     syncButton();
     syncCaptions();
+    lyricsTurnedOn = false;
     syncMenu();
     controller.refresh();
   };
@@ -288,6 +296,7 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
     if (id !== lastVideoId) {
       lastVideoId = id;
       captionsForced = false;
+      captionDataFor = null;
       boot.cancel();
     }
     // Also when the id is unchanged: on a fresh load the player may only exist now (the first call found no player, so no boot).
