@@ -4,8 +4,15 @@
 // For each CC start state it runs: S1 first toggle-on; S2 toggle off then on; S3 SPA nav to video 2 (click a
 // related video), then toggle on. Per scenario it samples every 500 ms: CC button aria-pressed, karaoke lines
 // (.am-k-line with text) and writes <outdir>/lyrics-captions.json plus a player screenshot per scenario.
-// Reports: linesSeen (max non-empty lines), ccEnd. Keep <outdir> outside the repo (or in a gitignored dir).
+// Browser: real Google Chrome started by hand (no --enable-automation, no Playwright launch flags) and attached over CDP; the
+// extension is loaded with CDP Extensions.loadUnpacked. Playwright's launchPersistentContext (bundled Chromium or channel chrome)
+// gets EMPTY timedtext bodies from youtube.com, and branded Chrome ignores --load-extension. Set CHROME=<binary> to override.
+// LRCLIB/lrcmux hosts are unresolvable (--host-resolver-rules, covers the service worker too) and checked from the service worker,
+// so lines can only come from captions. Per scenario it records the byte length of every timedtext response; a scenario fails
+// unless lines > 0 and a non-empty timedtext body arrived. Reports: linesSeen (max non-empty lines), ccEnd. Keep <outdir> outside the repo (or in a gitignored dir).
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -33,15 +40,30 @@ const DUMP = `(() => {
 const results = [];
 for (const { m: mode, i: runNo } of modes) {
   const profile = mkdtempSync(join(tmpdir(), 'lc-'));
-  const ctx = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: false, viewport: { width: 1280, height: 800 },
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--autoplay-policy=no-user-gesture-required'],
-  });
+  const port = await new Promise((res) => { const sv = createServer().listen(0, '127.0.0.1', () => { const p = sv.address().port; sv.close(() => res(p)); }); });
+  const proc = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+    `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--enable-unsafe-extension-debugging', '--no-first-run', '--no-default-browser-check',
+    '--autoplay-policy=no-user-gesture-required', '--window-size=1280,900',
+    '--host-resolver-rules=MAP lrclib.net ~NOTFOUND, MAP api.lrcmux.dev ~NOTFOUND, MAP lrcmux.dev ~NOTFOUND', 'about:blank'], { stdio: 'ignore' });
+  let browser = null, extId = null;
+  for (let i = 0; i < 40 && !browser; i++) { await new Promise((r) => setTimeout(r, 500)); browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null); }
+  if (!browser) { proc.kill(); throw new Error('Chrome did not start'); }
+  const ctx = browser.contexts()[0];
+  const cdp = await browser.newBrowserCDPSession();
+  extId = (await cdp.send('Extensions.loadUnpacked', { path: dist })).id;
+  ctx.close = async () => { await browser.close().catch(() => {}); proc.kill(); };
   try {
-    const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+    const isExt = (w) => w.url().startsWith(`chrome-extension://${extId}/`);
+    let sw = ctx.serviceWorkers().find(isExt);
+    for (let i = 0; i < 60 && !sw; i++) { await new Promise((r) => setTimeout(r, 500)); sw = ctx.serviceWorkers().find(isExt); }
+    if (!sw) throw new Error('extension service worker not found');
+    const blocked = await sw.evaluate(async () => { const r = []; for (const u of ['https://lrclib.net/api/get?track_name=a&artist_name=b', 'https://api.lrcmux.dev/compat/lrclib/api/get?track_name=a&artist_name=b']) r.push(await fetch(u).then((x) => 'REACHED ' + x.status, () => 'blocked')); return r; });
+    const lrclibBlocked = blocked.every((x) => x === 'blocked');
+    console.log('LRCLIB/lrcmux blocked from service worker: ' + (lrclibBlocked ? 'yes' : 'NO ' + blocked));
     const setPrefs = (patch) => sw.evaluate(async (p) => { const k = 'lyricsPrefs'; const cur = (await chrome.storage.local.get(k))[k] ?? {}; await chrome.storage.local.set({ [k]: { ...cur, ...p } }); }, patch);
     await setPrefs({ lyricsVisible: false, lyricsSource: 'captions', lyricsDisplayMode: 'karaoke' });
     const page = await ctx.newPage();
+    const tt = []; // timedtext responses: { t, bytes, pot }
     let phase = 'load'; const clicks = [];
     page.on('console', (m) => {
       const t = m.text();
@@ -49,6 +71,7 @@ for (const { m: mode, i: runNo } of modes) {
       if (c) clicks.push({ phase, trusted: c[1] === 'true' });
       else if (/All Mixer|allmixer/i.test(t)) console.log('  [page]', t.slice(0, 200));
     });
+    page.on('response', async (r) => { if (/\/api\/timedtext/.test(r.url())) { const b = await r.body().catch(() => null); tt.push({ bytes: b ? b.length : -1, pot: /[?&]pot=/.test(r.url()) }); } });
     await page.addInitScript(() => document.addEventListener('click', (e) => { if (e.target.closest?.('.ytp-subtitles-button')) console.log('All Mixer probe: CC click trusted=' + e.isTrusted + ' pressedBefore=' + e.target.closest('.ytp-subtitles-button').getAttribute('aria-pressed') + ' t=' + Math.round(performance.now())); }, true));
     await page.goto(`https://www.youtube.com/watch?v=${vid}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('video.html5-main-video', { timeout: 30000 });
@@ -69,7 +92,7 @@ for (const { m: mode, i: runNo } of modes) {
     const toggle = () => page.locator('[data-allmixer-lyrics-btn]').click();
     const lyricsVisible = async () => (await page.locator('[data-allmixer-lyrics-btn]').getAttribute('aria-pressed'));
     const run = async (scen) => {
-      const t0 = Date.now(); let maxLines = 0; let sample = null; const trace = [];
+      const t0 = Date.now(); const tt0 = tt.length; let maxLines = 0; let sample = null; const trace = [];
       while (Date.now() - t0 < WAIT_S * 1000) {
         const d = await dump();
         if (d) {
@@ -82,9 +105,11 @@ for (const { m: mode, i: runNo } of modes) {
       const end = await dump();
       await page.locator('#movie_player').screenshot({ path: join(out, `${mode}-r${runNo}-${scen}.png`) }).catch(() => {});
       const r = { ccStart: mode, run: runNo, scen, vid: end?.vid, tracks: end?.tracks, linesSeen: maxLines, sample, ccEnd: end?.cc, ccHiddenEnd: end?.ccHidden, adEnd: end?.ad, trace };
-      r.pass = maxLines > 0 && end?.cc === (mode === 'on' ? 'true' : 'false');
+      r.timedtextBytes = tt.slice(tt0).map((x) => x.bytes); r.timedtextBytesAll = tt.map((x) => x.bytes); r.lrclibBlocked = lrclibBlocked;
+      r.source = maxLines > 0 && lrclibBlocked ? 'captions' : maxLines > 0 ? 'unknown' : 'none';
+      r.pass = maxLines > 0 && r.source === 'captions' && tt.some((x) => x.bytes > 0) && end?.cc === (mode === 'on' ? 'true' : 'false');
       results.push(r);
-      console.log(`${mode}#${runNo} ${scen}: lyrics=${maxLines > 0 ? 'yes' : 'NO'}(${maxLines}) ccEnd=${r.ccEnd}`);
+      console.log(`${mode}#${runNo} ${scen}: lyrics=${maxLines > 0 ? 'yes' : 'NO'}(${maxLines}) ccEnd=${r.ccEnd} source=${r.source} timedtext=[${r.timedtextBytesAll}]`);
     };
 
     const loadUntrusted = clicks.filter((c) => c.phase === 'load' && !c.trusted).length;
@@ -116,7 +141,7 @@ for (const { m: mode, i: runNo } of modes) {
     results.push({ ccStart: mode, run: runNo, scen: 'error', error: e.message, pass: false });
   } finally {
     await ctx.close().catch(() => {});
-    rmSync(profile, { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, 1500)); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }
 }
 writeFileSync(join(out, 'lyrics-captions.json'), JSON.stringify(results, null, 2));
