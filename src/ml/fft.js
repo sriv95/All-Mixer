@@ -31,9 +31,34 @@ export class FFT {
       }
     }
     const sign = inverse ? 1 : -1, cos = this.cos, sin = this.sin;
-    for (let size = 2; size <= n; size <<= 1) {
+    // Two radix-2 stages per pass (same butterflies, same order of arithmetic: the result is bit-identical to one stage
+    // per pass, with half the loads and stores). An odd last stage runs alone.
+    let size = 2;
+    for (; size * 2 <= n; size <<= 2) {
+      const half = size >> 1, step = n / size, step2 = step >> 1, span = size << 1;
+      for (let k = 0; k < half; k++) {
+        const wr = cos[k * step], wi = sign * sin[k * step];
+        const ur = cos[k * step2], ui = sign * sin[k * step2];
+        const vr = cos[(k + half) * step2], vi = sign * sin[(k + half) * step2];
+        for (let start = 0; start < n; start += span) {
+          const a = start + k, b = a + half, c = a + size, d = b + size;
+          let xr = re[b] * wr - im[b] * wi;
+          let xi = re[b] * wi + im[b] * wr;
+          const br = re[a] - xr, bi = im[a] - xi, ar = re[a] + xr, ai = im[a] + xi;
+          xr = re[d] * wr - im[d] * wi;
+          xi = re[d] * wi + im[d] * wr;
+          const dr = re[c] - xr, di = im[c] - xi, cr = re[c] + xr, ci = im[c] + xi;
+          xr = cr * ur - ci * ui;
+          xi = cr * ui + ci * ur;
+          re[c] = ar - xr; im[c] = ai - xi; re[a] = ar + xr; im[a] = ai + xi;
+          xr = dr * vr - di * vi;
+          xi = dr * vi + di * vr;
+          re[d] = br - xr; im[d] = bi - xi; re[b] = br + xr; im[b] = bi + xi;
+        }
+      }
+    }
+    if (size <= n) {
       const half = size >> 1, step = n / size;
-      // Butterfly loop order swapped (k outer): twiddle loaded once per k, not once per group.
       for (let k = 0; k < half; k++) {
         const wr = cos[k * step], wi = sign * sin[k * step];
         for (let start = 0; start < n; start += size) {

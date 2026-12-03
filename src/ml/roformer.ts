@@ -60,6 +60,8 @@ export class RoformerStream {
   private readonly fin: number;
   private readonly fft = new FFT(N_FFT);
   private readonly win = new Float64Array(N_FFT);
+  /** win / N_FFT (a power of two: (x·w)/N is exactly x·(w/N)). */
+  private readonly winN = new Float64Array(N_FFT);
   private readonly re = new Float64Array(N_FFT);
   private readonly im = new Float64Array(N_FFT);
   /** Chunk, [L: C][R: C]. */
@@ -67,7 +69,7 @@ export class RoformerStream {
   /** Spectra of the chunk, [ch][t][bin]. */
   private readonly specRe: Float32Array;
   private readonly specIm: Float32Array;
-  /** Mask sums per (frame, bin·2 + channel). */
+  /** Mask sums per (bin·2 + channel) of the frame being synthesized. */
   private readonly accRe: Float32Array;
   private readonly accIm: Float32Array;
   /** Frames whose model input is exactly zero (the zero history of a stream's first block): their output is silence whatever the model says. */
@@ -99,8 +101,8 @@ export class RoformerStream {
     this.chunk = new Float32Array(2 * C);
     this.specRe = new Float32Array(2 * F * BINS);
     this.specIm = new Float32Array(2 * F * BINS);
-    this.accRe = new Float32Array(F * FS);
-    this.accIm = new Float32Array(F * FS);
+    this.accRe = new Float32Array(FS);
+    this.accIm = new Float32Array(FS);
     this.silent = new Uint8Array(F);
     this.ramp = new Float32Array(g.overlap);
     this.tail = new Float32Array(2 * g.overlap * this.stems);
@@ -110,6 +112,7 @@ export class RoformerStream {
     this.invBands = Float32Array.from(meta.bands, (b) => 1 / Math.max(b, 1e-8));
     this.ola = new Float64Array(2 * this.padded);
     for (let i = 0; i < N_FFT; i++) this.win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N_FFT);
+    for (let i = 0; i < N_FFT; i++) this.winN[i] = this.win[i] / N_FFT;
     const env = new Float64Array(this.padded);
     for (let t = 0; t < F; t++) for (let n = 0; n < N_FFT; n++) env[t * g.hop + n] += this.win[n] * this.win[n];
     this.norm = env.map((e) => (e > 1e-11 ? 1 / e : 1));
@@ -134,12 +137,21 @@ export class RoformerStream {
     profAdd('prep', p1 - p0);
     let tFft = 0;
     for (let t = 0; t < F; t++) {
-      for (let n = 0; n < N_FFT; n++) {
-        let s = t * hop + n - PAD; // reflect padding, torch centre=True
-        if (s < 0) s = -s;
-        else if (s >= C) s = 2 * (C - 1) - s;
-        re[n] = chunk[s] * win[n];
-        im[n] = chunk[C + s] * win[n];
+      const s0 = t * hop - PAD;
+      if (s0 >= 0 && s0 + N_FFT <= C) {
+        for (let n = 0; n < N_FFT; n++) {
+          const w = win[n];
+          re[n] = chunk[s0 + n] * w;
+          im[n] = chunk[C + s0 + n] * w;
+        }
+      } else {
+        for (let n = 0; n < N_FFT; n++) {
+          let s = s0 + n; // reflect padding, torch centre=True
+          if (s < 0) s = -s;
+          else if (s >= C) s = 2 * (C - 1) - s;
+          re[n] = chunk[s] * win[n];
+          im[n] = chunk[C + s] * win[n];
+        }
       }
       const f0 = profNow();
       fft.transform(re, im);
@@ -175,33 +187,27 @@ export class RoformerStream {
    * written to outL/outR (`block` samples each). With several stems, `stem` picks the one to make (call it once per stem and chunk).
    */
   synthesize(m: Float32Array, outL: Float32Array, outR: Float32Array, stem = 0): void {
-    const { sel, fin, accRe, accIm, invBands, specRe, specIm, re, im, win, fft, ola, norm, padded, ramp, H, R, E, hop, stems } = this;
+    const { sel, fin, accRe, accIm, invBands, specRe, specIm, re, im, winN, fft, ola, norm, padded, ramp, H, R, E, hop, stems } = this;
     const tail = stems === 1 ? this.tail : this.tail.subarray(stem * 2 * R, (stem + 1) * 2 * R);
     const F = this.frames;
-    // masks of the bands that overlap a bin, averaged
+    // per frame: masks of the bands that overlap a bin, summed, averaged; Y = X · mask; inverse FFT; overlap-add
     const q0 = profNow();
-    accRe.fill(0);
-    accIm.fill(0);
-    for (let t = 0; t < F; t++) {
-      if (this.silent[t]) continue; // exact silence in: Y = X · mask = 0; an fp16 graph can answer NaN there and NaN · 0 would poison the block
-      const row = (t * stems + stem) * fin, base = t * FS;
-      for (let j = 0; j < sel.length; j++) {
-        accRe[base + sel[j]] += m[row + 2 * j];
-        accIm[base + sel[j]] += m[row + 2 * j + 1];
-      }
-    }
-    const q1 = profNow();
-    profAdd('mask_apply_acc', q1 - q0);
     let tIfft = 0;
     ola.fill(0);
     const P = F * BINS;
     for (let t = 0; t < F; t++) {
-      re.fill(0);
-      im.fill(0);
+      if (this.silent[t]) continue; // exact silence in: Y = X · mask = 0; an fp16 graph can answer NaN there and NaN · 0 would poison the block
+      accRe.fill(0);
+      accIm.fill(0);
+      const row = (t * stems + stem) * fin;
+      for (let j = 0; j < sel.length; j++) {
+        accRe[sel[j]] += m[row + 2 * j];
+        accIm[sel[j]] += m[row + 2 * j + 1];
+      }
       for (let k = 0; k < BINS; k++) {
         // Y = X · mask per channel; Z = Y_L + i·Y_R packs both channels into one inverse FFT
         const w = invBands[k];
-        const aL = t * FS + 2 * k, aR = aL + 1;
+        const aL = 2 * k, aR = aL + 1;
         const mLr = accRe[aL] * w, mLi = accIm[aL] * w, mRr = accRe[aR] * w, mRi = accIm[aR] * w;
         const oL = t * BINS + k, oR = P + oL;
         const yLr = specRe[oL] * mLr - specIm[oL] * mLi, yLi = specRe[oL] * mLi + specIm[oL] * mLr;
@@ -222,14 +228,15 @@ export class RoformerStream {
       tIfft += profNow() - i0;
       const s = t * hop;
       for (let n = 0; n < N_FFT; n++) {
-        ola[s + n] += (re[n] * win[n]) / N_FFT;
-        ola[padded + s + n] += (im[n] * win[n]) / N_FFT;
+        const w = winN[n];
+        ola[s + n] += re[n] * w;
+        ola[padded + s + n] += im[n] * w;
       }
     }
     const q2 = profNow();
     if (profOn()) {
       profAdd('istft_fft', tIfft);
-      profAdd('mask_apply_ola', q2 - q1 - tIfft); // Y = X * mask, pack, overlap-add
+      profAdd('mask_apply_ola', q2 - q0 - tIfft); // mask sum, Y = X * mask, pack, overlap-add
     }
     for (let i = 0; i < H; i++) {
       const a = PAD + E + i;
