@@ -4,7 +4,7 @@ import { toFound } from '../../lyrics/lrclib';
 import { findYtmLyrics } from '../../lyrics/ytm';
 import { LyricsCache } from '../../background/lyrics-cache';
 import type { LyricLine, TrackInfo } from '../../lyrics/types';
-import { CC_BUTTON_SELECTOR, clickCaptionsButton, findLyricsControls, getCaptionsButtonState, findPlayer, getVideoId, onCaptionsButtonOn, onNavigate, setYtCaptionsHidden, touchesYtmPlayerPage, type Site } from '../youtube-dom';
+import { clickCaptionsButton, findLyricsControls, getCaptionsButtonState, findPlayer, getVideoId, onCaptionsButtonChange, onNavigate, setYtCaptionsHidden, touchesYtmPlayerPage, type Site } from '../youtube-dom';
 import { linesToLrc, lyricsToText } from '../../lyrics/export';
 import { getPlayerInfo, getTimedText, onCaptionsAvailable } from './bridge-client';
 import { LyricsController, type LyricsState } from './controller';
@@ -270,17 +270,11 @@ export function initLyrics(site: Site, presentedTime: () => number | null, prese
 
   // CC turned on: the event from the page bridge can be missed, so re-align a few times on our own.
   if (site === 'youtube') {
-    onCaptionsButtonOn(() => {
-      // Our own start-of-video press does not count as the user taking over.
-      if (!boot.isOwnChange()) forceCaptions();
-      controller.realignWithRetries();
+    // Any CC change (click, "c" key, settings menu, on or off) that is not our own boot press is the user taking over.
+    onCaptionsButtonChange((on) => {
+      if (boot.ccChanged()) forceCaptions();
+      if (on) controller.realignWithRetries();
     });
-    // Any press on CC (also turning it off) means the user wants control over YouTube's captions now.
-    document.addEventListener('click', (e) => {
-      if (!e.isTrusted || !(e.target as Element | null)?.closest?.(CC_BUTTON_SELECTOR)) return;
-      boot.userToggled();
-      forceCaptions();
-    }, true);
   }
 
   // Which video is this? The URL on watch pages; the player itself elsewhere (miniplayer, YT Music player bar).

@@ -248,11 +248,11 @@ export function clickCaptionsButton(doc: Document = document): void {
 }
 
 /**
- * Call `cb` when the CC button's aria-pressed goes from not-true to true.
+ * Call `cb(on)` when the CC button's aria-pressed changes, whatever caused it (click, "c" key, settings menu).
  * One observer for the page's lifetime: it matches the button by selector, so it survives
  * the player re-creating its controls and SPA navigation. Returns a disconnect function.
  */
-export function onCaptionsButtonOn(cb: () => void, root: Document = document): () => void {
+export function onCaptionsButtonChange(cb: (on: boolean) => void, root: Document = document): () => void {
   const pressed = (el: Element) => el.getAttribute('aria-pressed') === 'true';
   const was = new WeakMap<Element, boolean>();
   const seed = root.querySelector(CC_BUTTON_SELECTOR);
@@ -262,12 +262,17 @@ export function onCaptionsButtonOn(cb: () => void, root: Document = document): (
       const el = r.target as Element;
       if (r.attributeName !== 'aria-pressed' || !el.matches?.(CC_BUTTON_SELECTOR)) continue;
       const now = pressed(el);
-      if (now && was.get(el) !== true) cb();
+      if (was.get(el) !== now) cb(now);
       was.set(el, now);
     }
   });
   obs.observe(root.documentElement, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
   return () => obs.disconnect();
+}
+
+/** Call `cb` when the CC button's aria-pressed goes from not-true to true. */
+export function onCaptionsButtonOn(cb: () => void, root: Document = document): () => void {
+  return onCaptionsButtonChange((on) => on && cb(), root);
 }
 
 export const HIDE_CAPTIONS_STYLE_ID = 'all-mixer-hide-yt-captions';

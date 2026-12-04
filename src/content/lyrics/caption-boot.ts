@@ -30,6 +30,8 @@ export class CaptionBoot {
   private restore: ReturnType<typeof setTimeout> | undefined;
   private restoring = false;
   private ownAt = -Infinity;
+  /** Our press has not shown up as a CC state change yet. */
+  private ownPending = false;
 
   constructor(
     private readonly deps: CaptionBootDeps,
@@ -80,9 +82,18 @@ export class CaptionBoot {
     return this.now() - this.ownAt < OWN_WINDOW_MS;
   }
 
-  /** The user pressed CC (the caller only reports trusted clicks, ours are untrusted): from now on they decide. */
-  userToggled(): void {
+  /**
+   * The CC state changed (any cause: click, "c" key, settings menu). Ours (the first change within
+   * OWN_WINDOW_MS of our press) is ignored; anything else is the user's: from now on they decide.
+   * Returns true when it was the user's.
+   */
+  ccChanged(): boolean {
+    if (this.ownPending && this.isOwnChange()) {
+      this.ownPending = false;
+      return false;
+    }
     this.cancel();
+    return true;
   }
 
   cancel(): void {
@@ -101,6 +112,7 @@ export class CaptionBoot {
 
   private press(): void {
     this.ownAt = this.now();
+    this.ownPending = true;
     this.deps.toggle();
   }
 }

@@ -71,8 +71,30 @@ describe('CaptionBoot', () => {
     const t = setup('off');
     t.boot.start('v1');
     vi.advanceTimersByTime(2500);
-    t.boot.userToggled();
+    expect(t.boot.ccChanged()).toBe(true);
     t.boot.captionsLoaded('v1');
+    vi.advanceTimersByTime(20_000);
+    expect(t.toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('a user CC change (any input: "c" key, menu) after our press as a state change: restore leaves it alone', () => {
+    const t = setup('off');
+    t.boot.start('v1');
+    expect(t.boot.ccChanged()).toBe(false); // our press
+    t.setState('off'); // user turns CC off with "c"
+    expect(t.boot.ccChanged()).toBe(true);
+    t.boot.captionsLoaded('v1');
+    vi.advanceTimersByTime(20_000);
+    expect(t.toggle).toHaveBeenCalledTimes(1);
+    expect(t.boot.running).toBe(false);
+  });
+
+  it('a user CC change before any captions event also stops the 10 s fallback restore', () => {
+    const t = setup('off');
+    t.boot.start('v1');
+    t.boot.ccChanged();
+    vi.advanceTimersByTime(3000);
+    t.boot.ccChanged(); // user changes CC in the settings menu
     vi.advanceTimersByTime(20_000);
     expect(t.toggle).toHaveBeenCalledTimes(1);
   });
@@ -88,8 +110,9 @@ describe('CaptionBoot', () => {
   it('user press inside our own window still cancels the restore (CC stays on)', () => {
     const t = setup('off');
     t.boot.start('v1');
+    expect(t.boot.ccChanged()).toBe(false); // our own press, seen as a state change
     vi.advanceTimersByTime(500);
-    t.boot.userToggled();
+    expect(t.boot.ccChanged()).toBe(true); // a second change inside the window is the user's
     t.boot.captionsLoaded('v1');
     vi.advanceTimersByTime(20_000);
     expect(t.toggle).toHaveBeenCalledTimes(1);
