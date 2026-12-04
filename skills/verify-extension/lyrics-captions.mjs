@@ -136,6 +136,29 @@ for (const { m: mode, i: runNo } of modes) {
     console.log('  [probe] toggling lyrics on (S3) at ' + Math.round(await page.evaluate(() => performance.now())) + ' cc=' + (await dump())?.cc);
     await toggle();                       // S3
     await run('S3-spa-nav-then-on');
+    if (mode === 'off') {                 // C1: user presses "c" (trusted CDP key) during boot, restore must leave CC alone
+      await toggle(); await page.waitForTimeout(1000);   // lyrics off
+      await setCc('false');
+      await setPrefs({ lyricsVisible: true });
+      phase = 'c-key';
+      await page.goto(`https://www.youtube.com/watch?v=${vid}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('video.html5-main-video', { timeout: 30000 });
+      let bootOn = false; const tb = Date.now();
+      while (Date.now() - tb < 30000 && !bootOn) { if ((await dump())?.cc === 'true') bootOn = true; else await page.waitForTimeout(100); }
+      const press = async () => { const s = await ctx.newCDPSession(page); for (const type of ['rawKeyDown', 'keyUp']) await s.send('Input.dispatchKeyEvent', { type, key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, text: type === 'keyUp' ? undefined : 'c' }); await s.detach(); };
+      await page.locator('#movie_player').hover().catch(() => {});
+      const trace = []; let ccAfter = null;
+      if (bootOn) {
+        await page.waitForTimeout(500);
+        await press(); await page.waitForTimeout(700); trace.push((await dump())?.cc);   // boot's CC off by the user
+        await press(); await page.waitForTimeout(700); trace.push((await dump())?.cc);   // user turns it back on
+        await page.waitForTimeout(13000);                  // past the 10 s restore fallback
+        ccAfter = (await dump())?.cc;
+      }
+      const ok = bootOn && trace.join() === 'false,true' && ccAfter === 'true';
+      results.push({ ccStart: mode, run: runNo, scen: 'C1-c-key-during-boot', bootOn, afterPresses: trace, ccEnd: ccAfter, pass: ok });
+      console.log(`${mode}#${runNo} C1-c-key-during-boot: bootOn=${bootOn} afterPresses=${trace} ccEnd=${ccAfter} ${ok ? 'PASS' : 'FAIL'}`);
+    }
   } catch (e) {
     console.log(`ERROR ${mode}: ${e.message}`);
     results.push({ ccStart: mode, run: runNo, scen: 'error', error: e.message, pass: false });
