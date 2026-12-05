@@ -67,6 +67,7 @@ Delays do not map one to one. The requested delay snaps to an ML segment bucket 
 - The popup is opened as a normal tab at `chrome-extension://<id>/popup/popup.html`, so its active-tab query would return itself. The script overrides `chrome.tabs.query` in that page to return the page under test. The popup code path is otherwise unchanged.
 - The script finds a tab by exact URL. Two tabs with the same URL pick the first one and give false results, so use a distinct path for each tab.
 - A site's settings are written on the first `set-tab-settings` while Separate is already on. Turning Separate on and not touching anything leaves `site:<host>` unsaved.
+- Timing runs must use Chrome for Testing (or a Chromium at least as new as the user's Chrome): bundled Playwright Chromium 153 is ~12% slower on the ORT-web step. `live7.mjs` defaults to CfT 159 (`EXE` overrides).
 - Headless is the new headless mode (`channel: 'chromium'`), which supports extensions. No audio or WebGPU is checked here.
 
 ## Evidence

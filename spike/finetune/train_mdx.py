@@ -4,7 +4,7 @@
   python spike/finetune/train_mdx.py --selftest        (CPU, fake teacher from 2 MUSDB train songs)
 Loss per sample = L(est, teacher) * tmask + 0.25 * L(est, real) * rmask, L = L1(wave) + multi-res STFT L1 (train_kara2_r2.per_sample_loss).
 Model is applied on app-style frames: STFT n_fft 4096 hop 1024 no centre, T random per batch from 64..256 step 32 (src/ml/mdx-plan.ts),
-iSTFT / sum(w^2) as in mdx_torch.separate, so the loss is on waveforms. BatchNorm frozen. Cosine LR to 0 over --steps, no warmup.
+iSTFT / sum(w^2) as in mdx_torch.separate, so the loss is on waveforms. BatchNorm frozen. Default: cosine LR to 0 over --steps, no warmup. --sched time: linear warmup (--warmup-steps) then cosine over elapsed wall time / --deadline-hours; stops at the deadline with a final snap.
 Files in --out: last.pt (model, opt, step, best_sdr; every --save-every), snap_<step>.pt (every --snap-every), best_sdr.pt (state dicts of trainable params).
 Checkpoint pick = mean vocal SDR of mdx_torch.separate (T=--eval-frames) on --eval-clips MUSDB test clips (10 s) every --eval-every steps, not val loss."""
 import argparse, math, pathlib, sys, tempfile, time
@@ -46,9 +46,9 @@ def train_step(model, batch, dev, opt=None):
 def sdr(ref, est): return 10 * np.log10((ref ** 2).sum() / (((ref - est) ** 2).sum() + 1e-12))
 
 
-def load_eval(root, n):  # 10 s clips from MUSDB test, 30 s in
+def load_eval(root, n, names=None):  # 10 s clips from MUSDB (test, or train hold-out songs by name), 30 s in
     out = []
-    for d in sorted(pathlib.Path(root).iterdir())[:n]:
+    for d in ([pathlib.Path(root) / x for x in names] if names else sorted(pathlib.Path(root).iterdir())[:n]):
         r = lambda f: sf.read(d / f, start=30 * SR, frames=10 * SR, dtype='float32')[0].T.copy()
         out.append((r('mixture.wav'), r('vocals.wav')))
     return out
@@ -67,44 +67,69 @@ def finite_mean(s):  # -inf/NaN clips must not poison the mean; no finite clip -
 assert finite_mean([1., float('-inf'), float('nan'), 3.]) == 2. and finite_mean([float('nan')]) == float('-inf')
 
 
+def lr_at(a, step, elapsed):  # elapsed seconds since run start
+    if a.sched == 'time':
+        w = min(1., (step + 1) / a.warmup_steps) if a.warmup_steps else 1.
+        return a.lr * w * 0.5 * (1 + math.cos(math.pi * min(1., elapsed / (a.deadline_hours * 3600))))
+    return a.lr * 0.5 * (1 + math.cos(math.pi * step / a.steps))
+
+
+def read_holdout(f): return [l.strip() for l in open(f) if l.strip() and not l.startswith('#')]
+
+
+def build_ds(a):
+    hold = read_holdout(a.holdout) if a.holdout else []
+    fw = [float(x) for x in a.frame_weights.split(',')] if a.frame_weights else None
+    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, [f + EXTRA for f in FRAMES], mt.HOP, mt.NFFT, a.seed, weights=fw, exclude=hold, by_duration=a.by_duration)
+    print(f'dataset items {len(ds.items)} teacher {sum(i["teacher"] is not None for i in ds.items)} real {sum(i["real"] is not None for i in ds.items)} hours {sum(i["len"] for i in ds.items) / SR / 3600:.2f} by_duration {a.by_duration} holdout {len(hold)}', flush=True)
+    return hold, ds
+
+
 def train(a):
     dev = torch.device(('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu') if a.device == 'auto' else a.device)
     model = mt.load(a.onnx).to(dev)
     if a.init: model.load_state_dict(torch.load(a.init, map_location=dev, weights_only=False), strict=False)
     model.train(); opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=a.lr)
-    out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); step, best = 0, -float('inf')
+    out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); step, best, el0 = 0, -float('inf'), 0.
     if a.resume:
         c = torch.load(out / 'last.pt', map_location=dev, weights_only=False)
-        model.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best = c['step'], c['best_sdr']
-    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, [f + EXTRA for f in FRAMES], mt.HOP, mt.NFFT, a.seed)
+        model.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best = c['step'], c['best_sdr']; el0 = c.get('elapsed', 0.)
+    if a.sched == 'time': assert a.deadline_hours > 0, '--sched time needs --deadline-hours'
+    hold, ds = build_ds(a)
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(ds, range(step, a.steps)), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None)
-    ef = [int(x) for x in a.eval_frames.split(',')]; clips = load_eval(a.eval_root, a.eval_clips) if a.eval_every else []
-    print(f'device {dev} bs {a.bs} lr {a.lr} items {len(ds.items)} step {step}', flush=True); t0 = time.time()
+    ef = [int(x) for x in a.eval_frames.split(',')]; clips = (load_eval(a.musdb if hold else a.eval_root, a.eval_clips, hold) if a.eval_every else [])
+    print(f'device {dev} bs {a.bs} lr {a.lr} items {len(ds.items)} step {step} holdout {len(hold)} sched {a.sched}', flush=True); t0 = time.time() - el0; last_snap = time.time()
     for batch in dl:
-        for g in opt.param_groups: g['lr'] = a.lr * 0.5 * (1 + math.cos(math.pi * step / a.steps))
+        for g in opt.param_groups: g['lr'] = lr_at(a, step, time.time() - t0)
         loss = train_step(model, batch, dev, opt); step += 1
         assert torch.isfinite(loss), f'non-finite loss at step {step}'
         print(f'step {step} T {batch[5] - EXTRA} loss {loss.item():.6f} {time.time() - t0:.0f}s', flush=True)
-        stop = a.max_hours and time.time() - t0 > a.max_hours * 3600
+        stop = bool((a.max_hours and time.time() - t0 > a.max_hours * 3600) or (a.sched == 'time' and time.time() - t0 >= a.deadline_hours * 3600))
         if a.eval_every and (step % a.eval_every == 0 or step == a.steps or stop):
             s = eval_sdr(model, clips, ef, dev); print(f'eval step {step} sdr {s:.4f} best {max(best, s):.4f}', flush=True)
             if s > best: best = s; mt.save(model, out / 'best_sdr.pt')
         if step % a.save_every == 0 or step == a.steps or stop:
-            torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), step=step, best_sdr=best), out / 'last.pt.tmp'); (out / 'last.pt.tmp').replace(out / 'last.pt')
-        if step % a.snap_every == 0: mt.save(model, out / f'snap_{step}.pt')
-        if stop: print('max-hours reached'); break
+            torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), step=step, best_sdr=best, elapsed=time.time() - t0), out / 'last.pt.tmp'); (out / 'last.pt.tmp').replace(out / 'last.pt')
+        if step % a.snap_every == 0 or stop and a.sched == 'time' or a.snap_minutes and time.time() - last_snap >= a.snap_minutes * 60:
+            mt.save(model, out / f'snap_{step}.pt'); last_snap = time.time()  # snapshots are never deleted
+        if stop: print('max-hours/deadline reached'); break
     return step
 
 
 def parser():
     a = argparse.ArgumentParser()
-    a.add_argument('--onnx', default=str(mt.SRC)); a.add_argument('--teacher-dir'); a.add_argument('--musdb', help='MUSDB18-HQ train dir')
+    a.add_argument('--onnx', default=str(mt.SRC)); a.add_argument('--teacher-dir', nargs='+', help='one or more target roots (each with targets.tsv)'); a.add_argument('--musdb', help='MUSDB18-HQ train dir')
     a.add_argument('--eval-root', default=str(MUSDB_REPO / 'test'), help='MUSDB18-HQ test dir'); a.add_argument('--out', default=str(mt.ROOT / '.cache/finetune/mdx'))
     a.add_argument('--init', help='trainable-params state dict (best_sdr.pt/snap) to start from')
     a.add_argument('--steps', type=int, default=60000); a.add_argument('--bs', type=int, default=2); a.add_argument('--lr', type=float, default=1e-5)
     a.add_argument('--max-hours', type=float, default=0); a.add_argument('--save-every', type=int, default=500); a.add_argument('--snap-every', type=int, default=5000)
     a.add_argument('--eval-every', type=int, default=0); a.add_argument('--eval-clips', type=int, default=10); a.add_argument('--eval-frames', default='128')
     a.add_argument('--workers', type=int, default=2); a.add_argument('--seed', type=int, default=0)
+    a.add_argument('--sched', choices=['steps', 'time'], default='steps'); a.add_argument('--deadline-hours', type=float, default=0); a.add_argument('--warmup-steps', type=int, default=0)
+    a.add_argument('--frame-weights', help='comma weights for T in 64..256 step 32 (7 values); default uniform'); a.add_argument('--snap-minutes', type=float, default=0)
+    a.add_argument('--holdout', help='file of song names kept out of training; in-run eval uses them (GT from --musdb)')
+    a.add_argument('--by-duration', action='store_true', help='pick songs with probability proportional to length (default uniform per song)')
+    a.add_argument('--dry-run', action='store_true', help='build the dataset index, print counts, exit')
     a.add_argument('--device', default='auto'); a.add_argument('--resume', action='store_true'); a.add_argument('--selftest', action='store_true')
     return a
 
@@ -140,4 +165,4 @@ def selftest():  # CPU only
 
 if __name__ == '__main__':
     a = parser().parse_args()
-    selftest() if a.selftest else train(a)
+    selftest() if a.selftest else build_ds(a) if a.dry_run else train(a)

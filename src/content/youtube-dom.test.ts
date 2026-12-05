@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HIDE_CAPTIONS_STYLE_ID, findSettingsButton, findSettingsMainMenu, findSettingsPopup, findControlBar, findPlayer, setYtCaptionsHidden, NAVIGATION_EVENTS, onCaptionsButtonOn, detectSite, findMainVideo, getVideoId, onNavigate, watchMainVideo, touchesYtmPlayerPage } from './youtube-dom';
+import { HIDE_CAPTIONS_STYLE_ID, findSettingsButton, findSettingsMainMenu, findSettingsPopup, findControlBar, findPlayer, setYtCaptionsHidden, NAVIGATION_EVENTS, onCaptionsButtonOn, onCaptionsButtonChange, detectSite, findMainVideo, getVideoId, onNavigate, watchMainVideo, touchesYtmPlayerPage } from './youtube-dom';
 
 const fixture = (name: string) => readFileSync(`src/content/__fixtures__/${name}.html`, 'utf8');
 
@@ -214,6 +214,25 @@ describe('onCaptionsButtonOn', () => {
     document.querySelector('.other')!.setAttribute('aria-pressed', 'true');
     await tick();
     expect(cb).toHaveBeenCalledTimes(2);
+    stop();
+    document.body.innerHTML = '';
+  });
+});
+
+describe('onCaptionsButtonChange', () => {
+  it('reports every aria-pressed change in both directions, once each', async () => {
+    document.body.innerHTML = '<button class="ytp-subtitles-button" aria-pressed="true"></button>';
+    const cb = vi.fn();
+    const stop = onCaptionsButtonChange(cb);
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const b = document.querySelector('.ytp-subtitles-button')!;
+    b.setAttribute('aria-pressed', 'false');
+    await tick();
+    b.setAttribute('aria-pressed', 'false');
+    await tick();
+    b.setAttribute('aria-pressed', 'true');
+    await tick();
+    expect(cb.mock.calls).toEqual([[false], [true]]);
     stop();
     document.body.innerHTML = '';
   });

@@ -2,7 +2,7 @@
 // itself has no WebGPU worker restrictions the YouTube page has: a Worker started here gets a real
 // WebGPU adapter. The page only wires things up: ML_INIT + port from the parent → worker, and the
 // worker's ready/unavailable → parent. Blocks then flow worklet ↔ worker without touching this page.
-import { ML_INIT, STEM_INIT, GPU_PREFERENCES, ML_MODELS, type GpuPreference, type FromMlWorker, type MlSpeedMsg, type MlModel, type MlWorkerInit, type ToMlWorker } from '../worklet/protocol';
+import { ML_INIT, STEM_INIT, GPU_PREFERENCES, ML_MODELS, type GpuPreference, type FromMlWorker, type MlSpeedMsg, type MlProfMsg, type MlModel, type MlWorkerInit, type ToMlWorker } from '../worklet/protocol';
 
 import { keyInstalled, type InstalledModel } from '../shared/model-store';
 import { serveStemCache } from '../shared/stem-cache';
@@ -41,8 +41,9 @@ window.addEventListener('message', (e: MessageEvent) => {
     const gpu: GpuPreference = GPU_PREFERENCES.includes(msg.gpu as GpuPreference) ? (msg.gpu as GpuPreference) : 'auto';
     target = e.origin;
     worker = new Worker(new URL('./ml-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (ev: MessageEvent<FromMlWorker | MlSpeedMsg>) => {
+    worker.onmessage = (ev: MessageEvent<FromMlWorker | MlSpeedMsg | MlProfMsg>) => {
       const m = ev.data;
+      if (m.type === 'prof') { ((window as unknown as { __amProf?: unknown[] }).__amProf ??= []).push(m.rec); return; } // timing flag only
       // Remember the GPU speed of a RoFormer plan that passed (the worker has no chrome.storage).
       if (m.type === 'speed' || (m.type === 'ready' && m.speed)) {
         const { key, baseMs } = m.type === 'speed' ? m : m.speed!;

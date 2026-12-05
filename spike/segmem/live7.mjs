@@ -4,10 +4,10 @@ import os from 'node:os';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
-const root = process.env.ROOT || '/Users/sriv/Space/worktrees/All-Mixer/segment-memory-proto';
-const { chromium } = createRequire('/Users/sriv/Space/worktrees/All-Mixer/segment-memory-proto/spike/package.json')('playwright');
-const ext = path.join(root, 'dist');
-const modelDir = '/Users/sriv/Space/worktrees/All-Mixer/segment-memory-proto/models-out/hf';
+const root = process.env.ROOT || '/Users/sriv/Space/worktrees/All-Mixer/live-model-gap';
+const { chromium } = createRequire(path.join(root, 'spike/package.json'))('playwright');
+const ext = process.env.EXT_DIR || path.join(root, 'dist'); // EXT_DIR: built extension (segmem flag code is only on feat/segment-memory-proto)
+const modelDir = path.join(root, 'models-out/hf');
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const ID = process.argv[3] || 'kJQP7kiw5Fk';
 const MODEL = process.env.MODEL || 'duality', PAUSE = process.env.PAUSE === '1';
@@ -34,14 +34,19 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p, { start: a, end: b }).pipe(res);
 });
 await new Promise((r) => server.listen(8766, '127.0.0.1', r));
+// Timing runs use Chrome for Testing 159 (bundled Playwright Chromium 153 is ~12% slower on the ORT-web step). EXE overrides.
+const EXE = process.env.EXE || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+if (!fs.existsSync(EXE)) { console.error(`browser not found: ${EXE} (set EXE=<path to Chrome for Testing >= user's Chrome>)`); process.exit(2); }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'am-segmem-'));
 const ctx = await chromium.launchPersistentContext(profile, {
-  headless: false, channel: 'chromium', locale: 'en-US',
+  headless: false, executablePath: EXE, locale: 'en-US',
   userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
   ignoreDefaultArgs: ['--enable-automation'], viewport: { width: 1400, height: 900 },
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-blink-features=AutomationControlled', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--remote-debugging-port=9334', ...(process.env.TRACE_GC ? ['--js-flags=--trace-gc', '--enable-logging=stderr'] : [])],
 });
 const leaks = [], levels = [], profs = [];
+let ready = null; // warm-up record (p50/p90/p95/baseMs) from ml-page's window.__amProf (postMessage capture, no worker console)
+const poll = async () => { if (process.env.DBG) log('frames', ctx.pages().map((p) => p.frames().map((f) => f.url().slice(-25)).join(',')).join(' | ')); for (const p of ctx.pages()) for (const f of p.frames()) { if (!/ml\.html/.test(f.url())) continue; const a = await f.evaluate(() => window.__amProf ?? []).catch((e) => { if (process.env.DBG) log('poll err', String(e).slice(0, 150)); return null; }); if (process.env.DBG) log('poll', f.url().slice(-30), a ? a.length : null, JSON.stringify(await f.evaluate(async () => ({ t: (await chrome.storage.local.get('debug.mlTiming'))['debug.mlTiming'], w: typeof Worker, keys: Object.keys(window).filter((k) => /^__am/.test(k)) })).catch((e) => String(e)))); if (!a) continue; profs.length = 0; for (const r of a) { if (r.ready) ready = r; else profs.push('[prof] ' + JSON.stringify(r)); } } };
 const onMl = (m) => { const t = m.text(); if (process.env.DBG && (process.env.DBG === '2' || /all.?mixer/i.test(t)) && !/all-mixer ml\]/.test(t)) log('dbg:', t.slice(0, 300)); if (/all-mixer ml\]/.test(t)) { log('ml:', t.slice(0, 700)); if (/level/.test(t)) levels.push(t); if (/\[leak\]/.test(t)) leaks.push(t); if (/\[prof\]/.test(t)) profs.push(t); } };
 const ws = new WebSocket((await (await fetch('http://127.0.0.1:9334/json/version')).json()).webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -49,6 +54,7 @@ let cid = 0;
 const send = (method, params = {}, sessionId) => ws.send(JSON.stringify({ id: ++cid, method, params, sessionId }));
 ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
+  if (process.env.DBG && m.error) log('cdp error', JSON.stringify(m).slice(0, 200));
   if (m.method === 'Target.attachedToTarget') {
     const sid = m.params.sessionId;
     if (process.env.DBG) log('attach', m.params.targetInfo.type, m.params.targetInfo.url.slice(0, 80));
@@ -63,9 +69,11 @@ ws.onmessage = (ev) => {
   }
 };
 send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+if (process.env.PWW === '1') { const hook = (pg) => pg.on('worker', (w) => { if (process.env.DBG) log('pw worker', w.url().slice(-40)); w.on('console', (m) => onMl(m)); }); ctx.pages().forEach(hook); ctx.on('page', hook); }
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
 const extId = new URL(sw.url()).host;
 await sw.evaluate((d) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8766', 'debug.mlTiming': true, mode: 'separate', mlModel: d.m, mlDelayS: d.d }), { d: DELAY, m: MODEL });
+if (process.env.DBG) log('storage', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).slice(0, 300));
 // flag lives in localStorage of the extension origin (ml.html reads it)
 await ctx.route('https://www.youtube.com/**', async (route) => {
   const req = route.request();
@@ -118,8 +126,9 @@ if (process.env.RELOAD !== '0') { // model installed before the page loads, as a
   await sleep(1000);
   await page.mouse.click(300, 300); // user gesture after the reload so the AudioContext runs
 }
-for (let i = 0; i < 150 && profs.length < 8 && !((PAUSE || MODEL === 'mdx') && i > 15); i++) await sleep(1000);
-await sleep(3000);
+for (let i = 0; i < 150 && profs.length < 8 && !((PAUSE || MODEL === 'mdx') && i > 15); i++) { await sleep(1000); await poll(); }
+await sleep(3000); await poll(); log('READY', JSON.stringify(ready));
+if (ready) fs.writeFileSync(path.join(out, 'ready.json'), JSON.stringify(ready));
 if (Number(process.env.PLAY_S || 0) > 0) { if (!PAUSE) log('video', await page.evaluate(() => { const v = document.querySelector('video'); return `paused=${v.paused} t=${v.currentTime.toFixed(1)}`; })); await sleep(Number(process.env.PLAY_S) * 1000); if (!PAUSE) log('video', await page.evaluate(() => { const v = document.querySelector('video'); return `paused=${v.paused} t=${v.currentTime.toFixed(1)}`; })); }
 log('status', JSON.stringify(await popup.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'get-status' }).catch((e) => String(e)), tabId)).slice(0, 1800));
 log('LEAKS', leaks.length, 'miss', leaks.filter((t) => /reason=miss/.test(t)).length, 'slow', leaks.filter((t) => /reason=slow/.test(t)).length, 'profs', profs.length);
