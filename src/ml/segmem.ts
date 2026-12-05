@@ -14,6 +14,9 @@ export const SEGMEM_OUT: readonly string[] = ['k', 'v'].flatMap((t) => Array.fro
 export const SEGMEM_MAX_FRAMES = 1100;
 /** Dev flag, read on the ml.html page: localStorage['allMixer.segmem'] === '1' (same pattern as 'allMixer.avProbe'). */
 export const SEGMEM_FLAG = 'allMixer.segmem';
+/** Dev override of the cached frames: localStorage['allMixer.segmemKeep'] = '96' (runtime input of the graph, no new export). Absent or invalid = ceil(block / hop). */
+export const SEGMEM_KEEP_FLAG = 'allMixer.segmemKeep';
+export const segmemKeepOverride = (v: string | null): number | undefined => (v !== null && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
 
 /** The cached graph's URL when the flag is on and the model is Duality, else undefined (= today's path, no cache inputs). */
 export const segmemUrl = (model: string, flag: string | null, url: string): string | undefined => (model === 'duality' && flag === '1' ? url : undefined);
@@ -38,8 +41,9 @@ export class SegmemState<T extends Disposable> {
     block: number,
     hop: number,
     private readonly call: SegmemCall<T>,
+    keep?: number,
   ) {
-    this.keep = segmemKeep(block, hop);
+    this.keep = keep ?? segmemKeep(block, hop);
     if (this.keep > frames) throw new Error(`segmem: keep ${this.keep} > frames ${frames}`);
     if (this.keep + frames > SEGMEM_MAX_FRAMES) throw new Error(`segmem: cache ${this.keep} + frames ${frames} > ${SEGMEM_MAX_FRAMES}`);
   }

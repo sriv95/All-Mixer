@@ -11,9 +11,9 @@ import segmem as S
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--dir', required=True); ap.add_argument('--frames', type=int, default=166); ap.add_argument('--block', type=int, default=63488)
-ap.add_argument('--chunks', type=int, default=6); ap.add_argument('--old'); ap.add_argument('--song', type=int, default=0); a = ap.parse_args()
+ap.add_argument('--chunks', type=int, default=6); ap.add_argument('--keep', type=int); ap.add_argument('--old'); ap.add_argument('--song', type=int, default=0); a = ap.parse_args()
 HOP, OV = 441, 8832
-CH = (a.frames - 1) * HOP; K = CH - a.block; E = K - OV; KEEP = -(-a.block // HOP); NL = 6
+CH = (a.frames - 1) * HOP; K = CH - a.block; E = K - OV; KEEP = a.keep or -(-a.block // HOP); NL = 6
 root = pathlib.Path(a.dir)
 sess = lambda p: ort.InferenceSession(str(p), providers=['CPUExecutionProvider'])
 sx = {'fp32': sess(root / 'duality_segmemkv_fp32.onnx'), 'fp16': sess(root / 'duality_segmemkv_fp16.onnx')}
