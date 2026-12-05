@@ -84,6 +84,8 @@ await ctx.route('https://www.youtube.com/**', async (route) => {
 const pre = await ctx.newPage();
 await pre.goto(`chrome-extension://${extId}/popup/popup.html`);
 await pre.evaluate((f) => localStorage.setItem('allMixer.segmem', f), process.env.FLAG ?? '1');
+if (process.env.SEGMEMKEEP) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemKeep', k), process.env.SEGMEMKEEP); // SEGMEMKEEP=<n>: cached frames override (read by ml.html at start)
+log('keep', await pre.evaluate(() => localStorage.getItem('allMixer.segmemKeep')));
 log('flag', await pre.evaluate(() => localStorage.getItem('allMixer.segmem')));
 const page = await ctx.newPage();
 await page.goto(`https://www.youtube.com/watch?v=${ID}`, { waitUntil: 'domcontentloaded' });

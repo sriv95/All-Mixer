@@ -1,0 +1,213 @@
+{
+ "summary": {
+  "64": {
+   "model_step_112_median": null,
+   "n": 5,
+   "accepted": 4,
+   "baseMs_min": 714.1999999284744,
+   "baseMs_median": 727.9000000953674,
+   "baseMs_max": 743.0
+  },
+  "96": {
+   "model_step_112_median": null,
+   "n": 5,
+   "accepted": 2,
+   "baseMs_min": 732.5999999046326,
+   "baseMs_median": 746.0,
+   "baseMs_max": 755.0
+  },
+  "dflt": {
+   "model_step_112_median": null,
+   "n": 5,
+   "accepted": 0,
+   "baseMs_min": 753.0,
+   "baseMs_median": 762.0,
+   "baseMs_max": 776.0
+  },
+  "off": {
+   "model_step_112_median": 730.8,
+   "n": 5,
+   "accepted": 1,
+   "baseMs_min": 735.3999999761581,
+   "baseMs_median": 746.0,
+   "baseMs_max": 769.0
+  }
+ },
+ "launches": {
+  "64": [
+   {
+    "launch": 1,
+    "accepted": true,
+    "baseMs": 727.9000000953674,
+    "step_p50": 1020.3999999761581,
+    "frames": 163,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 2,
+    "accepted": true,
+    "baseMs": 730.7484662576687,
+    "step_p50": 1023.5,
+    "frames": 163,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 3,
+    "accepted": false,
+    "baseMs": 743.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 4,
+    "accepted": true,
+    "baseMs": 725.6000000238419,
+    "step_p50": 1008.4000000953674,
+    "frames": 164,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 5,
+    "accepted": true,
+    "baseMs": 714.1999999284744,
+    "step_p50": 1027.1999999284744,
+    "frames": 165,
+    "n_prof": 0,
+    "model_step_112_median": null
+   }
+  ],
+  "96": [
+   {
+    "launch": 1,
+    "accepted": false,
+    "baseMs": 746.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 2,
+    "accepted": true,
+    "baseMs": 741.1000000238419,
+    "step_p50": 1035.5999999046326,
+    "frames": 162,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 3,
+    "accepted": false,
+    "baseMs": 751.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 4,
+    "accepted": false,
+    "baseMs": 755.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 5,
+    "accepted": true,
+    "baseMs": 732.5999999046326,
+    "step_p50": 1042.8999999761581,
+    "frames": 163,
+    "n_prof": 0,
+    "model_step_112_median": null
+   }
+  ],
+  "dflt": [
+   {
+    "launch": 1,
+    "accepted": false,
+    "baseMs": 762.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 2,
+    "accepted": false,
+    "baseMs": 753.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 3,
+    "accepted": false,
+    "baseMs": 754.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 4,
+    "accepted": false,
+    "baseMs": 768.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 5,
+    "accepted": false,
+    "baseMs": 776.0,
+    "step_p50": null,
+    "n_prof": 0,
+    "model_step_112_median": null
+   }
+  ],
+  "off": [
+   {
+    "launch": 1,
+    "accepted": true,
+    "baseMs": 735.3999999761581,
+    "step_p50": 1058,
+    "frames": 163,
+    "n_prof": 0,
+    "model_step_112_median": null
+   },
+   {
+    "launch": 2,
+    "accepted": false,
+    "baseMs": 746.0,
+    "step_p50": null,
+    "n_prof": 1,
+    "model_step_112_median": 727.7
+   },
+   {
+    "launch": 3,
+    "accepted": false,
+    "baseMs": 752.0,
+    "step_p50": null,
+    "n_prof": 1,
+    "model_step_112_median": 731.6
+   },
+   {
+    "launch": 4,
+    "accepted": false,
+    "baseMs": 743.0,
+    "step_p50": null,
+    "n_prof": 1,
+    "model_step_112_median": 730
+   },
+   {
+    "launch": 5,
+    "accepted": false,
+    "baseMs": 769.0,
+    "step_p50": null,
+    "n_prof": 1,
+    "model_step_112_median": 749.1
+   }
+  ]
+ }
+}
