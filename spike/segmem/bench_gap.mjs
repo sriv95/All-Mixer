@@ -46,11 +46,16 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome', headless: false, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPU', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist'] });
+// LAUNCH = JSON merged into launch options (e.g. {"ignoreDefaultArgs":true,"executablePath":"..."}); NOARGS=1 drops the extra args; ADAPTER=1 also prints adapter info.
+const extra = process.env.NOARGS ? [] : ['--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPU', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist'];
+const lo = { channel: process.env.CHANNEL || 'chrome', headless: false, args: [...extra, ...(process.env.XARGS ? process.env.XARGS.split(' ') : [])], ...JSON.parse(process.env.LAUNCH || '{}') };
+if (lo.executablePath) delete lo.channel;
+const browser = await chromium.launch(lo);
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', String(e).slice(0, 300)));
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction('window.ready === true');
+if (process.env.ADAPTER) console.log('ADAPTER', JSON.stringify(await page.evaluate(async () => { const o = {}; for (const pp of [undefined, 'high-performance', 'low-power']) { const a = await navigator.gpu.requestAdapter(pp ? { powerPreference: pp } : {}); o[pp || 'default'] = a && { info: { vendor: a.info.vendor, architecture: a.info.architecture, device: a.info.device, description: a.info.description, subgroupMin: a.info.subgroupMinSize, subgroupMax: a.info.subgroupMaxSize, fallback: a.isFallbackAdapter }, features: [...a.features].sort(), limits: (() => { const l = {}; for (const k in a.limits) l[k] = a.limits[k]; return l; })() }; } return o; })));
 const r = await page.evaluate((n) => window.run(n), 8 + STEPS);
 fs.writeFileSync(out, JSON.stringify(r));
 console.log('ort-web', r.version, r.ua);

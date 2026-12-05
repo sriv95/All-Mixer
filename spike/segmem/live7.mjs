@@ -34,9 +34,12 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p, { start: a, end: b }).pipe(res);
 });
 await new Promise((r) => server.listen(8766, '127.0.0.1', r));
+// Timing runs use Chrome for Testing 159 (bundled Playwright Chromium 153 is ~12% slower on the ORT-web step). EXE overrides.
+const EXE = process.env.EXE || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+if (!fs.existsSync(EXE)) { console.error(`browser not found: ${EXE} (set EXE=<path to Chrome for Testing >= user's Chrome>)`); process.exit(2); }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'am-segmem-'));
 const ctx = await chromium.launchPersistentContext(profile, {
-  headless: false, channel: 'chromium', locale: 'en-US',
+  headless: false, executablePath: EXE, locale: 'en-US',
   userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
   ignoreDefaultArgs: ['--enable-automation'], viewport: { width: 1400, height: 900 },
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-blink-features=AutomationControlled', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--remote-debugging-port=9334', ...(process.env.TRACE_GC ? ['--js-flags=--trace-gc', '--enable-logging=stderr'] : [])],
