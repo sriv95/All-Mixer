@@ -13,6 +13,7 @@ import {
   ML_RESULT_OFFSET,
   type FromMlWorker,
   type MlSpeedMsg,
+  type MlProfMsg,
   type MlGeometry,
   type MlWorkerInit,
   isArrayBuffer,
@@ -33,6 +34,7 @@ import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, p
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
+import { profAdd, profFlush, profNow, setProfSink } from './prof';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
@@ -49,11 +51,15 @@ interface Split {
   shape: StageShape;
 }
 
-const ctx = self as unknown as { postMessage(m: FromMlWorker | MlSpeedMsg): void; onmessage: ((e: MessageEvent<MlWorkerInit>) => void) | null };
+const ctx = self as unknown as { postMessage(m: FromMlWorker | MlSpeedMsg | MlProfMsg): void; onmessage: ((e: MessageEvent<MlWorkerInit>) => void) | null };
 
 const unavailable = (reason: string): void => ctx.postMessage({ type: 'unavailable', reason });
 
 async function start(init: MlWorkerInit): Promise<void> {
+  if (init.timing) {
+    let n = 0; // one record per model step (session.run + readback), see prof.ts
+    setProfSink((r) => { ctx.postMessage({ type: 'prof', rec: { i: n + 1, at: Math.round(performance.now()), ...r } }); console.info(`[all-mixer ml] [prof] ${JSON.stringify({ i: ++n, at: Math.round(performance.now()), ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v * 10) / 10])) })}`); });
+  }
   // 1. WebGPU probe first: without a real adapter ORT is not even loaded.
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(options?: { powerPreference: 'high-performance' | 'low-power' }): Promise<GPUAdapterLike | null> } }).gpu;
   if (!gpu) return unavailable('no navigator.gpu in the worker');
@@ -252,10 +258,18 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       const stream = new RoformerStream(meta, g);
       const input = new ort.Tensor('float32', stream.x, [1, g.frames, stream.x.length / g.frames]);
       const run = async (): Promise<Float32Array> => {
+        const p0 = profNow();
         const out = await session.run({ [session.inputNames[0]]: input });
+        const p1 = profNow();
         const t = out[session.outputNames[0]];
         const data = (await t.getData()) as Float32Array;
+        const p2 = profNow();
         t.dispose();
+        profAdd('frames', g.frames);
+        profAdd('model_run', p1 - p0); // upload + dispatch, until session.run resolves
+        profAdd('model_getdata', p2 - p1); // wait for the GPU + readback
+        profAdd('model_step', p2 - p0); // same boundary as web_bench.mjs: session.run + getData
+        profFlush();
         return data;
       };
       // Noise in, noise out: the time of a step does not depend on the content.
@@ -335,6 +349,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   const geometry: MlGeometry = { ...(init.timing ? { debug: true } : {}), block: g.block, resultOffset: g.overlap + g.extra, latency: g.latency, warmupP90Ms: gateMs(g), ...(sw ? { drums: true, guitar: true, bass: true, piano: true } : {}), ...(init.drums && !sw ? { drums: true } : {}), ...(init.guitar && !sw ? { guitar: true } : {}), ...(stages.length ? { pool: poolFor(runsMs(stages), (g.block / ML_SAMPLE_RATE) * 1000) } : {}) };
   const createMs = performance.now() - t0;
   if (init.timing) console.info(`[all-mixer ml] ${id} chunk ${g.frames} frames (${((g.chunk / ML_SAMPLE_RATE)).toFixed(2)} s), block ${(g.block / ML_SAMPLE_RATE).toFixed(2)} s, overlap ${(g.overlap / ML_SAMPLE_RATE).toFixed(2)} s, delay ${(g.latency / ML_SAMPLE_RATE).toFixed(2)} s; warm-up p50 ${wu.p50.toFixed(1)} p90 ${wu.p90.toFixed(1)} p95 ${wu.p95.toFixed(1)} (gate ${geometry.warmupP90Ms.toFixed(1)}), ready after ${createMs.toFixed(0)} ms, ${adapterName}`);
+  if (init.timing) ctx.postMessage({ type: 'prof', rec: { ready: 1, p50: wu.p50, p90: wu.p90, p95: wu.p95, baseMs: planBaseMs, frames: g.frames } });
   ctx.postMessage({ type: 'ready', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs, adapter: adapterName, geometry, ...(init.offline ? {} : { speed: { key: speedKeyOf, baseMs: planBaseMs } }) }); // an export's plan is not a measured speed
 
   const vocalEngine: BlockEngine = {
