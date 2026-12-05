@@ -6,7 +6,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 const root = process.env.ROOT || '/Users/sriv/Space/worktrees/All-Mixer/live-model-gap';
 const { chromium } = createRequire(path.join(root, 'spike/package.json'))('playwright');
-const ext = path.join(root, 'dist');
+const ext = process.env.EXT_DIR || path.join(root, 'dist'); // EXT_DIR: built extension (segmem flag code is only on feat/segment-memory-proto)
 const modelDir = path.join(root, 'models-out/hf');
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const ID = process.argv[3] || 'kJQP7kiw5Fk';
