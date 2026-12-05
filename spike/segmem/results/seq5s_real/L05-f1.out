@@ -1,0 +1,435 @@
+19:22:58 keep 
+19:22:58 flag 1
+19:23:01 worlds 1 patch patched
+19:23:05 delay limit 5
+19:23:05 model line: High quality is a one-time download (439 MB).
+19:23:05 NET http://127.0.0.1:8766/v2/duality-meta.json
+19:23:05 NET http://127.0.0.1:8766/v2/duality-meta.json
+19:23:05 NET http://127.0.0.1:8766/v2/duality-meta.json
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:05 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:06 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:07 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 NET http://127.0.0.1:8766/v2/duality.onnx
+19:23:08 duality installed in 3 s
+19:23:08 NET chrome-extension://kbebbpkbpiapbfnifohonfhnphkfncep/ml/duality_segmemkv_fp16.onnx
+19:23:11 ml: [all-mixer ml] [prof] {"i":1,"at":2832,"prep":0,"stft_fft":7.5,"stft_pack":9.5,"model_feeds":0.6,"model_run":773.4,"model_getdata":0,"istft_fft":2.4,"mask_apply_ola":9.6,"crossfade":3.3,"model_total":774.3,"step":806.8}
+19:23:11 ml: [all-mixer ml] [prof] {"i":2,"at":3595,"prep":0.3,"stft_fft":4,"stft_pack":6.5,"model_feeds":0,"model_run":743.5,"model_getdata":0,"istft_fft":2.7,"mask_apply_ola":3.2,"crossfade":1.1,"model_total":743.7,"step":761.5}
+19:23:12 ml: [all-mixer ml] [prof] {"i":3,"at":4316,"prep":0.3,"stft_fft":3.3,"stft_pack":3.1,"model_feeds":0,"model_run":707.4,"model_getdata":0,"istft_fft":3.3,"mask_apply_ola":3.1,"crossfade":0.5,"model_total":707.5,"step":721.1}
+19:23:13 ml: [all-mixer ml] [prof] {"i":4,"at":5038,"prep":0.1,"stft_fft":2.7,"stft_pack":2.9,"model_feeds":0,"model_run":709.2,"model_getdata":0.1,"istft_fft":3.1,"mask_apply_ola":2.9,"crossfade":0.5,"model_total":709.4,"step":721.6}
+19:23:13 ml: [all-mixer ml] [prof] {"i":5,"at":5766,"prep":0.1,"stft_fft":2.9,"stft_pack":2.5,"model_feeds":0,"model_run":715.5,"model_getdata":0,"istft_fft":3.4,"mask_apply_ola":2.5,"crossfade":0.4,"model_total":715.5,"step":727.4}
+19:23:14 ml: [all-mixer ml] [prof] {"i":6,"at":6483,"prep":0.1,"stft_fft":2.2,"stft_pack":3,"model_feeds":0,"model_run":706.1,"model_getdata":0,"istft_fft":3.2,"mask_apply_ola":2.4,"crossfade":0.3,"model_total":706.1,"step":717.3}
+19:23:15 ml: [all-mixer ml] [prof] {"i":7,"at":7220,"prep":0.1,"stft_fft":2.7,"stft_pack":2.4,"model_feeds":0,"model_run":725.8,"model_getdata":0,"istft_fft":2.9,"mask_apply_ola":3.2,"crossfade":0.2,"model_total":725.9,"step":737.4}
+19:23:16 ml: [all-mixer ml] [prof] {"i":8,"at":7956,"prep":0.1,"stft_fft":3,"stft_pack":2.5,"model_feeds":0,"model_run":723.9,"model_getdata":0,"istft_fft":3,"mask_apply_ola":2.6,"crossfade":0.2,"model_total":724.1,"step":735.5}
+19:23:19 ml: [all-mixer ml] [prof] {"i":9,"at":10910,"prep":0.2,"stft_fft":7.8,"stft_pack":5.4,"model_feeds":0.1,"model_run":1901,"model_getdata":0,"istft_fft":11.3,"mask_apply_ola":13.7,"crossfade":1,"model_total":1901.1,"step":1940.5}
+19:23:21 ml: [all-mixer ml] [prof] {"i":10,"at":12783,"prep":0.9,"stft_fft":11.5,"stft_pack":11.3,"model_feeds":0,"model_run":1822.3,"model_getdata":0,"istft_fft":12.3,"mask_apply_ola":13.3,"crossfade":1.2,"model_total":1822.3,"step":1872.8}
+19:23:22 ml: [all-mixer ml] [prof] {"i":11,"at":14598,"prep":0.6,"stft_fft":11.5,"stft_pack":9.9,"model_feeds":0,"model_run":1765.6,"model_getdata":0,"istft_fft":11.7,"mask_apply_ola":13.4,"crossfade":1.3,"model_total":1765.7,"step":1814.2}
+19:23:24 ml: [all-mixer ml] [prof] {"i":12,"at":16409,"prep":0.6,"stft_fft":11.3,"stft_pack":9.8,"model_feeds":0,"model_run":1764.5,"model_getdata":0,"istft_fft":13.1,"mask_apply_ola":10.9,"crossfade":1,"model_total":1764.6,"step":1811.3}
+19:23:26 ml: [all-mixer ml] [prof] {"i":13,"at":18217,"prep":0.6,"stft_fft":11.4,"stft_pack":11.1,"model_feeds":0,"model_run":1760.3,"model_getdata":0,"istft_fft":12.1,"mask_apply_ola":10.7,"crossfade":0.9,"model_total":1760.3,"step":1807.2}
+19:23:28 ml: [all-mixer ml] [prof] {"i":14,"at":20014,"prep":0.5,"stft_fft":8.2,"stft_pack":8.4,"model_feeds":0,"model_run":1758.5,"model_getdata":0,"istft_fft":10.6,"mask_apply_ola":9.5,"crossfade":0.9,"model_total":1758.6,"step":1796.7}
+19:23:30 ml: [all-mixer ml] [prof] {"i":15,"at":21822,"prep":0.3,"stft_fft":9.4,"stft_pack":6.2,"model_feeds":0,"model_run":1766.3,"model_getdata":0,"istft_fft":14.1,"mask_apply_ola":11.3,"crossfade":0.7,"model_total":1766.3,"step":1808.3}
+19:23:31 ml: [all-mixer ml] [prof] {"i":16,"at":23636,"prep":0.1,"stft_fft":12.3,"stft_pack":9.3,"model_feeds":0,"model_run":1775.6,"model_getdata":0,"istft_fft":9,"mask_apply_ola":7.4,"crossfade":0.3,"model_total":1775.7,"step":1814.1}
+19:23:33 ml: [all-mixer ml] [prof] {"i":17,"at":25456,"prep":0.1,"stft_fft":6.6,"stft_pack":7.1,"model_feeds":0,"model_run":1780.5,"model_getdata":0,"istft_fft":13.3,"mask_apply_ola":11.1,"crossfade":0.6,"model_total":1780.5,"step":1819.3}
+19:23:36 ml: [all-mixer ml] [prof] {"i":18,"at":27947,"prep":0,"stft_fft":6.3,"stft_pack":6.7,"model_feeds":0,"model_run":1540.4,"model_getdata":0,"istft_fft":12.4,"mask_apply_ola":11.5,"crossfade":1.2,"model_total":1540.5,"step":1578.6}
+19:23:37 ml: [all-mixer ml] [prof] {"i":19,"at":29740,"prep":0.3,"stft_fft":11.5,"stft_pack":9.8,"model_feeds":0,"model_run":1743.7,"model_getdata":0,"istft_fft":11.9,"mask_apply_ola":13.9,"crossfade":1.1,"model_total":1743.9,"step":1792.4}
+19:23:39 ml: [all-mixer ml] [prof] {"i":20,"at":31520,"prep":0.8,"stft_fft":12,"stft_pack":10.2,"model_feeds":0,"model_run":1726.3,"model_getdata":0,"istft_fft":14.1,"mask_apply_ola":15,"crossfade":1.1,"model_total":1726.5,"step":1779.7}
+19:23:41 ml: [all-mixer ml] [prof] {"i":21,"at":33282,"prep":0.5,"stft_fft":10.4,"stft_pack":11.2,"model_feeds":0,"model_run":1713.7,"model_getdata":0,"istft_fft":12.7,"mask_apply_ola":12.8,"crossfade":0.7,"model_total":1713.7,"step":1762}
+19:23:43 ml: [all-mixer ml] [prof] {"i":22,"at":35037,"prep":0.3,"stft_fft":9.1,"stft_pack":8.8,"model_feeds":0,"model_run":1712,"model_getdata":0,"istft_fft":13.6,"mask_apply_ola":9.8,"crossfade":0.5,"model_total":1712.1,"step":1754.2}
+19:23:45 ml: [all-mixer ml] [prof] {"i":23,"at":36794,"prep":0.1,"stft_fft":9.4,"stft_pack":7.9,"model_feeds":0,"model_run":1710.6,"model_getdata":0,"istft_fft":14.8,"mask_apply_ola":13.5,"crossfade":0.6,"model_total":1710.6,"step":1757}
+19:23:46 ml: [all-mixer ml] [prof] {"i":24,"at":38542,"prep":0.1,"stft_fft":10.8,"stft_pack":9.5,"model_feeds":0,"model_run":1712.8,"model_getdata":0,"istft_fft":7.3,"mask_apply_ola":6.6,"crossfade":0.6,"model_total":1712.9,"step":1747.9}
+19:23:48 ml: [all-mixer ml] [prof] {"i":25,"at":40305,"prep":0.2,"stft_fft":7,"stft_pack":5.9,"model_feeds":0,"model_run":1720,"model_getdata":0,"istft_fft":14.9,"mask_apply_ola":14,"crossfade":0.6,"model_total":1720,"step":1762.6}
+19:23:50 ml: [all-mixer ml] [prof] {"i":26,"at":42068,"prep":0,"stft_fft":10.6,"stft_pack":8.3,"model_feeds":0,"model_run":1722.3,"model_getdata":0,"istft_fft":12.3,"mask_apply_ola":8.6,"crossfade":0.5,"model_total":1722.3,"step":1762.7}
+19:23:50 ml: [all-mixer ml] duality chunk 264 frames (2.63 s), block 2.41 s, overlap 0.20 s, delay 5.00 s; warm-up p50 1762.3 p90 1792.8 p95 1792.8 (gate 1833.0), ready after 42061 ms, apple metal-3
+19:23:53 READY {"ready":1,"p50":1762.2999999523163,"p90":1792.7999999523163,"p95":1792.7999999523163,"baseMs":776.9896295900697,"frames":264}
+19:23:53 video paused=false t=6.1
+19:23:53 UR ready [{"st":"running","t":51.99,"ps":{"e":4,"d":0.0214,"tot":51.1}}]
+19:23:54 ml: [all-mixer ml] [prof] {"i":27,"at":46118,"prep":0.2,"stft_fft":15.7,"stft_pack":13.4,"model_feeds":0,"model_run":1566.2,"model_getdata":0,"istft_fft":10.4,"mask_apply_ola":6.7,"crossfade":0.5,"model_total":1566.2,"step":1613.1}
+19:23:54 ml: [all-mixer ml] vocal level 0.0629 of input 0.1455
+19:23:54 ml: [all-mixer ml] [leak] t=47.64 reason=ok ratio=0.4325 nonfinite=0 step=1624ms slack=2386ms
+19:23:56 ml: [all-mixer ml] [prof] {"i":28,"at":48711,"prep":0.1,"stft_fft":17.6,"stft_pack":15.3,"model_feeds":0.1,"model_run":1752.4,"model_getdata":0,"istft_fft":9.6,"mask_apply_ola":8.1,"crossfade":0.8,"model_total":1752.6,"step":1804.1}
+19:23:56 ml: [all-mixer ml] vocal level 0.0852 of input 0.1746
+19:23:56 ml: [all-mixer ml] [leak] t=50.05 reason=ok ratio=0.4877 nonfinite=0 step=1811ms slack=2386ms
+19:23:59 ml: [all-mixer ml] [prof] {"i":29,"at":51137,"prep":0.4,"stft_fft":13.9,"stft_pack":11.3,"model_feeds":0.1,"model_run":1733.4,"model_getdata":0,"istft_fft":8.4,"mask_apply_ola":7.1,"crossfade":0.8,"model_total":1733.6,"step":1775.5}
+19:23:59 ml: [all-mixer ml] vocal level 0.0987 of input 0.1665
+19:23:59 ml: [all-mixer ml] [leak] t=52.46 reason=ok ratio=0.5930 nonfinite=0 step=1777ms slack=2386ms
+19:24:01 ml: [all-mixer ml] [prof] {"i":30,"at":53558,"prep":0.4,"stft_fft":14.3,"stft_pack":12.3,"model_feeds":0,"model_run":1745.2,"model_getdata":0,"istft_fft":7.7,"mask_apply_ola":6.2,"crossfade":0.6,"model_total":1745.2,"step":1786.7}
+19:24:01 ml: [all-mixer ml] vocal level 0.1154 of input 0.1775
+19:24:01 ml: [all-mixer ml] [leak] t=54.87 reason=ok ratio=0.6502 nonfinite=0 step=1791ms slack=2386ms
+19:24:03 UR t10 [{"st":"running","t":61.96,"ps":{"e":4,"d":0.0214,"tot":61.08}}]
+19:24:04 ml: [all-mixer ml] [prof] {"i":31,"at":55985,"prep":0.2,"stft_fft":13.8,"stft_pack":11.7,"model_feeds":0.1,"model_run":1746.5,"model_getdata":0,"istft_fft":13.3,"mask_apply_ola":10.7,"crossfade":1,"model_total":1746.6,"step":1797.3}
+19:24:04 ml: [all-mixer ml] vocal level 0.0988 of input 0.1683
+19:24:04 ml: [all-mixer ml] [leak] t=57.28 reason=ok ratio=0.5869 nonfinite=0 step=1800ms slack=2386ms
+19:24:06 ml: [all-mixer ml] [prof] {"i":32,"at":58378,"prep":0.2,"stft_fft":12.1,"stft_pack":11.2,"model_feeds":0,"model_run":1732.4,"model_getdata":0,"istft_fft":13.1,"mask_apply_ola":10,"crossfade":0.8,"model_total":1732.5,"step":1779.9}
+19:24:06 ml: [all-mixer ml] vocal level 0.1068 of input 0.1625
+19:24:06 ml: [all-mixer ml] [leak] t=59.70 reason=ok ratio=0.6575 nonfinite=0 step=1783ms slack=2386ms
+19:24:09 ml: [all-mixer ml] [prof] {"i":33,"at":60789,"prep":0.1,"stft_fft":13.2,"stft_pack":9.9,"model_feeds":0,"model_run":1733.2,"model_getdata":0,"istft_fft":10.6,"mask_apply_ola":10.6,"crossfade":1,"model_total":1733.3,"step":1778.7}
+19:24:09 ml: [all-mixer ml] vocal level 0.1179 of input 0.1666
+19:24:09 ml: [all-mixer ml] [leak] t=62.11 reason=ok ratio=0.7075 nonfinite=0 step=1781ms slack=2386ms
+19:24:11 ml: [all-mixer ml] [prof] {"i":34,"at":63202,"prep":0.1,"stft_fft":12.2,"stft_pack":13.2,"model_feeds":0.1,"model_run":1732.3,"model_getdata":0,"istft_fft":12.4,"mask_apply_ola":11.8,"crossfade":1,"model_total":1732.4,"step":1783.1}
+19:24:11 ml: [all-mixer ml] vocal level 0.1101 of input 0.1854
+19:24:11 ml: [all-mixer ml] [leak] t=64.52 reason=ok ratio=0.5942 nonfinite=0 step=1786ms slack=2386ms
+19:24:13 UR t20 [{"st":"running","t":71.96,"ps":{"e":4,"d":0.0214,"tot":71.1}}]
+19:24:13 ml: [all-mixer ml] [prof] {"i":35,"at":65631,"prep":0.2,"stft_fft":15.7,"stft_pack":13.3,"model_feeds":0.1,"model_run":1750.6,"model_getdata":0,"istft_fft":8.4,"mask_apply_ola":6.7,"crossfade":1.1,"model_total":1751,"step":1796.4}
+19:24:13 ml: [all-mixer ml] vocal level 0.0977 of input 0.1886
+19:24:13 ml: [all-mixer ml] [leak] t=66.93 reason=ok ratio=0.5177 nonfinite=0 step=1799ms slack=2386ms
+19:24:16 ml: [all-mixer ml] [prof] {"i":36,"at":68024,"prep":0.2,"stft_fft":13.8,"stft_pack":12.8,"model_feeds":0.1,"model_run":1730.6,"model_getdata":0,"istft_fft":12.8,"mask_apply_ola":10.7,"crossfade":1.1,"model_total":1730.8,"step":1782.2}
+19:24:16 ml: [all-mixer ml] vocal level 0.0841 of input 0.1937
+19:24:16 ml: [all-mixer ml] [leak] t=69.34 reason=ok ratio=0.4340 nonfinite=0 step=1785ms slack=2386ms
+19:24:18 ml: [all-mixer ml] [prof] {"i":37,"at":70436,"prep":0.2,"stft_fft":11.8,"stft_pack":12.7,"model_feeds":0.1,"model_run":1728.9,"model_getdata":0,"istft_fft":12.1,"mask_apply_ola":13.1,"crossfade":1,"model_total":1729.3,"step":1780.3}
+19:24:18 ml: [all-mixer ml] vocal level 0.0658 of input 0.1626
+19:24:18 ml: [all-mixer ml] [leak] t=71.76 reason=ok ratio=0.4046 nonfinite=0 step=1783ms slack=2386ms
+19:24:21 ml: [all-mixer ml] [prof] {"i":38,"at":72862,"prep":0.2,"stft_fft":13,"stft_pack":17.1,"model_feeds":0.1,"model_run":1736.8,"model_getdata":0.1,"istft_fft":11.8,"mask_apply_ola":13,"crossfade":1.3,"model_total":1737,"step":1793.4}
+19:24:21 ml: [all-mixer ml] vocal level 0.0430 of input 0.1613
+19:24:21 ml: [all-mixer ml] [leak] t=74.17 reason=ok ratio=0.2665 nonfinite=0 step=1796ms slack=2386ms
+19:24:23 ml: [all-mixer ml] [prof] {"i":39,"at":75294,"prep":0,"stft_fft":12.7,"stft_pack":13.7,"model_feeds":0,"model_run":1771.4,"model_getdata":0,"istft_fft":6.2,"mask_apply_ola":6.8,"crossfade":0.7,"model_total":1771.5,"step":1811.6}
+19:24:23 ml: [all-mixer ml] vocal level 0.0495 of input 0.1563
+19:24:23 ml: [all-mixer ml] [leak] t=76.58 reason=ok ratio=0.3166 nonfinite=0 step=1814ms slack=2386ms
+19:24:23 UR t30 [{"st":"running","t":81.97,"ps":{"e":4,"d":0.0214,"tot":81.12}}]
+19:24:25 ml: [all-mixer ml] [prof] {"i":40,"at":77663,"prep":0.1,"stft_fft":6.7,"stft_pack":9,"model_feeds":0,"model_run":1745.9,"model_getdata":0,"istft_fft":6.1,"mask_apply_ola":6.3,"crossfade":0.7,"model_total":1746.2,"step":1775.2}
+19:24:25 ml: [all-mixer ml] vocal level 0.0534 of input 0.1155
+19:24:25 ml: [all-mixer ml] [leak] t=78.99 reason=ok ratio=0.4626 nonfinite=0 step=1777ms slack=2386ms
+19:24:28 ml: [all-mixer ml] [prof] {"i":41,"at":80084,"prep":0.8,"stft_fft":5.9,"stft_pack":7.4,"model_feeds":0.1,"model_run":1752,"model_getdata":0.1,"istft_fft":6.6,"mask_apply_ola":6.5,"crossfade":0.6,"model_total":1752.2,"step":1780}
+19:24:28 ml: [all-mixer ml] vocal level 0.0682 of input 0.1232
+19:24:28 ml: [all-mixer ml] [leak] t=81.40 reason=ok ratio=0.5538 nonfinite=0 step=1782ms slack=2386ms
+19:24:30 ml: [all-mixer ml] [prof] {"i":42,"at":82535,"prep":0.2,"stft_fft":7,"stft_pack":6.5,"model_feeds":0,"model_run":1787.2,"model_getdata":0,"istft_fft":7.2,"mask_apply_ola":7.1,"crossfade":0.7,"model_total":1787.4,"step":1816.1}
+19:24:30 ml: [all-mixer ml] vocal level 0.0605 of input 0.1163
+19:24:30 ml: [all-mixer ml] [leak] t=83.82 reason=ok ratio=0.5198 nonfinite=0 step=1818ms slack=2386ms
+19:24:33 ml: [all-mixer ml] [prof] {"i":43,"at":84943,"prep":0.3,"stft_fft":6.6,"stft_pack":7.3,"model_feeds":0.1,"model_run":1788.9,"model_getdata":0,"istft_fft":7.8,"mask_apply_ola":6.3,"crossfade":0.8,"model_total":1789.1,"step":1818.2}
+19:24:33 ml: [all-mixer ml] vocal level 0.0727 of input 0.1450
+19:24:33 ml: [all-mixer ml] [leak] t=86.23 reason=ok ratio=0.5015 nonfinite=0 step=1820ms slack=2386ms
+19:24:33 UR t40 [{"st":"running","t":91.98,"ps":{"e":4,"d":0.0214,"tot":91.15}}]
+19:24:35 ml: [all-mixer ml] [prof] {"i":44,"at":87327,"prep":0.2,"stft_fft":7.1,"stft_pack":6.3,"model_feeds":0.1,"model_run":1756.4,"model_getdata":0,"istft_fft":7.8,"mask_apply_ola":7.4,"crossfade":0.8,"model_total":1756.7,"step":1786.3}
+19:24:35 ml: [all-mixer ml] vocal level 0.0633 of input 0.1537
+19:24:35 ml: [all-mixer ml] [leak] t=88.64 reason=ok ratio=0.4115 nonfinite=0 step=1788ms slack=2386ms
+19:24:38 ml: [all-mixer ml] [prof] {"i":45,"at":89777,"prep":0.2,"stft_fft":9.2,"stft_pack":9,"model_feeds":0,"model_run":1790.2,"model_getdata":0,"istft_fft":7.5,"mask_apply_ola":7.8,"crossfade":0.8,"model_total":1790.5,"step":1825}
+19:24:38 ml: [all-mixer ml] vocal level 0.0584 of input 0.1319
+19:24:38 ml: [all-mixer ml] [leak] t=91.05 reason=ok ratio=0.4424 nonfinite=0 step=1833ms slack=2386ms
+19:24:40 ml: [all-mixer ml] [prof] {"i":46,"at":92159,"prep":0.3,"stft_fft":13.3,"stft_pack":12.6,"model_feeds":0,"model_run":1751,"model_getdata":0,"istft_fft":5.8,"mask_apply_ola":7.2,"crossfade":0.8,"model_total":1751.1,"step":1791.1}
+19:24:40 ml: [all-mixer ml] vocal level 0.0483 of input 0.1108
+19:24:40 ml: [all-mixer ml] [leak] t=93.46 reason=ok ratio=0.4361 nonfinite=0 step=1793ms slack=2386ms
+19:24:42 ml: [all-mixer ml] [prof] {"i":47,"at":94542,"prep":0.2,"stft_fft":8.8,"stft_pack":7.9,"model_feeds":0,"model_run":1734.8,"model_getdata":0,"istft_fft":9.7,"mask_apply_ola":7.9,"crossfade":0.8,"model_total":1734.8,"step":1770.2}
+19:24:42 ml: [all-mixer ml] vocal level 0.0465 of input 0.0950
+19:24:42 ml: [all-mixer ml] [leak] t=95.88 reason=ok ratio=0.4900 nonfinite=0 step=1772ms slack=2386ms
+19:24:43 UR t50 [{"st":"running","t":101.98,"ps":{"e":4,"d":0.0214,"tot":101.18}}]
+19:24:45 ml: [all-mixer ml] [prof] {"i":48,"at":96983,"prep":0.7,"stft_fft":14.8,"stft_pack":15.2,"model_feeds":0,"model_run":1737.8,"model_getdata":0,"istft_fft":12,"mask_apply_ola":11.7,"crossfade":0.8,"model_total":1737.8,"step":1793}
+19:24:45 ml: [all-mixer ml] vocal level 0.0579 of input 0.1246
+19:24:45 ml: [all-mixer ml] [leak] t=98.29 reason=ok ratio=0.4648 nonfinite=0 step=1796ms slack=2386ms
+19:24:47 ml: [all-mixer ml] [prof] {"i":49,"at":99378,"prep":0.2,"stft_fft":14.1,"stft_pack":12.9,"model_feeds":0,"model_run":1726.6,"model_getdata":0,"istft_fft":12.6,"mask_apply_ola":10.6,"crossfade":0.7,"model_total":1726.6,"step":1777.7}
+19:24:47 ml: [all-mixer ml] vocal level 0.0543 of input 0.1671
+19:24:47 ml: [all-mixer ml] [leak] t=100.70 reason=ok ratio=0.3246 nonfinite=0 step=1780ms slack=2386ms
+19:24:50 ml: [all-mixer ml] [prof] {"i":50,"at":101787,"prep":0.1,"stft_fft":13.5,"stft_pack":12.7,"model_feeds":0.1,"model_run":1721.2,"model_getdata":0,"istft_fft":15.5,"mask_apply_ola":10.7,"crossfade":0.7,"model_total":1721.4,"step":1774.6}
+19:24:50 ml: [all-mixer ml] vocal level 0.0638 of input 0.1614
+19:24:50 ml: [all-mixer ml] [leak] t=103.11 reason=ok ratio=0.3951 nonfinite=0 step=1777ms slack=2386ms
+19:24:52 ml: [all-mixer ml] [prof] {"i":51,"at":104198,"prep":0,"stft_fft":15.6,"stft_pack":12,"model_feeds":0,"model_run":1722.3,"model_getdata":0,"istft_fft":13.1,"mask_apply_ola":11.7,"crossfade":0.8,"model_total":1722.3,"step":1775.5}
+19:24:52 ml: [all-mixer ml] vocal level 0.0436 of input 0.1296
+19:24:52 ml: [all-mixer ml] [leak] t=105.52 reason=ok ratio=0.3367 nonfinite=0 step=1778ms slack=2386ms
+19:24:53 UR t60 [{"st":"running","t":111.99,"ps":{"e":4,"d":0.0214,"tot":111.21}}]
+19:24:54 ml: [all-mixer ml] [prof] {"i":52,"at":106600,"prep":0,"stft_fft":13.9,"stft_pack":11.8,"model_feeds":0,"model_run":1720.4,"model_getdata":0,"istft_fft":8.5,"mask_apply_ola":7.8,"crossfade":0.6,"model_total":1720.5,"step":1763.1}
+19:24:54 ml: [all-mixer ml] vocal level 0.0498 of input 0.1316
+19:24:54 ml: [all-mixer ml] [leak] t=107.94 reason=ok ratio=0.3785 nonfinite=0 step=1765ms slack=2386ms
+19:24:57 ml: [all-mixer ml] [prof] {"i":53,"at":109036,"prep":0,"stft_fft":15.8,"stft_pack":13.5,"model_feeds":0.1,"model_run":1730.2,"model_getdata":0,"istft_fft":13,"mask_apply_ola":12.2,"crossfade":0.7,"model_total":1730.4,"step":1785.6}
+19:24:57 ml: [all-mixer ml] vocal level 0.0538 of input 0.1438
+19:24:57 ml: [all-mixer ml] [leak] t=110.35 reason=ok ratio=0.3739 nonfinite=0 step=1788ms slack=2386ms
+19:24:59 ml: [all-mixer ml] [prof] {"i":54,"at":111433,"prep":0.2,"stft_fft":14.1,"stft_pack":11.4,"model_feeds":0,"model_run":1720.3,"model_getdata":0,"istft_fft":14.1,"mask_apply_ola":12.2,"crossfade":0.6,"model_total":1720.4,"step":1773}
+19:24:59 ml: [all-mixer ml] vocal level 0.0733 of input 0.1353
+19:24:59 ml: [all-mixer ml] [leak] t=112.76 reason=ok ratio=0.5417 nonfinite=0 step=1776ms slack=2386ms
+19:25:02 ml: [all-mixer ml] [prof] {"i":55,"at":113834,"prep":0,"stft_fft":10.9,"stft_pack":11.9,"model_feeds":0,"model_run":1727.5,"model_getdata":0,"istft_fft":7,"mask_apply_ola":6.9,"crossfade":0.7,"model_total":1727.6,"step":1765}
+19:25:02 ml: [all-mixer ml] vocal level 0.0622 of input 0.1292
+19:25:02 ml: [all-mixer ml] [leak] t=115.17 reason=ok ratio=0.4816 nonfinite=0 step=1767ms slack=2386ms
+19:25:03 UR t70 [{"st":"running","t":121.99,"ps":{"e":4,"d":0.0214,"tot":121.23}}]
+19:25:04 ml: [all-mixer ml] [prof] {"i":56,"at":116270,"prep":0.4,"stft_fft":14.7,"stft_pack":12.3,"model_feeds":0,"model_run":1738.8,"model_getdata":0,"istft_fft":8.6,"mask_apply_ola":8,"crossfade":0.9,"model_total":1738.8,"step":1783.7}
+19:25:04 ml: [all-mixer ml] vocal level 0.0700 of input 0.1411
+19:25:04 ml: [all-mixer ml] [leak] t=117.58 reason=ok ratio=0.4959 nonfinite=0 step=1786ms slack=2386ms
+19:25:06 ml: [all-mixer ml] [prof] {"i":57,"at":118670,"prep":0.4,"stft_fft":11.4,"stft_pack":11.4,"model_feeds":0,"model_run":1722.3,"model_getdata":0,"istft_fft":12.5,"mask_apply_ola":12.8,"crossfade":0.9,"model_total":1722.5,"step":1771.9}
+19:25:06 ml: [all-mixer ml] vocal level 0.0552 of input 0.1237
+19:25:06 ml: [all-mixer ml] [leak] t=119.99 reason=ok ratio=0.4461 nonfinite=0 step=1774ms slack=2386ms
+19:25:09 ml: [all-mixer ml] [prof] {"i":58,"at":121079,"prep":0.3,"stft_fft":13.2,"stft_pack":13.7,"model_feeds":0.1,"model_run":1720.5,"model_getdata":0,"istft_fft":11.5,"mask_apply_ola":11.5,"crossfade":0.7,"model_total":1720.7,"step":1771.6}
+19:25:09 ml: [all-mixer ml] vocal level 0.0849 of input 0.1364
+19:25:09 ml: [all-mixer ml] mdx resp p50/p95/max 1785/1820/1833 ms, spl catchUp p50/p95/max -/-/- ms, n 32, spleeter-skipped 0
+19:25:09 ml: [all-mixer ml] [leak] t=122.41 reason=ok ratio=0.6221 nonfinite=0 step=1774ms slack=2386ms
+19:25:11 ml: [all-mixer ml] [prof] {"i":59,"at":123522,"prep":0.2,"stft_fft":19.8,"stft_pack":13.8,"model_feeds":0,"model_run":1737.9,"model_getdata":0.1,"istft_fft":12.8,"mask_apply_ola":11.1,"crossfade":0.8,"model_total":1738.3,"step":1796.8}
+19:25:11 ml: [all-mixer ml] vocal level 0.0811 of input 0.1542
+19:25:11 ml: [all-mixer ml] [leak] t=124.82 reason=ok ratio=0.5260 nonfinite=0 step=1806ms slack=2386ms
+19:25:13 UR t80 [{"st":"running","t":132.01,"ps":{"e":4,"d":0.0214,"tot":131.26}}]
+19:25:14 ml: [all-mixer ml] [prof] {"i":60,"at":125914,"prep":0.6,"stft_fft":12.5,"stft_pack":13.4,"model_feeds":0,"model_run":1733.9,"model_getdata":0,"istft_fft":12.1,"mask_apply_ola":10.8,"crossfade":0.8,"model_total":1733.9,"step":1784.1}
+19:25:14 ml: [all-mixer ml] vocal level 0.0828 of input 0.1565
+19:25:14 ml: [all-mixer ml] [leak] t=127.23 reason=ok ratio=0.5289 nonfinite=0 step=1787ms slack=2386ms
+19:25:16 ml: [all-mixer ml] [prof] {"i":61,"at":128315,"prep":0.2,"stft_fft":13.8,"stft_pack":11.3,"model_feeds":0,"model_run":1720.9,"model_getdata":0,"istft_fft":13.4,"mask_apply_ola":9.7,"crossfade":0.6,"model_total":1720.9,"step":1769.9}
+19:25:16 ml: [all-mixer ml] vocal level 0.0861 of input 0.1721
+19:25:16 ml: [all-mixer ml] [leak] t=129.64 reason=ok ratio=0.5004 nonfinite=0 step=1772ms slack=2386ms
+19:25:18 ml: [all-mixer ml] [prof] {"i":62,"at":130727,"prep":0.1,"stft_fft":13.7,"stft_pack":13.1,"model_feeds":0,"model_run":1722,"model_getdata":0,"istft_fft":12.5,"mask_apply_ola":11.1,"crossfade":0.6,"model_total":1722.1,"step":1773.2}
+19:25:18 ml: [all-mixer ml] vocal level 0.0642 of input 0.1518
+19:25:18 ml: [all-mixer ml] [leak] t=132.05 reason=ok ratio=0.4227 nonfinite=0 step=1776ms slack=2386ms
+19:25:21 ml: [all-mixer ml] [prof] {"i":63,"at":133149,"prep":0,"stft_fft":14.3,"stft_pack":12.8,"model_feeds":0,"model_run":1738.1,"model_getdata":0,"istft_fft":7.1,"mask_apply_ola":5.7,"crossfade":0.6,"model_total":1738.2,"step":1778.7}
+19:25:21 ml: [all-mixer ml] vocal level 0.0674 of input 0.1524
+19:25:21 ml: [all-mixer ml] [leak] t=134.47 reason=ok ratio=0.4425 nonfinite=0 step=1781ms slack=2386ms
+19:25:23 UR t90 [{"st":"running","t":142.01,"ps":{"e":4,"d":0.0214,"tot":141.28}}]
+19:25:23 ml: [all-mixer ml] [prof] {"i":64,"at":135551,"prep":0.2,"stft_fft":13.5,"stft_pack":10.7,"model_feeds":0,"model_run":1725.2,"model_getdata":0,"istft_fft":14.4,"mask_apply_ola":10.3,"crossfade":0.8,"model_total":1725.3,"step":1775.2}
+19:25:23 ml: [all-mixer ml] vocal level 0.0722 of input 0.1592
+19:25:23 ml: [all-mixer ml] [leak] t=136.88 reason=ok ratio=0.4536 nonfinite=0 step=1778ms slack=2386ms
+19:25:26 ml: [all-mixer ml] [prof] {"i":65,"at":137990,"prep":0.1,"stft_fft":14.2,"stft_pack":11.1,"model_feeds":0.1,"model_run":1744.8,"model_getdata":0,"istft_fft":12.3,"mask_apply_ola":11.7,"crossfade":0.8,"model_total":1744.9,"step":1795.1}
+19:25:26 ml: [all-mixer ml] vocal level 0.0796 of input 0.1924
+19:25:26 ml: [all-mixer ml] [leak] t=139.29 reason=ok ratio=0.4139 nonfinite=0 step=1799ms slack=2386ms
+19:25:28 ml: [all-mixer ml] [prof] {"i":66,"at":140374,"prep":0.1,"stft_fft":13.4,"stft_pack":11.7,"model_feeds":0.1,"model_run":1719.5,"model_getdata":0,"istft_fft":10.6,"mask_apply_ola":13.8,"crossfade":0.7,"model_total":1719.6,"step":1769.9}
+19:25:28 ml: [all-mixer ml] vocal level 0.0691 of input 0.1859
+19:25:28 ml: [all-mixer ml] [leak] t=141.70 reason=ok ratio=0.3717 nonfinite=0 step=1773ms slack=2386ms
+19:25:31 ml: [all-mixer ml] [prof] {"i":67,"at":142789,"prep":0.1,"stft_fft":14.2,"stft_pack":10.9,"model_feeds":0,"model_run":1720.8,"model_getdata":0,"istft_fft":11.5,"mask_apply_ola":11.9,"crossfade":0.7,"model_total":1720.8,"step":1770.1}
+19:25:31 ml: [all-mixer ml] vocal level 0.0935 of input 0.1928
+19:25:31 ml: [all-mixer ml] [leak] t=144.11 reason=ok ratio=0.4850 nonfinite=0 step=1773ms slack=2386ms
+19:25:33 ml: [all-mixer ml] [prof] {"i":68,"at":145200,"prep":0,"stft_fft":12.9,"stft_pack":11,"model_feeds":0,"model_run":1734.2,"model_getdata":0,"istft_fft":8.8,"mask_apply_ola":7.2,"crossfade":0.6,"model_total":1734.2,"step":1774.7}
+19:25:33 ml: [all-mixer ml] vocal level 0.0778 of input 0.1553
+19:25:33 ml: [all-mixer ml] [leak] t=146.53 reason=ok ratio=0.5009 nonfinite=0 step=1777ms slack=2386ms
+19:25:33 UR t100 [{"st":"running","t":152.02,"ps":{"e":4,"d":0.0214,"tot":151.31}}]
+19:25:35 ml: [all-mixer ml] [prof] {"i":69,"at":147616,"prep":0.2,"stft_fft":6.7,"stft_pack":6.1,"model_feeds":0.1,"model_run":1729.6,"model_getdata":0,"istft_fft":14.2,"mask_apply_ola":11.9,"crossfade":0.7,"model_total":1729.8,"step":1769.6}
+19:25:35 ml: [all-mixer ml] vocal level 0.0840 of input 0.1419
+19:25:35 ml: [all-mixer ml] [leak] t=148.94 reason=ok ratio=0.5917 nonfinite=0 step=1773ms slack=2386ms
+19:25:38 ml: [all-mixer ml] [prof] {"i":70,"at":150017,"prep":0,"stft_fft":12.1,"stft_pack":11.1,"model_feeds":0.1,"model_run":1718.7,"model_getdata":0,"istft_fft":11.8,"mask_apply_ola":12,"crossfade":0.8,"model_total":1718.9,"step":1766.7}
+19:25:38 ml: [all-mixer ml] vocal level 0.0807 of input 0.1432
+19:25:38 ml: [all-mixer ml] [leak] t=151.35 reason=ok ratio=0.5637 nonfinite=0 step=1769ms slack=2386ms
+19:25:40 ml: [all-mixer ml] [prof] {"i":71,"at":152442,"prep":0.1,"stft_fft":14.4,"stft_pack":13.1,"model_feeds":0.1,"model_run":1725,"model_getdata":0,"istft_fft":13.2,"mask_apply_ola":10.3,"crossfade":0.9,"model_total":1725.3,"step":1777.3}
+19:25:40 ml: [all-mixer ml] vocal level 0.0623 of input 0.1383
+19:25:40 ml: [all-mixer ml] [leak] t=153.76 reason=ok ratio=0.4508 nonfinite=0 step=1782ms slack=2386ms
+19:25:43 ml: [all-mixer ml] [prof] {"i":72,"at":154860,"prep":0.3,"stft_fft":13.8,"stft_pack":11.9,"model_feeds":0.1,"model_run":1736.9,"model_getdata":0,"istft_fft":8.8,"mask_apply_ola":8.2,"crossfade":0.6,"model_total":1737,"step":1780.6}
+19:25:43 ml: [all-mixer ml] vocal level 0.0544 of input 0.1429
+19:25:43 ml: [all-mixer ml] [leak] t=156.17 reason=ok ratio=0.3810 nonfinite=0 step=1783ms slack=2386ms
+19:25:43 UR t110 [{"st":"running","t":162.03,"ps":{"e":4,"d":0.0214,"tot":161.33}}]
+19:25:45 ml: [all-mixer ml] [prof] {"i":73,"at":157268,"prep":0,"stft_fft":13.3,"stft_pack":12.3,"model_feeds":0,"model_run":1728.2,"model_getdata":0,"istft_fft":12.6,"mask_apply_ola":11.6,"crossfade":0.7,"model_total":1728.3,"step":1778.8}
+19:25:45 ml: [all-mixer ml] vocal level 0.0679 of input 0.1387
+19:25:45 ml: [all-mixer ml] [leak] t=158.59 reason=ok ratio=0.4895 nonfinite=0 step=1782ms slack=2386ms
+19:25:47 ml: [all-mixer ml] [prof] {"i":74,"at":159680,"prep":0.1,"stft_fft":14.9,"stft_pack":11.3,"model_feeds":0,"model_run":1727.5,"model_getdata":0,"istft_fft":14.1,"mask_apply_ola":9.1,"crossfade":0.6,"model_total":1727.6,"step":1777.7}
+19:25:47 ml: [all-mixer ml] vocal level 0.0958 of input 0.1559
+19:25:47 ml: [all-mixer ml] [leak] t=161.00 reason=ok ratio=0.6142 nonfinite=0 step=1781ms slack=2386ms
+19:25:50 ml: [all-mixer ml] [prof] {"i":75,"at":162087,"prep":0.1,"stft_fft":13.1,"stft_pack":13.8,"model_feeds":0,"model_run":1724.6,"model_getdata":0,"istft_fft":12.1,"mask_apply_ola":11.9,"crossfade":0.7,"model_total":1724.7,"step":1776.4}
+19:25:50 ml: [all-mixer ml] vocal level 0.0884 of input 0.1435
+19:25:50 ml: [all-mixer ml] [leak] t=163.41 reason=ok ratio=0.6158 nonfinite=0 step=1779ms slack=2386ms
+19:25:52 ml: [all-mixer ml] [prof] {"i":76,"at":164530,"prep":0.4,"stft_fft":13.2,"stft_pack":11.3,"model_feeds":0,"model_run":1756.7,"model_getdata":0,"istft_fft":10.9,"mask_apply_ola":9.3,"crossfade":0.6,"model_total":1756.9,"step":1802.6}
+19:25:52 ml: [all-mixer ml] vocal level 0.1017 of input 0.1709
+19:25:52 ml: [all-mixer ml] [leak] t=165.82 reason=ok ratio=0.5948 nonfinite=0 step=1806ms slack=2386ms
+19:25:53 UR t120 [{"st":"running","t":172.04,"ps":{"e":4,"d":0.0214,"tot":171.36}}]
+19:25:55 ml: [all-mixer ml] [prof] {"i":77,"at":166907,"prep":0.2,"stft_fft":12.4,"stft_pack":14,"model_feeds":0,"model_run":1719.4,"model_getdata":0,"istft_fft":12.1,"mask_apply_ola":10.4,"crossfade":0.7,"model_total":1719.4,"step":1769.2}
+19:25:55 ml: [all-mixer ml] vocal level 0.1106 of input 0.1838
+19:25:55 ml: [all-mixer ml] [leak] t=168.23 reason=ok ratio=0.6018 nonfinite=0 step=1772ms slack=2386ms
+19:25:57 ml: [all-mixer ml] [prof] {"i":78,"at":169315,"prep":0,"stft_fft":12.8,"stft_pack":13,"model_feeds":0,"model_run":1716,"model_getdata":0,"istft_fft":13.3,"mask_apply_ola":10.1,"crossfade":0.7,"model_total":1716.1,"step":1766}
+19:25:57 ml: [all-mixer ml] vocal level 0.0931 of input 0.1798
+19:25:57 ml: [all-mixer ml] [leak] t=170.65 reason=ok ratio=0.5180 nonfinite=0 step=1769ms slack=2386ms
+19:25:59 ml: [all-mixer ml] [prof] {"i":79,"at":171737,"prep":0.1,"stft_fft":15.4,"stft_pack":10.1,"model_feeds":0,"model_run":1725.5,"model_getdata":0,"istft_fft":13,"mask_apply_ola":12.3,"crossfade":0.8,"model_total":1725.6,"step":1777.3}
+19:25:59 ml: [all-mixer ml] vocal level 0.0648 of input 0.1357
+19:25:59 ml: [all-mixer ml] [leak] t=173.06 reason=ok ratio=0.4773 nonfinite=0 step=1781ms slack=2386ms
+19:26:02 ml: [all-mixer ml] [prof] {"i":80,"at":174138,"prep":0.1,"stft_fft":13.3,"stft_pack":10,"model_feeds":0,"model_run":1722.4,"model_getdata":0,"istft_fft":8.4,"mask_apply_ola":8.1,"crossfade":0.8,"model_total":1722.6,"step":1763.3}
+19:26:02 ml: [all-mixer ml] vocal level 0.0587 of input 0.1129
+19:26:02 ml: [all-mixer ml] [leak] t=175.47 reason=ok ratio=0.5200 nonfinite=0 step=1766ms slack=2386ms
+19:26:03 UR t130 [{"st":"running","t":182.04,"ps":{"e":4,"d":0.0214,"tot":181.38}}]
+19:26:04 ml: [all-mixer ml] [prof] {"i":81,"at":176570,"prep":0.1,"stft_fft":15.3,"stft_pack":12.4,"model_feeds":0,"model_run":1734.5,"model_getdata":0,"istft_fft":11.6,"mask_apply_ola":13.4,"crossfade":1.1,"model_total":1734.6,"step":1788.5}
+19:26:04 ml: [all-mixer ml] vocal level 0.0432 of input 0.1214
+19:26:04 ml: [all-mixer ml] [leak] t=177.88 reason=ok ratio=0.3556 nonfinite=0 step=1794ms slack=2386ms
+19:26:07 ml: [all-mixer ml] [prof] {"i":82,"at":178973,"prep":0.1,"stft_fft":14.1,"stft_pack":13.5,"model_feeds":0.1,"model_run":1724.7,"model_getdata":0,"istft_fft":12.6,"mask_apply_ola":10.6,"crossfade":0.9,"model_total":1724.9,"step":1776.7}
+19:26:07 ml: [all-mixer ml] vocal level 0.0485 of input 0.1472
+19:26:07 ml: [all-mixer ml] [leak] t=180.29 reason=ok ratio=0.3298 nonfinite=0 step=1779ms slack=2386ms
+19:26:09 ml: [all-mixer ml] [prof] {"i":83,"at":181384,"prep":0.1,"stft_fft":11.8,"stft_pack":15.8,"model_feeds":0,"model_run":1723.2,"model_getdata":0,"istft_fft":12.9,"mask_apply_ola":11.4,"crossfade":1.2,"model_total":1723.2,"step":1776.4}
+19:26:09 ml: [all-mixer ml] vocal level 0.1246 of input 0.1793
+19:26:09 ml: [all-mixer ml] [leak] t=182.71 reason=ok ratio=0.6947 nonfinite=0 step=1779ms slack=2386ms
+19:26:12 ml: [all-mixer ml] [prof] {"i":84,"at":183796,"prep":0,"stft_fft":15.5,"stft_pack":13.2,"model_feeds":0,"model_run":1717.6,"model_getdata":0.1,"istft_fft":13.2,"mask_apply_ola":12.1,"crossfade":1,"model_total":1717.7,"step":1772.7}
+19:26:12 ml: [all-mixer ml] vocal level 0.0881 of input 0.1615
+19:26:12 ml: [all-mixer ml] [leak] t=185.12 reason=ok ratio=0.5452 nonfinite=0 step=1776ms slack=2386ms
+19:26:13 UR t140 [{"st":"running","t":192.05,"ps":{"e":4,"d":0.0214,"tot":191.41}}]
+19:26:14 ml: [all-mixer ml] [prof] {"i":85,"at":186201,"prep":0.1,"stft_fft":14.2,"stft_pack":11.4,"model_feeds":0,"model_run":1721.4,"model_getdata":0,"istft_fft":11.2,"mask_apply_ola":12.5,"crossfade":0.9,"model_total":1721.5,"step":1771.8}
+19:26:14 ml: [all-mixer ml] vocal level 0.0611 of input 0.1040
+19:26:14 ml: [all-mixer ml] [leak] t=187.53 reason=ok ratio=0.5880 nonfinite=0 step=1775ms slack=2386ms
+19:26:16 ml: [all-mixer ml] [prof] {"i":86,"at":188618,"prep":0.3,"stft_fft":12.6,"stft_pack":14,"model_feeds":0.1,"model_run":1723.2,"model_getdata":0,"istft_fft":13.3,"mask_apply_ola":11,"crossfade":0.7,"model_total":1723.3,"step":1775.2}
+19:26:16 ml: [all-mixer ml] vocal level 0.0527 of input 0.1060
+19:26:16 ml: [all-mixer ml] [leak] t=189.94 reason=ok ratio=0.4969 nonfinite=0 step=1778ms slack=2386ms
+19:26:19 ml: [all-mixer ml] [prof] {"i":87,"at":191032,"prep":0.1,"stft_fft":11,"stft_pack":13.6,"model_feeds":0,"model_run":1724.1,"model_getdata":0,"istft_fft":13.4,"mask_apply_ola":10.1,"crossfade":0.8,"model_total":1724.2,"step":1773.2}
+19:26:19 ml: [all-mixer ml] vocal level 0.0394 of input 0.1098
+19:26:19 ml: [all-mixer ml] [leak] t=192.35 reason=ok ratio=0.3588 nonfinite=0 step=1776ms slack=2386ms
+19:26:21 ml: [all-mixer ml] [prof] {"i":88,"at":193444,"prep":0.4,"stft_fft":15,"stft_pack":11.2,"model_feeds":0,"model_run":1725.5,"model_getdata":0,"istft_fft":11.3,"mask_apply_ola":11.5,"crossfade":0.7,"model_total":1725.6,"step":1775.7}
+19:26:21 ml: [all-mixer ml] vocal level 0.0518 of input 0.1627
+19:26:21 ml: [all-mixer ml] [leak] t=194.77 reason=ok ratio=0.3182 nonfinite=0 step=1779ms slack=2386ms
+19:26:23 UR t150 [{"st":"running","t":202.06,"ps":{"e":4,"d":0.0214,"tot":201.43}}]
+19:26:24 ml: [all-mixer ml] [prof] {"i":89,"at":195869,"prep":0.2,"stft_fft":13.4,"stft_pack":8.7,"model_feeds":0,"model_run":1740.8,"model_getdata":0,"istft_fft":11.4,"mask_apply_ola":11.3,"crossfade":0.6,"model_total":1740.9,"step":1786.5}
+19:26:24 ml: [all-mixer ml] vocal level 0.0529 of input 0.1492
+19:26:24 ml: [all-mixer ml] [leak] t=197.18 reason=ok ratio=0.3548 nonfinite=0 step=1790ms slack=2386ms
+19:26:26 ml: [all-mixer ml] [prof] {"i":90,"at":198267,"prep":0.2,"stft_fft":13.5,"stft_pack":11.5,"model_feeds":0.1,"model_run":1722,"model_getdata":0,"istft_fft":14,"mask_apply_ola":12.3,"crossfade":0.6,"model_total":1722.3,"step":1774.4}
+19:26:26 ml: [all-mixer ml] vocal level 0.0567 of input 0.1371
+19:26:26 ml: [all-mixer ml] mdx resp p50/p95/max 1781/1814/1833 ms, spl catchUp p50/p95/max -/-/- ms, n 64, spleeter-skipped 0
+19:26:26 ml: [all-mixer ml] [leak] t=199.59 reason=ok ratio=0.4138 nonfinite=0 step=1778ms slack=2386ms
+19:26:28 ml: [all-mixer ml] [prof] {"i":91,"at":200684,"prep":0,"stft_fft":13.5,"stft_pack":12.9,"model_feeds":0,"model_run":1720.9,"model_getdata":0,"istft_fft":14.6,"mask_apply_ola":12.1,"crossfade":1.1,"model_total":1721,"step":1775.2}
+19:26:28 ml: [all-mixer ml] vocal level 0.1155 of input 0.1488
+19:26:28 ml: [all-mixer ml] [leak] t=202.00 reason=ok ratio=0.7761 nonfinite=0 step=1778ms slack=2386ms
+19:26:31 ml: [all-mixer ml] [prof] {"i":92,"at":203086,"prep":0.1,"stft_fft":14.9,"stft_pack":12.6,"model_feeds":0,"model_run":1718.5,"model_getdata":0,"istft_fft":11.2,"mask_apply_ola":13.3,"crossfade":0.9,"model_total":1718.5,"step":1771.5}
+19:26:31 ml: [all-mixer ml] vocal level 0.1038 of input 0.1387
+19:26:31 ml: [all-mixer ml] [leak] t=204.41 reason=ok ratio=0.7489 nonfinite=0 step=1776ms slack=2386ms
+19:26:33 UR t160 [{"st":"running","t":212.06,"ps":{"e":4,"d":0.0214,"tot":211.46}}]
+19:26:33 PLAYWINDOW leaks miss 0 slow 0 total 66
+19:26:33 UR end [{"st":"running","t":212.07,"ps":{"e":4,"d":0.0214,"tot":211.46}}]
+19:26:33 UNDERRUNS start [{"st":"running","t":51.99,"ps":{"e":4,"d":0.0214,"tot":51.1}}] end [{"st":"running","t":212.07,"ps":{"e":4,"d":0.0214,"tot":211.46}}]
+19:26:33 video paused=false t=166.2
+19:26:33 status {"site":"youtube","videoFound":true,"audio":"active","gain":1,"videoDelay":{"state":"on","delayMs":5050.666666666667,"stats":{"captureW":320,"captureH":240,"fps":24.99999999999998,"queued":126,"queueBytes":38707200,"maxFrames":282,"skipped":0,"drawn":4026,"errMs":{"mean":0.6340000494431782,"p95":2.333333381015109},"avOffsetMs":{"mean":-1.6222733333339783,"p95":6.1373333333331175}}},"separation":{"state":"on","latency":{"engine":"ml","reason":"auto","sampleRate":44100,"processingSamples":221440,"processingMs":5021.315192743765,"deviceMs":29.351473922902493,"videoDelayMs":5050.666666666667},"choice":{"state":"on"}},"preload":{"state":"idle"},"duration":177.52,"lyricsSynced":false}
+19:26:33 LEAKS 66 miss 0 slow 0 profs 66
+19:26:34 ml: [all-mixer ml] [prof] {"i":93,"at":205494,"prep":0.1,"stft_fft":12.5,"stft_pack":12.6,"model_feeds":0,"model_run":1718.4,"model_getdata":0.1,"istft_fft":10.5,"mask_apply_ola":8.4,"crossfade":0.7,"model_total":1718.5,"step":1763.3}
+19:26:34 ml: [all-mixer ml] vocal level 0.0843 of input 0.1777
+19:26:34 ml: [all-mixer ml] [leak] t=206.83 reason=ok ratio=0.4743 nonfinite=0 step=1766ms slack=2386ms
+19:26:36 ml: [all-mixer ml] [prof] {"i":94,"at":207955,"prep":0.2,"stft_fft":7.1,"stft_pack":7.6,"model_feeds":0.1,"model_run":1785.1,"model_getdata":0.1,"istft_fft":8.2,"mask_apply_ola":7.6,"crossfade":0.7,"model_total":1785.3,"step":1816.7}
+19:26:36 ml: [all-mixer ml] vocal level 0.0831 of input 0.2000
+19:26:36 ml: [all-mixer ml] [leak] t=209.24 reason=ok ratio=0.4156 nonfinite=0 step=1819ms slack=2386ms
+19:26:37 popup All Mixer! Default Separate Separating live 5.0 s audio delay. Global volume 1 0 0 % Reset Vocal 1 0 0 % Instrumental 1 0 0 % Karaoke Half karaoke A cappella Reset Pitch/Reverb/EQ Pitch 0 Reverb mix 0 % EQ Low 0 d B EQ Mid 0 d B EQ High 0 d B Advanced (model, 
+19:26:37 SUMMARY prof records 68

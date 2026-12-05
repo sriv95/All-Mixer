@@ -311,3 +311,37 @@ baseMs was 755 and 758 for cached (267 frames) and 735 and 734 for today (271 to
 | cached | 12.979 | 13.764 |
 
 Paired delta (cached minus today) +0.640 dB, bootstrap 95% CI [+0.452, +0.865] (2000 resamples, seed 0), t interval [+0.419, +0.860]. Cached wins on 46 songs and loses on 3. 0 NaN or Inf. At 3 s (app3s above) the delta was +0.493 dB, CI [+0.369, +0.628], 43 wins and 6 losses. The 5 s delta is larger and its interval overlaps the 3 s one. One run per setting.
+
+## 5 s confirm runs (real output)
+
+### Setup
+Chrome for Testing 159, RELOAD=0, delay 5 s via the `#ml-delay` slider, default full keep, 177.5 s MUSDB18-HQ concatenated clip, 160 s of play after READY. Real audio output: `MUTE=0` (no `--mute-audio`, sound played out loud). 10 launches interleaved cached, today, cached, ... by `spike/segmem/seq10.sh`, which waits for the 1-min load average below 2 before each launch (load at start in the table). One launch at a time. Per-launch JSON: `spike/segmem/results/seq5s_real/L*.json` (summary by `seq10_sum.mjs`), logs next to them. Underruns are `AudioContext.playbackStats` (`underrunEvents`, `underrunDuration`), available in CfT 159, read over the play window. Step = `model_step` (today) or `model_total` (cached) of live steps after the warm-up, ms. READY ends the warm-up wait early (`READY_BREAK=1`); the other settings match `plan8.sh`.
+
+### Per launch
+| run | side | load at start | planRof | baseMs | frames | misses | slow | underruns (events, duration) | step p50 / max ms |
+|---|---|---|---|---|---|---|---|---|---|
+| L01 | cached | 1.86 | accepted | 745.6 | 269 | 0 | 3 | 0 (0.0 ms) | 1706 / 1993 |
+| L02 | today | 1.87 | accepted | 739.8 | 270 | 0 | 4 | 0 (0.0 ms) | 1709 / 1972 |
+| L03 | cached | 1.89 | accepted | 767 | 265 | 0 | 0 | 2 (10.7 ms) | 1675 / 1848 |
+| L04 | today | 1.97 | accepted | 744.9 | 269 | 0 | 1 | 0 (0.0 ms) | 1702 / 2030 |
+| L05 | cached | 1.37 | accepted | 777 | 264 | 0 | 0 | 0 (0.0 ms) | 1729 / 1901 |
+| L06 | today | 1.92 | accepted | 745.2 | 269 | 0 | 2 | 0 (0.0 ms) | 1703 / 2048 |
+| L07 | cached | 1.97 | accepted | 777.7 | 263 | 0 | 1 | 0 (0.0 ms) | 1668 / 1954 |
+| L08 | today | 1.96 | accepted | 726.4 | 272 | 0 | 2 | 0 (0.0 ms) | 1679 / 2064 |
+| L09 | cached | 1.98 | accepted | 746.8 | 269 | 0 | 3 | 1 (11.4 ms) | 1706 / 1945 |
+| L10 | today | 1.91 | accepted | 727 | 272 | 0 | 1 | 0 (0.0 ms) | 1678 / 2073 |
+
+### Totals per side (5 launches each)
+| side | accepted | misses | slow | underrun events | underrun time | baseMs range |
+|---|---|---|---|---|---|---|
+| cached | 5 of 5 | 0 | 7 | 3 | 22 ms | 745.6 to 777.7 |
+| today | 5 of 5 | 0 | 10 | 0 | 0 | 726.4 to 745.2 |
+
+Load at start was 1.4 to 2.0, but the 1-min average rose to 2.4 to 3 during the runs (the Chrome run itself plus other processes), so this is quieter than the earlier runs, not idle.
+
+### Against the earlier muted n=2 runs
+- Plan: cached was accepted 3 of 5 before, now 5 of 5 (baseMs 746 to 778 against the ~790 ms limit at 5 s). Today stays 5 of 5.
+- Misses: 0 on both sides, as before.
+- Slow steps: cached was 0 and 0, now 3, 0, 0, 1, 3. Today was 5 and 37, now 4, 1, 2, 2, 1, so the 37 did not repeat. Slow steps are now similar on both sides (7 against 10 over 5 launches).
+- Underruns: cached was 0, now 3 events in 2 of 5 launches (about 11 ms each); today still 0. With real output the cached side is not clean, but the glitches are about 11 ms each, at most 2 per 160 s. n=5 per side, so the difference between sides is small and not tested.
+- Unchanged: block ~2.45 s (263 to 272 frames), step ~1.7 s p50 on both sides, no deadline misses.

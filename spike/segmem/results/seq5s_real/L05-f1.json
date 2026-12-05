@@ -1,0 +1,21 @@
+{
+ "side": "cached",
+ "flag": 1,
+ "loadAtStart": 1.37,
+ "accepted": true,
+ "baseMs": 777,
+ "frames": 264,
+ "played": true,
+ "misses": 0,
+ "slow": 0,
+ "leakLinesTotal": 66,
+ "underruns": {
+  "available": true,
+  "events": 0,
+  "durationS": 0,
+  "totalS": 160.4
+ },
+ "stepN": 86,
+ "stepP50": 1729.3,
+ "stepMax": 1901.1
+}

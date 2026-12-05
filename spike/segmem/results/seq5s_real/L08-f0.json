@@ -1,0 +1,21 @@
+{
+ "side": "today",
+ "flag": 0,
+ "loadAtStart": 1.96,
+ "accepted": true,
+ "baseMs": 726.4,
+ "frames": 272,
+ "played": true,
+ "misses": 0,
+ "slow": 2,
+ "leakLinesTotal": 66,
+ "underruns": {
+  "available": true,
+  "events": 0,
+  "durationS": 0,
+  "totalS": 160.4
+ },
+ "stepN": 75,
+ "stepP50": 1679.3,
+ "stepMax": 2064.1
+}
