@@ -20,6 +20,8 @@ bun run lint
 
 Use `bun run test`, not `bun test`. `bun test` starts Bun's own test runner; this repo uses vitest.
 
+Use Bun 1.4.2, the version pinned in `package.json` (`packageManager`). Older Bun such as 1.3.14 cannot read `bun.lock` (`"lockfileVersion": 2`): `bun install` prints `Unknown lockfile version`, then `lockfile had changes, but lockfile is frozen`. Fix: `bun upgrade --version 1.4.2` (or plain `bun upgrade`), then `bun install` again.
+
 ## Load in Chrome
 
 1. Open `chrome://extensions`, turn on **Developer mode**.
