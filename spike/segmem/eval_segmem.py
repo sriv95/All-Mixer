@@ -31,13 +31,13 @@ def return_app(a, S, core, dev, items, res, out):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--mode', choices='ABCD')
-    ap.add_argument('--app', action='store_true', help='paired A (today) vs D (cached) at the app 3 s plan: 166 frames, block 63488, overlap 8832, cache 144 frames; --out is one JSON with both modes per song'); ap.add_argument('--limit', type=int); ap.add_argument('--out', required=True)
+    ap.add_argument('--app', action='store_true', help='paired A (today) vs D (cached) at the app 3 s plan: 166 frames, block 63488, overlap 8832, cache 144 frames; --out is one JSON with both modes per song'); ap.add_argument('--fr', type=int, default=166); ap.add_argument('--block', type=int, default=63488, help='with --app: frames and block of the plan (default the 3 s plan; 5 s: --fr 267 --block 108032 = planRof frames/block, 2.45 s)'); ap.add_argument('--limit', type=int); ap.add_argument('--out', required=True)
     ap.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     ap.add_argument('--set', default=str(S.HERE.parent / 'finetune/eval_set.json')); ap.add_argument('--root')
     a = ap.parse_args(); assert a.app or a.mode, '--mode or --app'; dev = torch.device(a.device)
     if a.app:
-        S.FR, S.BLOCK, S.OV = 166, 63488, 8832; S.CHUNK = (S.FR - 1) * S.HOP; S.LC = -(-S.BLOCK // S.HOP)  # segmem functions read these module globals at call time
-        assert (S.CHUNK, S.LC) == (72765, 144)
+        S.FR, S.BLOCK, S.OV = a.fr, a.block, 8832; S.CHUNK = (S.FR - 1) * S.HOP; S.LC = -(-S.BLOCK // S.HOP)  # segmem functions read these module globals at call time
+        assert (a.fr, a.block) != (166, 63488) or (S.CHUNK, S.LC) == (72765, 144); assert S.CHUNK - S.BLOCK > S.OV, 'chunk too short'
     out = pathlib.Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     res = json.load(open(out)) if out.exists() else dict(mode='app' if a.app else a.mode, device=str(dev), per_song={})
     core = S.dt.load(dev).eval(); items = json.load(open(a.set))

@@ -109,7 +109,7 @@ WebGPU timing, ORT-web 1.30.0, Chrome via Playwright, Apple M1, fp16 models, tod
 
 Per-run ratio of cached p50 to today: 1.083 to 1.089 at T = 166, 1.079 to 1.080 at T = 112. K/V cached is about 8% slower than today, not faster, and the run-to-run spread (under 1%) is far smaller than the gap. This replaces the "16% slower" figure for the layer-input model above, measured at load average 1.3 with a different model. No profile was taken, so the limiter is not named; the cache feed (2 x 6 GPU buffers in, same out) and the extra attention keys are the likely cost, unverified.
 
-Plan fit at 3 s (`planRof` in src/ml/rof-plan.ts run with bun, baseMs = the p90 of the 112-frame step as in ml-worker.ts:313-317):
+Plan fit at 3 s (`planRof` in src/ml/rof-plan.ts run with bun, baseMs = the p90 of the 112-frame step as in ml-worker.ts:338-342):
 - Largest baseMs that still returns a plan at 3 s: 742.4 ms (162 frames, block 61696).
 - K/V cached baseMs 759.4: `planRof` returns null at 3 s. DOES NOT FIT.
 - Smallest delay that fits it: 3.51 s (10 ms scan), so the 1 s slider gives 4 s (187 frames).
@@ -166,10 +166,10 @@ Launch 1 is a load outlier for today. All cached p90 are at or below 742.4 ms, t
 Verification of the re-export: outputs identical to `models-out` (max diff 0, fp32 and fp16, cache length 0 and 90); parity fp32 1.79e-05; fp16 mask diff unchanged vs the old file; WebGPU masks old vs new differ by 0 over 8 warm steps.
 
 ### Live check in the extension (stage 3)
-- Cached Duality never played at any delay: no audio from it, so underruns were not measured (the page stayed in bypass).
+- Cached Duality never played at any delay in this check: no audio from it, so underruns were not measured (the page stayed in bypass). It was played live at 5 s later: see "Cached Duality live at 5 s delay" at the end.
 - `planRof` refused the plan with the flag on at 3 s (step 829 ms, then 835 ms) and at 4 s (837 ms).
 - With the flag off (today's Duality) it was refused too: 849 ms and 851 ms at 3 s, the second at load 1.6.
-- Cause: the live baseMs times the whole `stream.process` (JS STFT / iSTFT and input prep, src/ml/ml-worker.ts:284), and takes the p90 of 6 samples, which is the max (src/ml/ml-worker.ts:313-317, src/ml/warmup.ts:12-14). That is about 130 ms above the model-only bench (702 to 705 ms). The gate in src/ml/rof-plan.ts:96-107 (MARGIN 1.3 at :15) fails at any 3 s delay with baseMs above about 790 ms.
+- Cause: the live baseMs times the whole `stream.process` (JS STFT / iSTFT and input prep, src/ml/ml-worker.ts:322), and takes the p90 of 6 samples, which is the max (src/ml/ml-worker.ts:338-342, src/ml/warmup.ts:11-14). That is about 130 ms above the model-only bench (702 to 705 ms). The gate in src/ml/rof-plan.ts:96-108 (MARGIN 1.3 at :18) fails at any 3 s delay with baseMs above about 790 ms.
 - So the blocker for the flag is the live step timing, not the K/V model: today's Duality fails the same gate on this machine.
 - Logs (scratch): `ev/run-3s.log`, `ev/run-4s.log`, `ev-on1/run-3s.log`, `ev-off1/run-3s.log`, `live-off3.log`.
 
@@ -243,7 +243,7 @@ An earlier run at load 2 to 7 with RELOAD=1 gave medians of 795 ms (today) and 8
 `planRof` refused the plan in 11 of 12 launches. The one launch that planned 3.0 s was a today-Duality launch at RELOAD=0. The cached model never planned 3.0 s.
 
 ### How baseMs is made
-`measureSpeed` calls `measure` with skip 2 and n 6 (src/ml/ml-worker.ts:338-341, with the `measure` call at :339). `measure` runs `warmUp` on the whole `stream.process` step (src/ml/ml-worker.ts:322). `warmUp` returns the p90 (src/ml/warmup.ts:16-33, `percentile` at :11-14). For n=6 the p90 index is the sixth of six sorted samples, which is the max. `planRof` uses MARGIN 1.3 (src/ml/rof-plan.ts:18), and the gate sits in `planRof` (src/ml/rof-plan.ts:96-107).
+`measureSpeed` calls `measure` with skip 2 and n 6 (src/ml/ml-worker.ts:338-342, with the `measure` call at :339). `measure` runs `warmUp` on the whole `stream.process` step (src/ml/ml-worker.ts:322). `warmUp` returns the p90 (src/ml/warmup.ts:16-33, `percentile` at :11-14). For n=6 the p90 index is the sixth of six sorted samples, which is the max. `planRof` uses MARGIN 1.3 (src/ml/rof-plan.ts:18), and the gate sits in `planRof` (src/ml/rof-plan.ts:96-108).
 
 ### Where 758 comes from
 Cached, RELOAD=0: the model step median of 720.3 ms, plus 13.2 ms of JS, plus about 24 ms of max-of-6 tail, gives 758 ms. The steps ramp up across the six samples. An example cached run gave 740, 727, 735, 727, 747 and 763 ms, so the slowest samples come last in both flags. The per-run model maxima were 744, 749, 741, 741 and 738 ms for cached, and 730, 732, 734, 736 and 722 ms for today.
@@ -274,3 +274,40 @@ The total is about 5 to 6 ms. Cross-chunk pipelining does not shorten a step. An
 
 ### Conclusion
 With JS at 0, the cached max step is still 738 to 749 ms. So 742 ms cannot be reached reliably without changing the model, the cache length, or the gate (the max-of-6 statistic and MARGIN). Those are out of scope. Today's Duality at 747 ms is within reach of the 5 to 6 ms of cuts.
+
+## Cached Duality live at 5 s delay
+
+### Setup
+Chrome for Testing 159, RELOAD=0, delay set with the `#ml-delay` slider, default full keep. The machine was not quiet: load average 2 to 3 at run start, with other processes running.
+
+### Plan check (s1, `spike/segmem/plan5.sh`)
+10 interleaved launches, 5 per side.
+
+| side | plan accepted | frames | block |
+|---|---|---|---|
+| cached | 3 of 5 | 264 to 272 | about 2.42 to 2.48 s |
+| today | 5 of 5 | 264 to 272 | about 2.42 to 2.48 s |
+
+Cached launch 1 was refused by `planRof` (baseMs 810). Cached launch 4 passed `planRof`, then failed the 5 s gate at about 2025 ms per step.
+
+### Live play (s2, `spike/segmem/plan8.sh`, `spike/segmem/live8.mjs`)
+Each run played for 160 s after READY on a 177.5 s concatenated clip of MUSDB18-HQ mixtures. Underruns come from `AudioContext.playbackStats` ([AudioPlaybackStats](https://developer.mozilla.org/en-US/docs/Web/API/AudioPlaybackStats)) read in the content script world. Chrome ran with `--mute-audio`, so underruns on a real audio device are unverified.
+
+| side | run | misses | slow | underruns |
+|---|---|---|---|---|
+| cached | r1 | 0 | 0 | 0 |
+| cached | r2 | 0 | 0 | 0 |
+| today | r1 | 0 | 5 | 0 |
+| today | r2 | 0 | 37 | 0 |
+
+baseMs was 755 and 758 for cached (267 frames) and 735 and 734 for today (271 to 272 frames). This is n=2 per side, below the 5 the benchmark checklist asks for, on a machine that was not quiet. It is not a verdict.
+
+### Quality (s3, `spike/segmem/results/app5s.json`, `app5s.log`)
+`spike/finetune/eval_set.json`, 30 s windows from 30 s, silent vocals skipped (n=49), vocals SDR only. Both variants ran at 267 frames, block 108032 (2.449 s), keep 245, torch fp32, device mps. Command: `.venv/bin/python -I spike/segmem/eval_segmem.py --app --device mps --fr 267 --block 108032 --out spike/segmem/results/app5s.json`.
+
+| mode | SDR mean | SDR median |
+|---|---|---|
+| today | 12.339 | 12.922 |
+| cached | 12.979 | 13.764 |
+
+Paired delta (cached minus today) +0.640 dB, bootstrap 95% CI [+0.452, +0.865] (2000 resamples, seed 0), t interval [+0.419, +0.860]. Cached wins on 46 songs and loses on 3. 0 NaN or Inf. At 3 s (app3s above) the delta was +0.493 dB, CI [+0.369, +0.628], 43 wins and 6 losses. The 5 s delta is larger and its interval overlaps the 3 s one. One run per setting.
