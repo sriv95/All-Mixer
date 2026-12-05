@@ -223,3 +223,54 @@ Setup: Chrome with the real extension on an Apple M1, ORT-web 1.30.0 webgpu fp16
 - Close the live-vs-bench model gap (about 100 ms, cause unknown).
 - Avoid the readback first-touch stall.
 - A faster or smaller model. JS DSP has about 12 ms left.
+
+## Warm-up gap after merging main (CfT 159)
+
+### Setup
+HEAD is 327e21c, which merges main ed7a4f0 and the JS FFT speed-up 0d345cd. The run used Chrome for Testing 159 and `spike/segmem/live7.mjs` with DELAY=3. Each launch got a fresh browser. The machine ran on AC power with no thermal warning, and the load at launch was 1.25 to 2.13. The logs were in a session scratchpad and are not kept.
+
+### Step timing by launch
+| RELOAD | flag | n | baseMs min | baseMs median | model step median | JS median |
+|---|---|---|---|---|---|---|
+| 0 | today | 4 | 745 | 747 | 715.9 | 13.2 |
+| 0 | cached | 5 | 756 | 758 | 720.3 | 13.2 |
+| 1 | today | 3 | 766 | 771 | 738.5 | 16.0 |
+| 1 | cached | 3 | 775 | 786 | 750.8 | 16.7 |
+
+An earlier run at load 2 to 7 with RELOAD=1 gave medians of 795 ms (today) and 808 ms (cached). Machine load and the page reload explain that run, not the merge.
+
+### planRof at 3 s
+`planRof` refused the plan in 11 of 12 launches. The one launch that planned 3.0 s was a today-Duality launch at RELOAD=0. The cached model never planned 3.0 s.
+
+### How baseMs is made
+`measureSpeed` calls `measure` with skip 2 and n 6 (src/ml/ml-worker.ts:338-341, with the `measure` call at :339). `measure` runs `warmUp` on the whole `stream.process` step (src/ml/ml-worker.ts:322). `warmUp` returns the p90 (src/ml/warmup.ts:16-33, `percentile` at :11-14). For n=6 the p90 index is the sixth of six sorted samples, which is the max. `planRof` uses MARGIN 1.3 (src/ml/rof-plan.ts:18), and the gate sits in `planRof` (src/ml/rof-plan.ts:96-107).
+
+### Where 758 comes from
+Cached, RELOAD=0: the model step median of 720.3 ms, plus 13.2 ms of JS, plus about 24 ms of max-of-6 tail, gives 758 ms. The steps ramp up across the six samples. An example cached run gave 740, 727, 735, 727, 747 and 763 ms, so the slowest samples come last in both flags. The per-run model maxima were 744, 749, 741, 741 and 738 ms for cached, and 730, 732, 734, 736 and 722 ms for today.
+
+### JS sub-stages
+Median ms from the RELOAD=1 run.
+
+| sub-stage | today | cached |
+|---|---|---|
+| prep | 0.3 | 0.3 |
+| stft_fft | 4.0 | 5.0 |
+| stft_pack | 4.5 | 5.7 |
+| istft_fft | 4.3 | 3.9 |
+| mask_apply_ola | 5.1 | 4.7 |
+| crossfade | 0.6 | 0.6 |
+
+### Output-identical cuts
+Each cut keeps the output identical. Expected savings:
+
+| cut | expected saving |
+|---|---|
+| unpack only the selected bins in analyze | about 2 ms |
+| mask sum and OLA | 1 to 2 ms |
+| pre-STFT the known overlap frames during session.run | about 1.7 ms |
+| reuse the x and keep tensors, hoist the map | about 0.3 ms |
+
+The total is about 5 to 6 ms. Cross-chunk pipelining does not shorten a step. Analyze, run and synth form a data dependency, and the EP is webgpu only (src/ml/ml-worker.ts:268).
+
+### Conclusion
+With JS at 0, the cached max step is still 738 to 749 ms. So 742 ms cannot be reached reliably without changing the model, the cache length, or the gate (the max-of-6 statistic and MARGIN). Those are out of scope. Today's Duality at 747 ms is within reach of the 5 to 6 ms of cuts.
