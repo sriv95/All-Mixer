@@ -345,3 +345,59 @@ Load at start was 1.4 to 2.0, but the 1-min average rose to 2.4 to 3 during the 
 - Slow steps: cached was 0 and 0, now 3, 0, 0, 1, 3. Today was 5 and 37, now 4, 1, 2, 2, 1, so the 37 did not repeat. Slow steps are now similar on both sides (7 against 10 over 5 launches).
 - Underruns: cached was 0, now 3 events in 2 of 5 launches (about 11 ms each); today still 0. With real output the cached side is not clean, but the glitches are about 11 ms each, at most 2 per 160 s. n=5 per side, so the difference between sides is small and not tested.
 - Unchanged: block ~2.45 s (263 to 272 frames), step ~1.7 s p50 on both sides, no deadline misses.
+
+## One file, two modes
+
+Question: can the segment-memory Duality file also serve the no-memory mode (empty cache), so users download one file per model type?
+
+Dev switch code: `src/ml/segmem.ts` (`SEGMEM_EMPTY_FLAG`), `src/ml/ml-page.ts`, `src/ml/ml-worker.ts`, `src/worklet/protocol.ts`. Driver: `ab_warmup.sh`, `ab_warmup_sum.py`.
+
+### Weights
+
+- Shipped `models-out/hf/v2/duality.onnx` (460,001,612 B) is the fine-tuned r1 weights (`duality_r1/best_sdr.pt`, step 1590) in the base teacher graph. 0 initializer diffs vs hf/v1; 672 of 882 initializers differ from `teacher_fp16_fixed.onnx` (max 6.55e-3).
+- The earlier segmem file was exported from the teacher, so it was not a drop-in.
+- Re-export, no code change: `.venv/bin/python -I spike/segmem/export_segmem.py --ckpt <path>/duality_r1/best_sdr.pt --out models-out/segmem-r1` gives `models-out/segmem-r1/duality_segmemkv_fp16.onnx`, 459,917,521 B, sha256 `021d5d963aec4d6a37db33212e231aeec6523cbdf895182a6c31b1404c803a78`.
+- Against v2: 633 of 640 large tensors exactly equal, 6 time-layer `to_qkv` exact transposes, 1 exporter constant (`select_scatter_127`) with no counterpart.
+
+### Output parity
+
+`empty_vs_shipped.py --segmem segmem-r1/duality_segmemkv_fp16.onnx --song {0,1}`, CPU EP, MUSDB test songs 0 and 1 from 30 s, 8 chained chunks, keep=0 and a zero-length cache `[60,0,512]` f16 every step.
+
+| Pair | Masks max diff | Waveform max diff |
+|---|---|---|
+| r1 segmem (empty cache) vs shipped, songs 0 and 1 | 0 | 0 (bit-exact) |
+| teacher segmem vs shipped | 3.278 | vocals SDR ~25 dB |
+| teacher segmem vs teacher | 0 | 0 |
+
+The gap was weights, not graph.
+
+### Live warm-up
+
+Chrome for Testing 159, M1, load 1.75 to 1.99 per launch, 5 interleaved launches per cell. A = shipped hf/v2. B = r1 segmem, empty cache (dev switch `localStorage allMixer.segmemEmpty='1'`, default off). Step = median `model_total` of the warm-up records. Values are median [min-max] in ms.
+
+| Delay | Arm | baseMs | step | Gate accepted |
+|---|---|---|---|---|
+| 3 s | A | 743.0 [736.7-748.0] | 706.9 [705.8-717.8] | 2/5 |
+| 3 s | B | 689.5 [678.2-695.9] (n=4, the refused launch prints none) | 654.1 [650.3-655.5] | 4/5 |
+| 5 s | A | 734.5 [729.2-738.2] | 709.8 [704.9-714.1] | 5/5 |
+| 5 s | B | 680.1 [676.0-684.4] | 654.0 [651.9-659.8] | 5/5 |
+
+B is about 7.5% faster and the ranges do not overlap.
+
+### Size and memory
+
+- File size: 459,917,521 B (r1 segmem) vs 460,001,612 B today. One file, about 84 KB smaller.
+- GPU memory: not measurable (ORT WebGPU buffers are not exposed, no CDP counter, unified memory without sudo).
+
+### Fallback design (sketch, not built)
+
+- Switch per run with an `enabled` flag in `SegmemState` (`segmem.ts` step; the dev switch shows the path: keep 0, dispose the held cache).
+- Turn memory off on gate refusal (`src/ml/rof-plan.ts:96-106` `planRof`, `src/ml/ml-worker.ts:348-351`) and on model change.
+- Reset rules are already tested in `src/ml/segmem.test.ts`: seek gives Lc=0 (:114), track change or new epoch (:121), failed step (:125), delay-plan change goes cold (:134), model change goes cold (:149).
+- Underruns are not detected in `src` today (only `splMisses` at `ml-worker.ts:205` and `leakReason` at `ml-worker.ts:561`), so an underrun-based off switch needs a new signal.
+
+### Verdict
+
+- Works as-is with the r1 re-export: yes.
+- Training: not needed for the fallback (empty cache = shipped, bit-exact).
+- Open: the cache SDR gain (+0.5 to +0.64 dB) was measured on teacher weights. On r1 it needs a rerun of the n=49 eval before memory is on by default.

@@ -308,7 +308,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
           profAdd('model_getdata', p3 - p2);
           return { masks, cache: SEGMEM_OUT.map((n) => out[n] as CacheTensor) };
         };
-        segmem = new SegmemState(g.frames, g.block, meta.hop, call, init.segmemKeep);
+        segmem = new SegmemState(g.frames, g.block, meta.hop, call, init.segmemKeep, !!init.segmemEmpty);
       }
       // Noise in, noise out: the time of a step does not depend on the content.
       const nl = new Float32Array(g.block), nr = new Float32Array(g.block);

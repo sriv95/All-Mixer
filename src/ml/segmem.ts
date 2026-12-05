@@ -16,6 +16,8 @@ export const SEGMEM_MAX_FRAMES = 1100;
 export const SEGMEM_FLAG = 'allMixer.segmem';
 /** Dev override of the cached frames: localStorage['allMixer.segmemKeep'] = '96' (runtime input of the graph, no new export). Absent or invalid = ceil(block / hop). */
 export const SEGMEM_KEEP_FLAG = 'allMixer.segmemKeep';
+/** Dev switch (speed measurement): localStorage['allMixer.segmemEmpty'] = '1' runs every step with keep 0 and an empty cache (never fed forward). Default off. */
+export const SEGMEM_EMPTY_FLAG = 'allMixer.segmemEmpty';
 export const segmemKeepOverride = (v: string | null): number | undefined => (v !== null && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
 
 /** The cached graph's URL when the flag is on and the model is Duality, else undefined (= today's path, no cache inputs). */
@@ -42,6 +44,7 @@ export class SegmemState<T extends Disposable> {
     hop: number,
     private readonly call: SegmemCall<T>,
     keep?: number,
+    private readonly empty = false,
   ) {
     this.keep = keep ?? segmemKeep(block, hop);
     if (this.keep > frames) throw new Error(`segmem: keep ${this.keep} > frames ${frames}`);
@@ -55,6 +58,11 @@ export class SegmemState<T extends Disposable> {
 
   /** One step: the cache of the last step in, the new one kept, the old one disposed. */
   async step(x: Float32Array): Promise<Float32Array> {
+    if (this.empty) {
+      const r = await this.call(x, 0, null);
+      r.cache.forEach((t) => t.dispose());
+      return r.masks;
+    }
     const { masks, cache } = await this.call(x, this.keep, this.cache);
     const old = this.cache;
     this.cache = cache;

@@ -7,7 +7,7 @@ import { ML_INIT, STEM_INIT, GPU_PREFERENCES, ML_MODELS, type GpuPreference, typ
 import { keyInstalled, type InstalledModel } from '../shared/model-store';
 import { serveStemCache } from '../shared/stem-cache';
 import { openStemStore } from '../shared/stem-store';
-import { SEGMEM_FLAG, SEGMEM_KEEP_FLAG, segmemKeepOverride, segmemUrl } from './segmem';
+import { SEGMEM_EMPTY_FLAG, SEGMEM_FLAG, SEGMEM_KEEP_FLAG, segmemKeepOverride, segmemUrl } from './segmem';
 import { rememberSpeed, type SpeedCache } from './plan-cache';
 
 const SPEEDS_KEY = 'mlSpeeds';
@@ -90,6 +90,7 @@ window.addEventListener('message', (e: MessageEvent) => {
             // Dev: public/ml/duality_segmemkv_fp16.onnx (copy of models-out/segmem/, gitignored by hand) when localStorage['allMixer.segmem'] === '1' on this page.
             segmemUrl: segmemUrl(model, localStorage.getItem(SEGMEM_FLAG), chrome.runtime.getURL('ml/duality_segmemkv_fp16.onnx')),
             segmemKeep: segmemKeepOverride(localStorage.getItem(SEGMEM_KEEP_FLAG)),
+            segmemEmpty: localStorage.getItem(SEGMEM_EMPTY_FLAG) === '1',
           } satisfies MlWorkerInit,
           [port],
         );
