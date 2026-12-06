@@ -36,7 +36,7 @@ import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { profAdd, profFlush, profNow, setProfSink } from './prof';
 import { SegmemState, SEGMEM_IN, SEGMEM_OUT, type SegmemCall } from './segmem';
-import { LATE_OFF_AT, LateGate, runLadder } from './segmem-ladder';
+import { LATE_OFF_AT, LateGate, runLadder, planWithLadder } from './segmem-ladder';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
@@ -348,17 +348,29 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   let stages: Split[] = [];
   let note = '';
   const speedKeyOf = speedKey({ model: id, modelVersion: init.installed?.version ?? 0, appVersion: init.appVersion ?? '', adapter: adapterName });
-  const measureSpeed = async (): Promise<number> => {
+  /**
+   * The base step with memory on (a memory file; else the only one). `off()` re-times it with memory off on the same session, only when
+   * the plan gate refused the memory-on base (planWithLadder); call `done()` when the search is over.
+   */
+  const measureSpeed = async (): Promise<{ on: number; memoryFile: boolean; off: () => Promise<number>; done: () => void }> => {
     const first = await measure(sw ? SW_BASE_GEOMETRY : DEFAULT_ROF_GEOMETRY, { skip: 2, n: 6 });
-    first.close();
-    return first.wu.p90;
+    const on = first.wu.p90;
+    return { on, memoryFile: first.memory(), off: async () => { first.memoryOff(); return (first.wu = await first.rewarm({ skip: 2, n: 6 })).p90; }, done: () => first.close() };
   };
   /** The speed the plan that was chosen is based on (after corrections). */
   let planBaseMs = 0;
-  const search = async (start: number, w: { skip: number; n: number }): Promise<void> => {
+  const search = async (start: number, w: { skip: number; n: number }, speed?: { memoryFile: boolean; off: () => Promise<number> }): Promise<void> => {
     let baseMs = start;
+    let memoryAllowed = true; // false once the plan came from the memory-off base: only the memory-off rung
     for (let attempt = 0; attempt < 3 && !chosen; attempt++) {
-      const g = planRof((wantMs / 1000) * ML_SAMPLE_RATE, baseMs, stages.map(costOf), meta.hop);
+      // The plan gate follows the ladder: a memory-on base that finds no plan is not "too slow" while the memory-off base does.
+      const lp = await planWithLadder(!!speed?.memoryFile && memoryAllowed, true, baseMs, speed?.off, (b) => planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop));
+      if (lp.onRefused) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=plan base=${baseMs.toFixed(0)}ms off-base=${lp.baseMs.toFixed(0)}ms delay=${Math.round(wantMs)}ms planned-off=${lp.g ? 1 : 0}`);
+      const g = lp.g;
+      if (lp.onRefused) {
+        baseMs = lp.baseMs;
+        memoryAllowed = false;
+      }
       if (!g) {
         note = `too slow for a ${Math.round(wantMs / 1000)} s delay (a step takes ${baseMs.toFixed(0)} ms for ${((BASE_FRAMES * meta.hop) / ML_SAMPLE_RATE).toFixed(1)} s of audio${stages.map((s) => `, a ${s.id} run ${s.ms.toFixed(0)} ms`).join('')})${wantMs < DELAY_RANGE[init.model].max * 1000 ? ': try a longer delay limit' : ''}`;
         break;
@@ -369,8 +381,12 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
         const passes = (): boolean => init.offline || r.wu.p95 + stageMs <= gateMs(g);
         // Ladder (docs/formal-verification/segmem-fallback): memory-on warm-up (measure ran it) -> memory off on the same session -> too slow.
         const memFile = r.memory();
-        const mode = await runLadder(memFile, true, async (mem) => {
-          if (mem) return passes();
+        const mode = await runLadder(memFile, memoryAllowed, async (mem) => {
+          if (mem) {
+            const ok = passes();
+            if (!ok) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=warmup p95=${r.wu.p95.toFixed(1)}ms gate=${gateMs(g).toFixed(1)}ms frames=${g.frames}`);
+            return ok;
+          }
           if (memFile) {
             r.memoryOff();
             r.wu = await r.rewarm(w);
@@ -408,7 +424,12 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     // Nothing remembered, or it no longer holds (another load on the GPU): measure now.
     if (!chosen) {
       note = '';
-      await search(await measureSpeed(), { skip: 1, n: 8 });
+      const sp = await measureSpeed();
+      try {
+        await search(sp.on, { skip: 1, n: 8 }, sp);
+      } finally {
+        sp.done();
+      }
     }
   } catch (e) {
     return unavailable(`warm-up: ${String(e)}`);
@@ -458,6 +479,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     if (chosen!.memory() && lateGate.late(performance.now())) {
       chosen!.memoryOff();
       console.info(`[all-mixer ml] [segmem] switch-off reason=late-steps late=${LATE_OFF_AT} step=${stepMs.toFixed(0)}ms gate=${geometry.warmupP90Ms.toFixed(0)}ms`);
+      return; // that step ran with memory on: its time is not the speed of the memory-off plan, so it is not remembered
     }
     if (init.timing) console.info(`[all-mixer ml] [leak] reason=slow step=${stepMs.toFixed(0)}ms gate=${geometry.warmupP90Ms.toFixed(0)}ms: remembering base ${planBaseMs.toFixed(0)} -> ${baseMs.toFixed(0)} ms for the next plan`);
     planBaseMs = baseMs; // a repeat reports the corrected speed, not the old one again

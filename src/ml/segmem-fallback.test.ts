@@ -1,7 +1,9 @@
 // Drives the actions of docs/formal-verification/segmem-fallback/segmem-fallback.qnt through the real ladder, gate and SegmemState.
 import { describe, expect, it } from 'vitest';
 import { SegmemState, SEGMEM_TENSORS, type SegmemCall } from './segmem';
-import { LATE_OFF_AT, LateGate, runLadder } from './segmem-ladder';
+import { LATE_OFF_AT, LateGate, planWithLadder, runLadder } from './segmem-ladder';
+import { HOP, planRof } from './rof-plan';
+import { ML_SAMPLE_RATE } from '../worklet/protocol';
 
 class Buf {
   disposed = false;
@@ -139,5 +141,31 @@ describe('segmem resets (seek, trackChangeKeep)', () => {
     await off.state.step(x);
     expect(off.calls[0]).toEqual({ keep: 0, cache: null });
     expect(off.held[0].every((b) => b.disposed)).toBe(true);
+  });
+});
+
+describe('segmem plan gate follows the ladder (tooSlowOnlyIfOffFails)', () => {
+  // Duality memory file at a 3 s delay: base step 760 ms with memory on is refused by planRof, 688 ms with memory off plans.
+  const plan = (b: number) => planRof(3 * ML_SAMPLE_RATE, b, [], HOP);
+  it('the fixture: memory-on base refused, memory-off base plans', () => {
+    expect(plan(760)).toBeNull();
+    expect(plan(688)).not.toBeNull();
+  });
+  it('memory-on base refused: plans from the memory-off base, only the memory-off rung left', async () => {
+    const r = await planWithLadder(true, true, 760, async () => 688, plan);
+    expect(r.g).not.toBeNull();
+    expect(r).toMatchObject({ baseMs: 688, memoryAllowed: false, onRefused: true });
+  });
+  it('too slow only when the memory-off base is refused too', async () => {
+    const r = await planWithLadder(true, true, 900, async () => 880, plan);
+    expect(r.g).toBeNull();
+  });
+  it('memory-on base plans, or a file without memory: no memory-off measurement', async () => {
+    const off = async (): Promise<number> => {
+      throw new Error('must not measure');
+    };
+    expect((await planWithLadder(true, true, 600, off, plan)).memoryAllowed).toBe(true);
+    expect((await planWithLadder(false, true, 760, off, plan)).g).toBeNull();
+    expect((await planWithLadder(true, false, 760, off, plan)).g).toBeNull();
   });
 });

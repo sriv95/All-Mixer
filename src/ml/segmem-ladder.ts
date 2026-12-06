@@ -24,6 +24,29 @@ export async function runLadder(memoryFile: boolean, memoryAllowed: boolean, war
   return ok ? 'off' : 'slow';
 }
 
+export interface LadderPlan<G> {
+  /** The geometry, or null when neither rung can plan one (today's "too slow"). */
+  g: G | null;
+  /** The base step the plan came from (memory-on, or memory-off after the memory-on base refused). */
+  baseMs: number;
+  /** The memory-on rung is still to run on this plan (false = planned from the memory-off base: only the memory-off rung). */
+  memoryAllowed: boolean;
+  /** The memory-on base found no plan (the log line `ladder on-refused stage=plan`). */
+  onRefused: boolean;
+}
+
+/**
+ * The plan gate follows the ladder (spec: tooSlowOnlyIfOffFails). `plan(baseMs)` is the geometry search. A memory file plans from the
+ * memory-on base first; if that finds nothing, the memory-off base (`offBase()`, a re-measure with memory off) plans instead, and the
+ * plan then only has the memory-off rung. A file without memory, or memory forced off, plans from `onBase` only (today's path).
+ */
+export async function planWithLadder<G>(memoryFile: boolean, memoryAllowed: boolean, onBase: number, offBase: (() => Promise<number>) | undefined, plan: (baseMs: number) => G | null): Promise<LadderPlan<G>> {
+  const g = plan(onBase);
+  if (g || !memoryFile || !memoryAllowed || !offBase) return { g, baseMs: onBase, memoryAllowed: true, onRefused: false };
+  const base = await offBase();
+  return { g: plan(base), baseMs: base, memoryAllowed: false, onRefused: true };
+}
+
 /** Counts late steps of one plan; says once when memory has to go off. Never switches back on (a new plan makes a new one). */
 export class LateGate {
   private times: number[] = [];

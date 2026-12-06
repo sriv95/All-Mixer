@@ -10,17 +10,17 @@ Model is abstract: the gate result is a per-plan device fact (`memOnOk` implies 
 
 | Quint action | What it models | code: |
 |---|---|---|
-| `init` | ladder at start, memory-on warm-up in flight | code: src/ml/ml-worker.ts:320 (memory on at SegmemState creation), src/ml/ml-worker.ts:372 (ladder) |
-| `buildPlan("trackChangeRebuild")` | track change that rebuilds the plan: cache cleared, ladder reruns | code: src/ml/ml-worker.ts:220-222 (a rebuilt plan = new startRoformer Run, ladder reruns), src/ml/ml-worker.ts:372 |
-| `buildPlan("delayChange")` | delay-plan change = new Run, also mid-warm-up (old warm-up becomes stale) | code: src/ml/ml-worker.ts:222 (myGen), src/ml/ml-worker.ts:372-380 (new Run: fresh ladder from memory on; the old Run's result dropped) |
-| `buildPlan("modelChange")` | model change = new Run | code: src/ml/ml-worker.ts:222, src/ml/ml-worker.ts:372 |
-| `warmDone` | warm-up of the current plan returns: memory-on pass -> play with memory; fail -> memory-off warm-up; memory-off pass -> play without memory; fail -> too slow | code: src/ml/segmem-ladder.ts:16-24 (runLadder), src/ml/ml-worker.ts:372-379 |
-| `staleDone` | warm-up of a replaced plan returns, must be discarded | code: src/ml/segmem-ladder.ts:19,22 (current() false = stale), src/ml/ml-worker.ts:416 (no result posted) |
+| `init` | ladder at start, memory-on warm-up in flight | code: src/ml/ml-worker.ts:320 (memory on at SegmemState creation), src/ml/ml-worker.ts:384 (ladder) |
+| `buildPlan("trackChangeRebuild")` | track change that rebuilds the plan: cache cleared, ladder reruns | code: src/ml/ml-worker.ts:220-222 (a rebuilt plan = new startRoformer Run, ladder reruns), src/ml/ml-worker.ts:384 |
+| `buildPlan("delayChange")` | delay-plan change = new Run, also mid-warm-up (old warm-up becomes stale) | code: src/ml/ml-worker.ts:222 (myGen), src/ml/ml-worker.ts:384-405 (new Run: fresh ladder from memory on; the old Run's result dropped) |
+| `buildPlan("modelChange")` | model change = new Run | code: src/ml/ml-worker.ts:222, src/ml/ml-worker.ts:384 |
+| `warmDone` | warm-up of the current plan returns: memory-on pass -> play with memory; fail -> memory-off warm-up; memory-off pass -> play without memory; fail -> too slow | code: src/ml/segmem-ladder.ts:16-24 (runLadder), src/ml/ml-worker.ts:384-395 |
+| `staleDone` | warm-up of a replaced plan returns, must be discarded | code: src/ml/segmem-ladder.ts:19,22 (current() false = stale), src/ml/ml-worker.ts:437 (no result posted) |
 | `playStep` | a normal step; with memory on it fills the cache | code: src/ml/segmem.ts:64 (SegmemState.step fills the cache with memory on) |
-| `lateStep` | slow step or splMiss; memory on and 2nd late step in the window: memory off for the rest of the plan; worklet bypass at the 3rd | code: src/ml/ml-worker.ts:458-459 (existing slow-step signal), src/ml/segmem-ladder.ts:35-41 (LateGate) |
+| `lateStep` | slow step or splMiss; memory on and 2nd late step in the window: memory off for the rest of the plan; worklet bypass at the 3rd | code: src/ml/ml-worker.ts:475-479 (existing slow-step signal), src/ml/segmem-ladder.ts:35-41 (LateGate) |
 | `windowExpire` | the 10 s window passes, late counter back to 0 | code: src/ml/segmem-ladder.ts:36 (times older than 10 s dropped) |
-| `seek` | cache cleared, on/off state of the plan unchanged | code: src/ml/ml-worker.ts:573 (engine.reset -> SegmemState.reset, memory flag kept) |
-| `trackChangeKeep` | track change that does not rebuild the plan: cache cleared, state unchanged | code: src/ml/ml-worker.ts:573 (new epoch -> engine.reset, same) |
+| `seek` | cache cleared, on/off state of the plan unchanged | code: src/ml/ml-worker.ts:595 (engine.reset -> SegmemState.reset, memory flag kept) |
+| `trackChangeKeep` | track change that does not rebuild the plan: cache cleared, state unchanged | code: src/ml/ml-worker.ts:595 (new epoch -> engine.reset, same) |
 
 ## Invariants
 
@@ -35,4 +35,4 @@ Model is abstract: the gate result is a per-plan device fact (`memOnOk` implies 
 
 Able to fail: the variants `nooffrung`, `applystale`, `norestart`, `nocacheclear`, `seekon`, `latethreshold` must each fail one invariant. Witness checks (`neverPlays`, `neverTooSlow`, `neverMemPlay`, `neverOffPlay`, `neverSwitchedOff`) must fail: the states are reachable, so the passes are not vacuous.
 
-Not modelled: warm-up timing and sampling, the gate rule (MARGIN), real window timing (the 10 s window is the `windowExpire` action), cache contents.
+Not modelled: the plan search as its own step (it is part of the abstract gate fact `memOnOk`; the model did not catch the base-step refusal in `planRof`, covered by the `planWithLadder` tests in src/ml/segmem-fallback.test.ts), warm-up timing and sampling, the gate rule (MARGIN), real window timing (the 10 s window is the `windowExpire` action), cache contents.
