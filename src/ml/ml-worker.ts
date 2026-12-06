@@ -239,7 +239,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     if (!inst) return unavailable(`the ${MODEL_LABEL[id]} model is not downloaded`);
     if (inst.format !== MODEL_FORMAT) return unavailable(`the ${MODEL_LABEL[id]} model is out of date: download it again`);
     const files = opfsFiles();
-    const [onnx, metaFile] = modelFileNames(id);
+    const [onnx, metaFile] = modelFileNames(init.installedId ?? id);
     const [b, m] = await Promise.all([
       // Dev flag (segmem): the cached Duality graph from the extension's own files (public/ml/), not the downloaded model; meta is the same.
       init.segmemUrl && id === 'duality' ? fetch(init.segmemUrl).then((x) => x.arrayBuffer()) : readModelFile(files, inst.version, onnx, inst.files[onnx]).then((x) => x.arrayBuffer()),

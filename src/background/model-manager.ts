@@ -48,7 +48,8 @@ export class ModelManager {
   }
 
   /** Download the newest version of model `id` (resumes a partial download). Calls for the same model while one runs share it. */
-  install(id: ModelId): Promise<void> {
+  install(requested: ModelId): Promise<void> {
+    const id = requested === 'duality' ? 'duality-mem' : requested; // a new build never downloads the legacy Duality file
     let p = this.running.get(id);
     if (!p) {
       p = this.run(id).finally(() => this.running.delete(id));
@@ -59,6 +60,11 @@ export class ModelManager {
 
   /** Forget model `id` and delete its chunks. A running download of it is not stopped (the UI offers this only for an installed model). */
   async uninstall(id: ModelId): Promise<void> {
+    if (id === 'duality') await this.remove('duality-mem'); // one Duality row: remove whichever file is installed
+    await this.remove(id);
+  }
+
+  private async remove(id: ModelId): Promise<void> {
     await this.area.remove(keyInstalled(id));
     await this.area.remove(keyProgress(id));
     await pruneModel(this.files, id, { version: 0, files: {} });
@@ -102,6 +108,7 @@ export class ModelManager {
       await this.area.set({ [keyInstalled(id)]: installed, [keyRemote(id)]: { ...remote, checkedAt: this.now() } satisfies RemoteRecord });
       await this.area.remove(keyProgress(id));
       await pruneModel(this.files, id, installed);
+      if (id === 'duality-mem') await this.remove('duality'); // only now, with the replacement complete: the legacy file frees its disk
     } catch (e) {
       await this.area.set({ [keyProgress(id)]: { phase: 'error', version, done: 0, total, at: this.now(), error: e instanceof Error ? e.message : String(e) } satisfies Progress });
     }

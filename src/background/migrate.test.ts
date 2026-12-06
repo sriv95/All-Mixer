@@ -47,4 +47,31 @@ describe('migrateModels', () => {
     await migrateModels(s.area, s.files);
     expect(JSON.stringify([d, [...s.m]])).toBe(after);
   });
+  it('keeps the legacy duality chunks and record (an upgrade removes them only after duality-mem is installed)', async () => {
+    const d: Record<string, unknown> = { 'modelInstalled.duality': { version: 2, files: {} } };
+    const s = setup(['v2-duality.onnx.0000', 'v2-duality-meta.json.0000', 'v3-duality-mem.onnx.0000', 'v3-duality-mem-meta.json.0000'], d);
+    await migrateModels(s.area, s.files);
+    expect([...s.m].sort()).toEqual(['v2-duality-meta.json.0000', 'v2-duality.onnx.0000', 'v3-duality-mem-meta.json.0000', 'v3-duality-mem.onnx.0000']);
+    expect(d['modelInstalled.duality']).toBeDefined();
+  });
+
+  describe('legacy duality cleanup', () => {
+    const legacy = ['v2-duality.onnx.0000', 'v2-duality-meta.json.0000'];
+    const mem = ['v3-duality-mem.onnx.0000', 'v3-duality-mem-meta.json.0000'];
+    it('removes legacy duality chunks and record once duality-mem is installed', async () => {
+      const d: Record<string, unknown> = { 'modelInstalled.duality': { version: 2, files: {} }, 'modelInstalled.duality-mem': { version: 3, files: {} } };
+      const s = setup([...legacy, ...mem], d);
+      await migrateModels(s.area, s.files);
+      expect([...s.m].sort()).toEqual([...mem].sort());
+      expect(d['modelInstalled.duality']).toBeUndefined();
+      expect(d['modelInstalled.duality-mem']).toBeDefined();
+    });
+    it('keeps legacy duality while duality-mem is only partial', async () => {
+      const d: Record<string, unknown> = { 'modelInstalled.duality': { version: 2, files: {} }, 'modelProgress.duality-mem': { phase: 'downloading' } };
+      const s = setup([...legacy, mem[0]], d);
+      await migrateModels(s.area, s.files);
+      expect([...s.m].sort()).toEqual([...legacy, mem[0]].sort());
+      expect(d['modelInstalled.duality']).toBeDefined();
+    });
+  });
 });

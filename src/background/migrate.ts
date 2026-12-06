@@ -1,4 +1,4 @@
-import type { ModelFiles } from '../shared/model-files';
+import { pruneModel, type ModelFiles } from '../shared/model-files';
 import { MODEL_IDS, keyInstalled, keyProgress, keyRemote, modelFileNames, type ModelId } from '../shared/model-store';
 
 type Area = { get(key: string): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void>; remove(key: string): Promise<void> };
@@ -28,5 +28,11 @@ export async function migrateModels(area: Area, files: ModelFiles): Promise<void
     await area.remove(keyRemote(o));
     await area.remove(keyProgress(o));
     await area.remove(keyInstalled(o));
+  }
+  // One Duality file per user: a crash after duality-mem finished but before the install removed the legacy file leaves both.
+  if ((await area.get(keyInstalled('duality-mem')))[keyInstalled('duality-mem')]) {
+    await area.remove(keyInstalled('duality'));
+    await area.remove(keyProgress('duality'));
+    await pruneModel(files, 'duality', { version: 0, files: {} });
   }
 }

@@ -4,7 +4,7 @@
 // worker's ready/unavailable → parent. Blocks then flow worklet ↔ worker without touching this page.
 import { ML_INIT, STEM_INIT, GPU_PREFERENCES, ML_MODELS, type GpuPreference, type FromMlWorker, type MlSpeedMsg, type MlProfMsg, type MlModel, type MlWorkerInit, type ToMlWorker } from '../worklet/protocol';
 
-import { keyInstalled, type InstalledModel } from '../shared/model-store';
+import { installedIdFor, keyInstalled, type InstalledModel } from '../shared/model-store';
 import { serveStemCache } from '../shared/stem-cache';
 import { openStemStore } from '../shared/stem-store';
 import { SEGMEM_EMPTY_FLAG, SEGMEM_FLAG, SEGMEM_KEEP_FLAG, segmemForcedOff, segmemKeepOverride, segmemUrl } from './segmem';
@@ -59,13 +59,14 @@ window.addEventListener('message', (e: MessageEvent) => {
     const w = worker;
     // Debug stall hook (off by default): see src/README.md, Debug.
     void chrome.storage.local
-      .get([SPEEDS_KEY, 'debug.mlStallMs', 'debug.mlStallAfterMs', 'debug.mlTiming', keyInstalled(model === 'mdx' ? 'compat' : model), ...(drums ? [keyInstalled('drums')] : []), ...(guitar ? [keyInstalled('guitar')] : [])])
+      .get([SPEEDS_KEY, 'debug.mlStallMs', 'debug.mlStallAfterMs', 'debug.mlTiming', keyInstalled(model === 'mdx' ? 'compat' : model), ...(model === 'duality' ? [keyInstalled('duality-mem')] : []), ...(drums ? [keyInstalled('drums')] : []), ...(guitar ? [keyInstalled('guitar')] : [])])
       .catch(() => ({}) as Record<string, unknown>)
       .then((o) => {
         const stallMs = Number(o['debug.mlStallMs']) > 0 ? Number(o['debug.mlStallMs']) : 0;
         const stallAfterMs = Number(o['debug.mlStallAfterMs']) >= 0 && o['debug.mlStallAfterMs'] != null ? Number(o['debug.mlStallAfterMs']) : 5000;
         // Timing log (off by default): localStorage['all-mixer-ml-timing'] = '1' on this page (the ml.html iframe).
         const timing = localStorage.getItem('all-mixer-ml-timing') === '1' || o['debug.mlTiming'] === true;
+        const fileId = installedIdFor(model === 'mdx' ? 'compat' : model, (i) => !!o[keyInstalled(i)]); // Duality: the memory file once installed, else the legacy one
         w.postMessage(
           {
             type: 'init',
@@ -76,7 +77,8 @@ window.addEventListener('message', (e: MessageEvent) => {
             port,
             modelUrl: chrome.runtime.getURL('ml/vocals.onnx'),
             mdxUrl: chrome.runtime.getURL('ml/mdx.onnx'),
-            installed: o[keyInstalled(model === 'mdx' ? 'compat' : model)] as InstalledModel | undefined, // for 'mdx': the fp32 files, used only on a GPU without shader-f16
+            installed: o[keyInstalled(fileId)] as InstalledModel | undefined, // for 'mdx': the fp32 files, used only on a GPU without shader-f16
+            installedId: fileId, // which id owns the installed files (their names): 'duality' resolves to 'duality-mem' or the legacy 'duality'
             drums,
             guitar,
             gpu,

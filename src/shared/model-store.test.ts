@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_FORMAT, MODEL_LABEL, VOCAL_MODEL_IDS, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
+import { MODEL_FORMAT, MODEL_IDS, dualityState, installedIdFor, MODEL_LABEL, VOCAL_MODEL_IDS, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
 
 const files = { 'duality.onnx': 100, 'duality-meta.json': 10 };
 const inst = (version: number, format = MODEL_FORMAT): InstalledModel => ({ format, version, files });
@@ -89,5 +89,37 @@ describe('modelState', () => {
   });
   it('a first install needs a newer extension when only another format is published', () => {
     expect(modelState(undefined, remote(1, MODEL_FORMAT + 1), undefined, 0)).toEqual({ kind: 'incompatible' });
+  });
+});
+
+describe('duality-mem', () => {
+  const mfiles = { 'duality-mem.onnx': 100, 'duality-mem-meta.json': 10 };
+  const manifest = { format: 2, models: { duality: { version: 2, files }, 'duality-mem': { version: 3, files: mfiles } } };
+
+  it('a released build (2233fc4 MODEL_IDS, same loop) ignores duality-mem and keeps duality v2', () => {
+    const OLD_IDS = ['duality', 'deux', 'sw', 'drums', 'guitar', 'compat'];
+    const m = manifest.models as Record<string, { version: number }>;
+    const seen = OLD_IDS.filter((id) => m[id]).map((id) => `${id}@${m[id].version}`);
+    expect(seen).toEqual(['duality@2']);
+  });
+  it('the new client reads both entries, and the memory file has its own names', () => {
+    expect(modelFileNames('duality-mem')).toEqual(['duality-mem.onnx', 'duality-mem-meta.json']);
+    expect(Object.keys(parseManifest(manifest) ?? {}).sort()).toEqual(['duality', 'duality-mem']);
+    expect(MODEL_IDS).toContain('duality');
+    expect(MODEL_LABEL['duality-mem']).toBe('High quality');
+  });
+  it('duality resolves to the memory file when installed, else the legacy one', () => {
+    expect(installedIdFor('duality', (i) => i === 'duality-mem')).toBe('duality-mem');
+    expect(installedIdFor('duality', (i) => i === 'duality')).toBe('duality');
+    expect(installedIdFor('deux', () => true)).toBe('deux');
+  });
+  it('one Duality row: update while only the legacy file is installed, ready after, nothing to offer without a memory entry', () => {
+    const memRemote = { ...remote(3), files: mfiles };
+    expect(dualityState({ installed: inst(2) }, { remote: memRemote }, 0)).toEqual({ kind: 'update', version: 3, size: 110 });
+    expect(dualityState({ installed: inst(2) }, {}, 0)).toEqual({ kind: 'ready', version: 2 });
+    expect(dualityState({}, { installed: inst(3), remote: memRemote }, 0)).toEqual({ kind: 'ready', version: 3 });
+    expect(dualityState({}, { remote: memRemote }, 0)).toEqual({ kind: 'missing', size: 110 });
+    expect(dualityState({ installed: inst(2) }, { remote: memRemote, progress: prog({ version: 3 }) }, 1000)).toMatchObject({ kind: 'downloading' });
+    expect(dualityState({ installed: inst(2) }, { remote: memRemote, progress: prog({ phase: 'error', error: 'x' }) }, 1000)).toMatchObject({ kind: 'error' });
   });
 });

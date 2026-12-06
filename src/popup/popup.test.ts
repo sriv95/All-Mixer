@@ -369,7 +369,7 @@ describe('popup', () => {
     });
 
     it('offers a download when the model is missing and asks the background to install that model', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality': remote(1) } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality-mem': remote(1) } });
       expect(el('model-text').textContent).toMatch(/High quality is a one-time download \(100 MB\)/);
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'duality' });
@@ -390,7 +390,7 @@ describe('popup', () => {
     it('shows download progress without a button', async () => {
       await load({
         stored: { mode: 'separate', mlModel: 'duality' },
-        local: { 'modelRemote.duality': remote(1), 'modelProgress.duality': { phase: 'downloading', version: 1, done: 50 * 2 ** 20, total: 100 * 2 ** 20, at: Date.now() } },
+        local: { 'modelRemote.duality-mem': remote(1), 'modelProgress.duality-mem': { phase: 'downloading', version: 1, done: 50 * 2 ** 20, total: 100 * 2 ** 20, at: Date.now() } },
       });
       expect(el('model-text').textContent).toMatch(/Downloading… 50% \(50 MB of 100 MB\)/);
       expect(has('model-btn')).toBe(false);
@@ -399,19 +399,19 @@ describe('popup', () => {
     });
 
     it('shows no progress bar when nothing is downloading', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality': remote(1) } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality-mem': remote(1) } });
       expect(el('model-row').querySelector('[role=progressbar]')).toBeNull();
     });
 
     it('shows an update button even when the default model is selected', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'mdx' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.duality': remote(2) } });
+      await load({ stored: { mode: 'separate', mlModel: 'mdx' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.duality-mem': remote(2) } });
       expect(has('model-row')).toBe(true);
       expect(el('model-text').textContent).toMatch(/Update available: High quality model v2/);
       expect(el('model-btn').textContent).toBe('Update');
     });
 
     it('says installed when up to date', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.duality': remote(1) } });
+      await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelInstalled.duality-mem': installedV1, 'modelRemote.duality-mem': remote(1) } });
       expect(el('model-text').textContent).toBe('High quality model v1 installed.');
       expect(has('model-btn')).toBe(false);
       expect(el('model-uninstall').textContent).toBe('Uninstall model');

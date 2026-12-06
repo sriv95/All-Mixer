@@ -25,15 +25,23 @@ export const CHUNK = 8 * 2 ** 20;
  * 'compat' is the Default model (MDX-Net + Spleeter) in fp32, for GPUs without WebGPU shader-f16 (e.g. AMD Polaris):
  * the packed Default models are fp16 and cannot run there. It is not a menu entry; the popup offers it when the GPU needs it.
  */
-export type ModelId = 'duality' | 'deux' | 'sw' | 'drums' | 'guitar' | 'compat';
-export const MODEL_IDS: readonly ModelId[] = ['duality', 'deux', 'sw', 'drums', 'guitar', 'compat'];
+export type ModelId = 'duality' | 'duality-mem' | 'deux' | 'sw' | 'drums' | 'guitar' | 'compat';
+/**
+ * 'duality' is the legacy file (v2, no cache inputs) that released builds download; a new build never downloads it, it only
+ * keeps and reads an install that exists, until 'duality-mem' (the segment-memory export) replaces it. The id differs because a
+ * released build ignores manifest ids it does not know (parseManifest), so it never sees the memory file.
+ */
+export const MODEL_IDS: readonly ModelId[] = ['duality', 'duality-mem', 'deux', 'sw', 'drums', 'guitar', 'compat'];
 /** The downloadable Model menu entries. */
 export const VOCAL_MODEL_IDS: readonly ModelId[] = ['duality', 'deux', 'sw'];
 /** Menu names. */
-export const MODEL_LABEL: Readonly<Record<ModelId, string>> = { duality: 'High quality', deux: 'Best Vocal', sw: 'Best Instrumental', drums: 'Drum split', guitar: 'Guitar split', compat: 'Fast (Default, this GPU)' };
+export const MODEL_LABEL: Readonly<Record<ModelId, string>> = { duality: 'High quality', 'duality-mem': 'High quality', deux: 'Best Vocal', sw: 'Best Instrumental', drums: 'Drum split', guitar: 'Guitar split', compat: 'Fast (Default, this GPU)' };
 /** The files of a model: weights and, for the RoFormers, the STFT metadata. */
 export const modelFileNames = (id: ModelId): string[] =>
   id === 'drums' ? ['drums.onnx'] : id === 'compat' ? ['compat-mdx.onnx', 'compat-vocals.onnx'] : [`${id}.onnx`, `${id}-meta.json`];
+
+/** The id whose installed files serve `id` (the Model menu value 'duality'): 'duality-mem' when it is installed, else the legacy 'duality'. */
+export const installedIdFor = (id: ModelId, hasInstalled: (id: ModelId) => boolean): ModelId => (id === 'duality' && hasInstalled('duality-mem') ? 'duality-mem' : id);
 
 /** Files of one model version, name → size in bytes. */
 export type ModelFileSizes = Record<string, number>;
@@ -116,6 +124,20 @@ export function modelState(installedRec: InstalledModel | undefined, remote: Rem
   if (!installed) return remote && !usable ? { kind: 'incompatible' } : { kind: 'missing', size: usable ? totalBytes(usable.files) : null };
   if (usable && usable.version > installed.version) return { kind: 'update', version: usable.version, size: totalBytes(usable.files) };
   return { kind: 'ready', version: installed.version };
+}
+
+type ModelRecords = { installed?: InstalledModel; remote?: RemoteRecord; progress?: Progress };
+
+/**
+ * The one Duality row: the 'duality-mem' state, except while only the legacy 'duality' file is installed. Then the row is
+ * ready (no memory file published), or offers the update to 'duality-mem' (a failed one shows its error and a retry).
+ */
+export function dualityState(legacy: ModelRecords, mem: ModelRecords, now: number): ModelState {
+  const s = modelState(mem.installed, mem.remote, mem.progress, now);
+  const old = legacy.installed?.format === MODEL_FORMAT ? legacy.installed : undefined;
+  if (!old || s.kind !== 'missing' && s.kind !== 'incompatible') return s;
+  if (s.kind === 'missing' && s.size !== null && mem.remote) return { kind: 'update', version: mem.remote.version, size: s.size };
+  return { kind: 'ready', version: old.version };
 }
 
 export const mb = (bytes: number): string => `${Math.round(bytes / 2 ** 20)} MB`;
