@@ -17,10 +17,11 @@ import { resolve } from 'node:path';
 const FORMAT = 2; // MODEL_FORMAT in src/shared/model-store.ts
 const IDS = ['duality-mem', 'deux', 'sw', 'drums', 'guitar', 'compat']; // MODEL_IDS in src/shared/model-store.ts
 const filesOf = (id) => (id === 'drums' ? ['drums.onnx'] : id === 'compat' ? ['compat-mdx.onnx', 'compat-vocals.onnx'] : [`${id}.onnx`, `${id}-meta.json`]); // modelFileNames there
-// shortcut: remove once old extension versions are gone. Extensions before kim2 download High quality as `roformer`, those before kara2 as `kim2`, and kara2 itself was removed later; they skip ids they do not know, so listing them keeps them working and new ones ignore them. Their files stay hosted at their old version (not copied here).
+// shortcut: remove once old extension versions are gone. Extensions before kim2 download High quality as `roformer`, those before kara2 as `kim2`, and kara2 itself was removed later (builds that still read `kara2` need its entry); they skip ids they do not know, so listing them keeps them working and new ones ignore them. Their files stay hosted at their old version (not copied here).
 export const LEGACY = {
   roformer: { version: 2, files: ['roformer.onnx', 'roformer-meta.json'] },
   kim2: { version: 1, files: ['kim2.onnx', 'kim2-meta.json'] },
+  kara2: { version: 1, files: ['kara2.onnx', 'kara2-meta.json'] },
   // Released builds download High quality as `duality` (v2, no cache inputs) and would download the memory file if it kept that id. The new build uses `duality-mem` (the memory export, its own version dir) and never reads this entry.
   duality: { version: 2, files: ['duality.onnx', 'duality-meta.json'] },
 };

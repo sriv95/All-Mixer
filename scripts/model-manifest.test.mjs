@@ -17,6 +17,7 @@ it('lists duality at v2 (not copied) for released builds and duality-mem at its 
   for (const f of ['duality-mem.onnx', 'duality-mem-meta.json', 'deux.onnx', 'deux-meta.json', 'sw.onnx', 'sw-meta.json', 'drums.onnx', 'guitar.onnx', 'guitar-meta.json', 'compat-mdx.onnx', 'compat-vocals.onnx']) writeFileSync(join(src, f), 'y'.repeat(3));
   writeFileSync(join(src, 'hf/v2', 'roformer.onnx'), 'r'); writeFileSync(join(src, 'hf/v2', 'roformer-meta.json'), 'r');
   mkdirSync(join(src, 'hf/v1'), { recursive: true });
+  writeFileSync(join(src, 'hf/v1', 'kara2.onnx'), 'a'); writeFileSync(join(src, 'hf/v1', 'kara2-meta.json'), 'a');
   writeFileSync(join(src, 'hf/v1', 'kim2.onnx'), 'k'); writeFileSync(join(src, 'hf/v1', 'kim2-meta.json'), 'k');
   const r = spawnSync('node', ['scripts/model-manifest.mjs', 'duality-mem=3', 'deux=2', 'sw=1', 'drums=1', 'guitar=1', 'compat=2'], { encoding: 'utf8', env: { ...process.env, MODELS_OUT: src } });
   expect(r.status, r.stderr).toBe(0);
@@ -24,5 +25,6 @@ it('lists duality at v2 (not copied) for released builds and duality-mem at its 
   expect(m.format).toBe(2);
   expect(m.models.duality).toEqual({ version: 2, files: { 'duality.onnx': 7, 'duality-meta.json': 7 } });
   expect(m.models['duality-mem']).toEqual({ version: 3, files: { 'duality-mem.onnx': 3, 'duality-mem-meta.json': 3 } });
+  expect(m.models.kara2).toEqual({ version: 1, files: { 'kara2.onnx': 1, 'kara2-meta.json': 1 } }); // live v1 entry older builds read
   expect(readFileSync(join(src, 'hf/v2/duality.onnx'), 'utf8')).toBe('xxxxxxx'); // untouched
 });
