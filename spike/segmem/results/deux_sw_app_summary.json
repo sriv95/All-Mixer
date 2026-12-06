@@ -1,0 +1,188 @@
+{
+ "deux_vocals_3s": {
+  "model": "deux",
+  "stem": "vocals",
+  "geometry": "3s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 12.26087897164481,
+  "on": 13.057451637423767,
+  "delta": 0.796572665778958,
+  "t_ci": [
+   0.33563943213994407,
+   1.257505899417972
+  ],
+  "wins": 45,
+  "losses": 4,
+  "ties": 0
+ },
+ "deux_vocals_5s": {
+  "model": "deux",
+  "stem": "vocals",
+  "geometry": "5s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 12.9203195377272,
+  "on": 13.442154280993403,
+  "delta": 0.5218347432662029,
+  "t_ci": [
+   0.34526347441768424,
+   0.6984060121147216
+  ],
+  "wins": 46,
+  "losses": 3,
+  "ties": 0
+ },
+ "sw_vocals_3s": {
+  "model": "sw",
+  "stem": "vocals",
+  "geometry": "3s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 12.385724155270324,
+  "on": 13.170950558720802,
+  "delta": 0.7852264034504793,
+  "t_ci": [
+   0.6009332368160621,
+   0.9695195700848965
+  ],
+  "wins": 48,
+  "losses": 1,
+  "ties": 0
+ },
+ "sw_drums_3s": {
+  "model": "sw",
+  "stem": "drums",
+  "geometry": "3s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 11.19900864727643,
+  "on": 12.278057078925931,
+  "delta": 1.0790484316495,
+  "t_ci": [
+   0.8478278247698219,
+   1.310269038529178
+  ],
+  "wins": 48,
+  "losses": 1,
+  "ties": 0
+ },
+ "sw_bass_3s": {
+  "model": "sw",
+  "stem": "bass",
+  "geometry": "3s",
+  "n": 47,
+  "total": 49,
+  "dropped": [
+   "Speak Softly - Like Horses",
+   "Tom McKenzie - Directions"
+  ],
+  "off": 8.298221290325177,
+  "on": 9.826693963824196,
+  "delta": 1.5284726734990204,
+  "t_ci": [
+   1.0269657109289483,
+   2.0299796360690925
+  ],
+  "wins": 44,
+  "losses": 3,
+  "ties": 0
+ },
+ "sw_instrumental_3s": {
+  "model": "sw",
+  "stem": "instrumental",
+  "geometry": "3s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 18.418203898838588,
+  "on": 19.203430273094956,
+  "delta": 0.7852263742563675,
+  "t_ci": [
+   0.6009331961217432,
+   0.9695195523909919
+  ],
+  "wins": 48,
+  "losses": 1,
+  "ties": 0
+ },
+ "sw_vocals_5s": {
+  "model": "sw",
+  "stem": "vocals",
+  "geometry": "5s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 12.869419012750898,
+  "on": 13.558219466890607,
+  "delta": 0.6888004541397095,
+  "t_ci": [
+   0.525942858311493,
+   0.8516580499679259
+  ],
+  "wins": 49,
+  "losses": 0,
+  "ties": 0
+ },
+ "sw_drums_5s": {
+  "model": "sw",
+  "stem": "drums",
+  "geometry": "5s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 12.152055886327004,
+  "on": 12.86523141179766,
+  "delta": 0.7131755254706558,
+  "t_ci": [
+   0.5215394070573767,
+   0.9048116438839349
+  ],
+  "wins": 44,
+  "losses": 5,
+  "ties": 0
+ },
+ "sw_bass_5s": {
+  "model": "sw",
+  "stem": "bass",
+  "geometry": "5s",
+  "n": 47,
+  "total": 49,
+  "dropped": [
+   "Speak Softly - Like Horses",
+   "Tom McKenzie - Directions"
+  ],
+  "off": 9.534536651698216,
+  "on": 10.446895442109112,
+  "delta": 0.912358790410895,
+  "t_ci": [
+   0.5891911880820071,
+   1.2355263927397828
+  ],
+  "wins": 45,
+  "losses": 2,
+  "ties": 0
+ },
+ "sw_instrumental_5s": {
+  "model": "sw",
+  "stem": "instrumental",
+  "geometry": "5s",
+  "n": 49,
+  "total": 49,
+  "dropped": [],
+  "off": 18.901898637109873,
+  "on": 19.59069937102649,
+  "delta": 0.6888007339166136,
+  "t_ci": [
+   0.5259431251400126,
+   0.8516583426932145
+  ],
+  "wins": 49,
+  "losses": 0,
+  "ties": 0
+ }
+}

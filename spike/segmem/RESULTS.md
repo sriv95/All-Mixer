@@ -465,3 +465,63 @@ Findings:
 - Underruns are the end minus start of the play window (n1 1, n3 5, n4 6, n5 0); n5 had 55 slow steps and no underrun, no switch-off.
 - Run d: ORT ignores the extra memory output names on the shipped file in the real browser (played 100 s, no error line).
 - Bit-identical memory-off output against the shipped file: not rerun here; the earlier CPU result is in "One file, two modes" (max diff 0).
+
+## Memory gain on Duality deux and sw (app chained, mps)
+
+### Setup
+- Models: `deux` (vocals only) and `sw` (vocals, drums, bass; hop 512). Songs: `spike/finetune/eval_set.json`, 30 s windows, 49 MUSDB18-HQ test songs. Device mps, fp32, memory off vs on, one run per setting. Run time 44 to 52 min each (deux 3 s 52, sw 3 s 45, deux 5 s 52, sw 5 s 44 min), load average 3.6 at start and 3.1 at end on 8 cores.
+- Inputs: `spike/segmem/results/{deux,sw}_app_{3s,5s}.json`. Recomputed table: `spike/segmem/results/deux_sw_app_summary.json` (script not kept in the repo).
+- Instrumental = mix minus vocals estimate.
+- Stats: for each stem, songs with a nonfinite off or on SDR are dropped; delta = on minus off per song; 95% CI is a t interval on the paired differences (same formula as `eval_segmem.py` `summ`, df n-1); wins = songs with delta > 0.
+- Dropped songs: bass at 3 s and 5 s, "Speak Softly - Like Horses" and "Tom McKenzie - Directions" (silent bass reference in the window, SDR -inf). No other stem lost a song. Bass rows have n = 47.
+
+### Quality (SDR dB)
+| model | stem | geometry | n | off | on | delta | 95% CI | wins |
+|---|---|---|---|---|---|---|---|---|
+| deux | vocals | 3 s | 49 | 12.261 | 13.057 | +0.797 | [+0.336, +1.258] | 45/49 |
+| deux | vocals | 5 s | 49 | 12.920 | 13.442 | +0.522 | [+0.345, +0.698] | 46/49 |
+| sw | vocals | 3 s | 49 | 12.386 | 13.171 | +0.785 | [+0.601, +0.970] | 48/49 |
+| sw | drums | 3 s | 49 | 11.199 | 12.278 | +1.079 | [+0.848, +1.310] | 48/49 |
+| sw | bass | 3 s | 47 | 8.298 | 9.827 | +1.528 | [+1.027, +2.030] | 44/47 |
+| sw | instrumental | 3 s | 49 | 18.418 | 19.203 | +0.785 | [+0.601, +0.970] | 48/49 |
+| sw | vocals | 5 s | 49 | 12.869 | 13.558 | +0.689 | [+0.526, +0.852] | 49/49 |
+| sw | drums | 5 s | 49 | 12.152 | 12.865 | +0.713 | [+0.522, +0.905] | 44/49 |
+| sw | bass | 5 s | 47 | 9.535 | 10.447 | +0.912 | [+0.589, +1.236] | 45/47 |
+| sw | instrumental | 5 s | 49 | 18.902 | 19.591 | +0.689 | [+0.526, +0.852] | 49/49 |
+
+Sw instrumental delta equals the vocal delta because instrumental is mix minus the vocal estimate: the error vector is the same, so the paired SDR difference is the same (only the reference power differs). It is not independent evidence.
+
+### Parity
+Empty-cache max abs diff vs the stock forward is 0.0 for deux and sw on cpu and mps (`parity_{deux,sw}_{cpu,mps}.json`: `d_none_vs_stock` and `d_empty_tensor_vs_stock`). A non-empty cache changes the output (deux cpu 0.062), as intended. Importing `segmem` patches the vendored mbr RMSNorm eps and Attend via `duality_torch`, so the deux parity holds under that patch.
+
+### Geometry
+| model | geometry | frames | chunk (samples) | block (samples) | cache frames |
+|---|---|---|---|---|---|
+| deux | 3 s | 166 | 72765 | 63488 | 144 |
+| deux | 5 s | 267 | 117306 | 108032 | 245 |
+| sw (hop 512) | 3 s | 143 | 72704 | 63488 (124x512) | 124 |
+| sw (hop 512) | 5 s | 230 | 117248 | 108032 (211x512) | 211 |
+
+### Cost per chunk (`cost_deux_sw.json`, mps, noisy: load average about 1.4 to 3.2 across runs, 1 song, 5 reps, 3 warm-up chunks dropped)
+| model | geometry | GFLOP off | GFLOP on | step ms off | step ms on | cache MB |
+|---|---|---|---|---|---|---|
+| deux | 3 s | 621 | 711 (+14.4%) | 1391 | 1622 (+16.6%) | 106 |
+| deux | 5 s | 1039 | 1228 (+18.2%) | 2190 | 2697 (+23.2%) | 181 |
+| sw | 3 s | 534 | 610 (+14.1%) | 1200 | 1394 (+16.2%) | 94 |
+| sw | 5 s | 890 | 1046 (+17.6%) | 1947 | 2278 (+17.0%) | 161 |
+
+Step times are M1 mps torch, not the browser WebGPU path; the ms ratio moves by a few points between reps.
+
+### Reproduce
+From the worktree root, `eval_segmem.py --app --model deux|sw --device mps` (checkpoint flags as for the model; the logs did not record them):
+```
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --model deux --device mps --out spike/segmem/results/deux_app_3s.json
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --model deux --device mps --fr 267 --block 108032 --out spike/segmem/results/deux_app_5s.json
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --model sw --device mps --out spike/segmem/results/sw_app_3s.json
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --model sw --device mps --fr 230 --block 108032 --out spike/segmem/results/sw_app_5s.json
+```
+
+### Verdict
+- deux: memory helps vocals at both delays, CI excludes 0 (3 s +0.80 dB, 5 s +0.52 dB, 45/49 and 46/49 wins). Cost is +14% GFLOP and +17% step time at 3 s, +18% GFLOP and +23% at 5 s.
+- sw: all four stems improve at both delays, every CI excludes 0 (+0.69 to +1.53 dB; bass gains most, +1.53 at 3 s). Cost is +14% GFLOP and +16% step time at 3 s, +18% and +17% at 5 s.
+- One run per setting on 49 songs of one 30 s window each. Gains are 0.5 to 1.5 dB for a 14 to 23% cost; whether that pays off live depends on step-time headroom, not measured here.
