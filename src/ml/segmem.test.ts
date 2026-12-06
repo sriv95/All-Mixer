@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SegmemState, segmemKeep, segmemUrl, SEGMEM_TENSORS, type SegmemCall } from './segmem';
+import { SegmemState, segmemKeep, segmemUrl, type SegmemCall } from './segmem';
+const SEGMEM_TENSORS = 12; // any layer count works: the state only holds the list
 import { serve } from './ml-worker';
 import { ML_HEADER_BYTES } from '../worklet/protocol';
 
@@ -71,7 +72,7 @@ describe('segmem cache', () => {
   it('a failed step keeps the old cache until reset (the worker resets on an exception)', async () => {
     const f = fake();
     let fail = false;
-    const s = new SegmemState<Buf>(112, 39680, 441, (x, k, c) => (fail ? Promise.reject(new Error('gpu')) : f.call(x, k, c)));
+    const s = new SegmemState<Buf>(112, 39680, 441, (x, k, c, e) => (fail ? Promise.reject(new Error('gpu')) : f.call(x, k, c, e)));
     await s.step(new Float32Array(1));
     fail = true;
     await expect(s.step(new Float32Array(1))).rejects.toThrow('gpu');
@@ -93,7 +94,7 @@ describe('segmem reset through the block loop', () => {
   const run = async (sends: Array<[epoch: number, start: number]>, failAt = -1) => {
     const f = fake();
     let n = 0;
-    const s = new SegmemState<Buf>(112, 39680, 441, (x, k, c) => (n++ === failAt ? Promise.reject(new Error('gpu')) : f.call(x, k, c)));
+    const s = new SegmemState<Buf>(112, 39680, 441, (x, k, c, e) => (n++ === failAt ? Promise.reject(new Error('gpu')) : f.call(x, k, c, e)));
     const engine = { block, resultOffset: 0, reset: () => s.reset(), process: async () => void (await s.step(new Float32Array(1))) };
     const { port1, port2 } = new MessageChannel();
     serve(port1, engine, { stallMs: 0, stallAfterMs: 0 }, null);

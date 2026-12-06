@@ -35,7 +35,7 @@ import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { profAdd, profFlush, profNow, setProfSink } from './prof';
-import { SegmemState, SEGMEM_IN, SEGMEM_OUT, type SegmemCall } from './segmem';
+import { SegmemState, segmemModel, hasMemoryInputs, segmemLayout, segmemOutNames, segmemKeepFeed, SEGMEM_MAX_LAYERS, type SegmemCall } from './segmem';
 import { LATE_OFF_AT, LateGate, runLadder, planWithLadder } from './segmem-ladder';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
@@ -273,8 +273,8 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     reset: () => void;
   }
   const measure = async (g: RofGeometry, w: { skip: number; n: number }): Promise<Run> => {
-    const segmemOn = id === 'duality'; // output locations are looked up by the graph's output names: a file without the cache outputs ignores them
-    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(SEGMEM_OUT.map((n) => [n, 'gpu-buffer' as const])) } : {}) });
+    const segmemOn = segmemModel(id); // output locations are looked up by the graph's output names: a file without the cache outputs ignores them
+    const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(segmemOutNames(SEGMEM_MAX_LAYERS).map((n) => [n, 'gpu-buffer' as const])) } : {}) });
     let segmem: SegmemState<CacheTensor> | undefined;
     const close = (): void => {
       segmem?.reset();
@@ -299,13 +299,14 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
         profFlush();
         return data;
       };
-      if (id === 'duality' && session.inputNames.includes(SEGMEM_IN[0])) {
-        // Cached graph (memory file: the dev URL or the installed file): x, keep and the 12 fp16 K/V caches in, masks (CPU) and the 12 new caches (fp16 GPU buffers, fed back next step) out.
+      if (segmemModel(id) && hasMemoryInputs(session.inputNames)) {
+        // Cached graph (memory file: the dev URL or the installed file): x, keep and the fp16 K/V caches (6 layers Duality, 12 deux and sw) in, masks (CPU) and the new caches (fp16 GPU buffers, fed back next step) out.
         const fin = stream.x.length / g.frames;
-        const call: SegmemCall<CacheTensor> = async (x, keep, cache) => {
+        const lay = segmemLayout(id, session.inputNames, session.inputMetadata);
+        const call: SegmemCall<CacheTensor> = async (x, keep, cache, end) => {
           const p0 = profNow();
-          const feeds: Record<string, InstanceType<Ort['Tensor']>> = { x: new ort.Tensor('float32', x, [1, g.frames, fin]), keep: new ort.Tensor('int64', BigInt64Array.of(BigInt(keep)), [1]) };
-          SEGMEM_IN.forEach((n, i) => { feeds[n] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float16', new Uint16Array(0), [60, 0, 512]); });
+          const feeds: Record<string, InstanceType<Ort['Tensor']>> = { x: new ort.Tensor('float32', x, [1, g.frames, fin]), keep: new ort.Tensor('int64', BigInt64Array.from(segmemKeepFeed(keep, end, lay.keep2)), [lay.keep2 ? 2 : 1]) };
+          lay.inNames.forEach((n, i) => { feeds[n] = cache ? (cache[i] as InstanceType<Ort['Tensor']>) : new ort.Tensor('float16', new Uint16Array(0), lay.emptyShape); });
           const p1 = profNow();
           const out = await session.run(feeds);
           const p2 = profNow();
@@ -315,7 +316,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
           profAdd('model_feeds', p1 - p0);
           profAdd('model_run', p2 - p1);
           profAdd('model_getdata', p3 - p2);
-          return { masks, cache: SEGMEM_OUT.map((n) => out[n] as CacheTensor) };
+          return { masks, cache: lay.outNames.map((n) => out[n] as CacheTensor) };
         };
         segmem = new SegmemState(g.frames, g.block, meta.hop, call, init.segmemKeep, !!init.segmemEmpty || !!init.segmemOff);
       }

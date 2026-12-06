@@ -1,6 +1,7 @@
 // Drives the actions of docs/formal-verification/segmem-fallback/segmem-fallback.qnt through the real ladder, gate and SegmemState.
 import { describe, expect, it } from 'vitest';
-import { SegmemState, SEGMEM_TENSORS, type SegmemCall } from './segmem';
+import { SegmemState, type SegmemCall } from './segmem';
+const SEGMEM_TENSORS = 12; // any layer count works: the state only holds the list
 import { LATE_OFF_AT, LateGate, planWithLadder, runLadder } from './segmem-ladder';
 import { HOP, planRof } from './rof-plan';
 import { ML_SAMPLE_RATE } from '../worklet/protocol';
