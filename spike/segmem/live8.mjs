@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const root = process.env.ROOT || '/Users/sriv/Space/worktrees/All-Mixer/live-model-gap';
 const { chromium } = createRequire(path.join(root, 'spike/package.json'))('playwright');
 const ext = process.env.EXT_DIR || path.join(root, 'dist'); // EXT_DIR: built extension (segmem flag code is only on feat/segment-memory-proto)
-const modelDir = path.join(root, 'models-out/hf');
+const modelDir = process.env.MODEL_DIR || path.join(root, 'models-out/hf'); // MODEL_DIR: alt model server root (s3: dir whose v2/duality.onnx is the memory file)
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const ID = process.argv[3] || 'kJQP7kiw5Fk';
 const MODEL = process.env.MODEL || 'duality', PAUSE = process.env.PAUSE === '1';
@@ -72,7 +72,7 @@ send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, f
 if (process.env.PWW === '1') { const hook = (pg) => pg.on('worker', (w) => { if (process.env.DBG) log('pw worker', w.url().slice(-40)); w.on('console', (m) => onMl(m)); }); ctx.pages().forEach(hook); ctx.on('page', hook); }
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
 const extId = new URL(sw.url()).host;
-await sw.evaluate((d) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8766', 'debug.mlTiming': true, mode: 'separate', mlModel: d.m, mlDelayS: d.d }), { d: DELAY, m: MODEL });
+await sw.evaluate((d) => chrome.storage.local.set({ 'debug.modelBaseUrl': 'http://127.0.0.1:8766', 'debug.mlTiming': true, ...(d.sm ? { 'debug.mlStallMs': d.sm, 'debug.mlStallAfterMs': d.sa } : {}), mode: 'separate', mlModel: d.m, mlDelayS: d.d }), { d: DELAY, m: MODEL, sm: +(process.env.STALL_MS || 0), sa: +(process.env.STALL_AFTER_MS ?? 5000) });
 if (process.env.DBG) log('storage', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).slice(0, 300));
 // flag lives in localStorage of the extension origin (ml.html reads it)
 await ctx.route('https://www.youtube.com/**', async (route) => {

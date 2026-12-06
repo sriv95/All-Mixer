@@ -436,3 +436,32 @@ From the worktree root (command reconstructed from the flags of `eval_segmem.py`
 .venv/bin/python -I spike/segmem/eval_segmem.py --app --ckpt /Users/sriv/Space/progress/All-Mixer/teacher-distill-results/duality_r1/best_sdr.pt --device mps --fr 267 --block 108032 --out spike/segmem/results/r1_app_5s.json
 ```
 Stats: per-song `A` (off) and `D` (on) in `per_song`; delta = D - A; t interval mean +- t(0.975, 48) * sd(ddof=1) / 7.
+
+## Segment-memory fallback (live)
+
+Commit 44657d8 (ladder, mid-play switch-off), real built extension (`bun run build` of that commit), Chrome for Testing 159, M1, real audio output (`MUTE=0`), 177.5 s MUSDB18-HQ clip, `RELOAD=0`, one launch per row, driver `live8.mjs` (new env `MODEL_DIR` for an alternate model server root, `STALL_MS` / `STALL_AFTER_MS` for `debug.mlStallMs` / `debug.mlStallAfterMs`). The memory file is `models-out/segmem-r1/duality_segmemkv_fp16.onnx` served as the installed `duality.onnx` (no `allMixer.segmem` flag). Each launch waited for a 1-minute load below 2 (the machine also ran other work, so it was not idle). n=1 per row: these show the paths work, not rates. Underruns are the `AudioContext.playbackStats` delta over the play window after READY. Logs: `spike/segmem/results/segmem_fallback_live/` (gitignored).
+
+| Run | Delay | File / setup | Plays | Ladder | Switch-offs | ML misses | Slow steps | Worklet bypass | Underruns (events) |
+|---|---|---|---|---|---|---|---|---|---|
+| a3 | 5 s | memory file | yes | on (p95 1760, gate 1811) | 0 | 0 | 2 | no (engine ml) | 0 |
+| a, a2 | 5 s | memory file | yes | off (memory-on warm-up over the gate: step 1760 to 1960 against 1793 to 1815) | 0 | 0 | 0 | no | a 2, a2 1 |
+| b | 5 s | memory file, stall 600 ms after 20 s | yes | on (p95 1775, gate 1802) | 1 (`late-steps late=2`, 4 s after READY) | 0 | 35 | no (engine ml at the end) | 1 |
+| c1, c2, c3 (before fix dc8314e) | 3 s | memory file | no | refused in `planRof` before the ladder (base 750, 756, 765 ms, limit 742) | 0 | n/a | n/a | n/a | n/a |
+| n1 (after fix) | 3 s | memory file | yes | plan on-refused (base 769, off-base 678), warm-up slow (p95 1027.5, gate 1022.6), then off (1019.3, 1022.6) | 0 | 0 | 3 | no (engine ml) | 1 |
+| n2 | 3 s | memory file | no | plan on-refused (base 749, off-base 674), warm-up slow x3 (p95 1035.5 / 1035.8 / 1041.4 against gate 1018.1 / 1031.5 / 1031.5), "too slow" | 0 | n/a | n/a | yes (engine bypass) | n/a |
+| n3 | 3 s | memory file | yes | plan on-refused (757, 671), slow (1046.1, 1013.6), then off (1022.8, 1033.7) | 0 | 0 | 5 | no | 5 |
+| n4 | 3 s | memory file | yes | plan on-refused (795, 707), off first try (1023.5, 1049.4) | 0 | 0 | 2 | no | 6 |
+| n5 | 3 s | memory file | yes | plan on-refused (757, 673), off first try (1015.2, 1015.9) | 0 | 0 | 55 | no | 0 |
+| na | 5 s | memory file | yes | on (p95 1776.8, gate 1792.8) | 1 (`late-steps late=2`, step 1875 ms, 9 s after the ladder line) | 0 | 1 | no | 0 |
+| nd | 5 s | shipped `duality.onnx` | yes | no ladder line | 0 | 0 | 2 | no | 0 |
+| c4 | 3 s | memory file, `allMixer.segmem='0'` | yes | memory forced off, baseMs 688 | 0 | 0 | 4 | no | 5 |
+| d | 5 s | shipped `duality.onnx` | yes | no memory inputs, no ladder line, no ORT error | 0 | 0 | 6 | no | 3 |
+| e | default MDX | shipped | yes | n/a | 0 | 0 | 0 | no | 0 |
+
+Findings:
+- Run b: the switch-off came from the memory-on steps themselves (1805 to 1829 ms against a 1802 ms gate), 2 slow steps in 10 s, before the stall began (the stall starts about 20 s after warm-up). The stall then made every step 2.2 s on memory off; no stop, no reload, engine stayed `ml`, sound kept playing. The stall did not trigger the switch-off, so a stall-caused switch-off is not shown.
+- Memory on at 5 s sits at the gate on this M1: 1 of 3 launches passed it, and the passing ones had 2 and 3 slow steps.
+- Run c, before the fix: `planRof` gated on the memory-on base step (750 to 765 ms against 742), so the plan was refused and memory off never ran. Commit dc8314e (`planWithLadder`, `src/ml/segmem-ladder.ts:43`) re-times the base with memory off before "too slow". After it, 4 of 5 launches at 3 s play (n1, n3, n4, n5) and none is refused at the plan gate. n2 ended "too slow" legitimately: memory-off warm-up p95 was 0.4 to 1.7 % over the gate on all 3 attempts (the same margin n1 and n3 failed once before passing).
+- Underruns are the end minus start of the play window (n1 1, n3 5, n4 6, n5 0); n5 had 55 slow steps and no underrun, no switch-off.
+- Run d: ORT ignores the extra memory output names on the shipped file in the real browser (played 100 s, no error line).
+- Bit-identical memory-off output against the shipped file: not rerun here; the earlier CPU result is in "One file, two modes" (max diff 0).
