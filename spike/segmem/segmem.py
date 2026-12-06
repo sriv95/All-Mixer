@@ -19,6 +19,11 @@ LC = -(-BLOCK // HOP)  # 153
 LB = {'A': 0, 'B': 22050, 'C': 44100, 'D': 0}
 
 
+def set_geometry(hop, fr, block, ov=8832):  # module globals are read at call time by mem_attn / stream / Stepper (models.py: deux hop 441, sw hop 512)
+    global HOP, FR, BLOCK, OV, CHUNK, LC
+    HOP, FR, BLOCK, OV = hop, fr, block, ov; CHUNK = (FR - 1) * HOP; LC = -(-BLOCK // HOP)
+
+
 def mem_attn(att, x, cache):  # mbr.Attention.forward with keys/values from [cache | x]; x [N,T,D], cache [N,Lc,D] or None
     xn = att.norm(x); T = x.shape[1]; Lc = 0 if cache is None else cache.shape[1]
     src = xn if Lc == 0 else torch.cat([att.norm(cache), xn], 1)
@@ -62,14 +67,17 @@ def vocals_plain(core, raw):
 
 class Stepper:  # one model call per chunk; keeps the mode D cache; records per-chunk seconds (device synced)
     def __init__(self, core, mode, dev):
-        self.core, self.mode, self.dev, self.cache, self.times = core, mode, dev, None, []
+        self.core, self.mode, self.dev, self.cache, self.times = core, mode, dev, None, []; self.nout = getattr(core, 'nout', 2)
 
     def reset(self): self.cache = None
 
     def __call__(self, c):  # c [2, LB+CHUNK] -> vocals [2, LB+CHUNK]
         sync(self.dev); t0 = __import__('time').perf_counter()
         x = torch.from_numpy(c)[None].to(self.dev)
-        if self.mode == 'D':
+        if hasattr(self.core, 'mem_run'):  # models.MemModel (deux, sw): [B, nout, n]
+            if self.mode == 'D': v, self.cache = self.core.mem_run(x, self.cache)
+            else: v = self.core.plain_run(x)
+        elif self.mode == 'D':
             v, self.cache = vocals_mem(self.core, x, self.cache or [None] * len(self.core.m.layers))
         else:
             v = vocals_plain(self.core, x)
@@ -85,7 +93,8 @@ def sync(dev):
 def stream(step, mix, lb=0):  # mix [2,N] float32 -> vocals [2,N]; eval_duality.stream with `lb` extra past samples in front of the chunk (their output dropped)
     K = CHUNK - BLOCK; E = K - OV; N = mix.shape[1]
     ramp = 0.5 - 0.5 * np.cos(np.pi * (np.arange(OV) + 0.5) / OV)
-    c = np.zeros((2, lb + CHUNK), np.float32); tail = np.zeros((2, OV), np.float32); out = np.zeros((2, N), np.float32)
+    nc = getattr(step, 'nout', 2)  # output rows per call (2 = one stereo stem)
+    c = np.zeros((2, lb + CHUNK), np.float32); tail = np.zeros((nc, OV), np.float32); out = np.zeros((nc, N), np.float32)
     for b in range(-(-(N + OV) // BLOCK)):
         blk = np.zeros((2, BLOCK), np.float32); seg = mix[:, b * BLOCK:min(N, (b + 1) * BLOCK)]; blk[:, :seg.shape[1]] = seg
         c[:, :lb + K] = c[:, BLOCK:].copy(); c[:, lb + K:] = blk

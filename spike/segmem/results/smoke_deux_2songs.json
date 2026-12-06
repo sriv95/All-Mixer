@@ -1,0 +1,76 @@
+{
+ "mode": "app",
+ "device": "mps",
+ "per_song": {
+  "AM Contra - Heart Peripheral": {
+   "A": 13.435124397277832,
+   "A_nonfinite": 0,
+   "A_wall_s": 30.44801616668701,
+   "A_step_ms_median": 1402.2304590325803,
+   "chunks": 21,
+   "D": 13.94294548034668,
+   "D_nonfinite": 0,
+   "D_wall_s": 33.87742805480957,
+   "D_step_ms_median": 1620.3581660520285,
+   "delta": 0.5078210830688477
+  },
+  "Al James - Schoolboy Facination": {
+   "A": 9.579288482666016,
+   "A_nonfinite": 0,
+   "A_wall_s": 29.27422070503235,
+   "A_step_ms_median": 1396.1316669592634,
+   "chunks": 21,
+   "D": 10.071992874145508,
+   "D_nonfinite": 0,
+   "D_wall_s": 33.814754009246826,
+   "D_step_ms_median": 1619.8103330098093,
+   "delta": 0.4927043914794922
+  }
+ },
+ "model": "deux",
+ "frames": 166,
+ "block": 63488,
+ "chunk": 72765,
+ "hop": 441,
+ "summary": {
+  "n": 2,
+  "today_mean": 11.507206439971924,
+  "today_median": 11.507206439971924,
+  "cached_mean": 12.007469177246094,
+  "cached_median": 12.007469177246094,
+  "delta_mean": 0.5002627372741699,
+  "boot_ci": [
+   0.4927043914794922,
+   0.5078210830688477
+  ],
+  "t_ci": [
+   0.4042248481401896,
+   0.5963006264081503
+  ],
+  "wins": 2,
+  "losses": 0,
+  "ties": 0,
+  "nonfinite_total": 0,
+  "targets": {
+   "vocals": {
+    "n": 2,
+    "today_mean": 11.507206439971924,
+    "today_median": 11.507206439971924,
+    "cached_mean": 12.007469177246094,
+    "cached_median": 12.007469177246094,
+    "delta_mean": 0.5002627372741699,
+    "boot_ci": [
+     0.4927043914794922,
+     0.5078210830688477
+    ],
+    "t_ci": [
+     0.4042248481401896,
+     0.5963006264081503
+    ],
+    "wins": 2,
+    "losses": 0,
+    "ties": 0
+   }
+  }
+ }
+}

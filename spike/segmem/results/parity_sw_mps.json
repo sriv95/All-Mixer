@@ -1,0 +1,24 @@
+{
+ "model": "sw",
+ "device": "mps",
+ "geom": "3s",
+ "chunk": "AM Contra - Heart Peripheral",
+ "hop": 512,
+ "frames": 143,
+ "samples": 72704,
+ "lc": 124,
+ "out": [
+  1,
+  6,
+  72704
+ ],
+ "peak": 0.46530354022979736,
+ "d_none_vs_stock": 0.0,
+ "d_empty_tensor_vs_stock": 0.0,
+ "nonempty_cache_changes": 0.08051862567663193,
+ "cache_shape": [
+  62,
+  124,
+  256
+ ]
+}

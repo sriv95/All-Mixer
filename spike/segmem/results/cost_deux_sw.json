@@ -1,0 +1,207 @@
+{
+ "deux_3s": {
+  "model": "deux",
+  "device": "mps",
+  "hop": 441,
+  "frames": 166,
+  "block": 63488,
+  "chunk": 72765,
+  "lc": 144,
+  "loadavg": [
+   1.7119140625,
+   1.85546875,
+   1.89892578125
+  ],
+  "reps": 5,
+  "songs": 1,
+  "warmup_dropped": 3,
+  "A": {
+   "gflop_chunk": 621.258543104,
+   "cache_mb": 0,
+   "rep_medians_ms": [
+    1402.2680000052787,
+    1394.4853335269727,
+    1390.8458120422438,
+    1391.3182080141269,
+    1391.1673955153674
+   ],
+   "step_ms_median": 1391.3182080141269,
+   "step_ms_range_of_rep_medians": [
+    1390.8458120422438,
+    1402.2680000052787
+   ],
+   "timed_chunks": 90
+  },
+  "D": {
+   "gflop_chunk": 710.864605184,
+   "cache_mb": 106.16832,
+   "rep_medians_ms": [
+    1623.7884794245474,
+    1630.7258545421064,
+    1622.18100001337,
+    1620.3665629727766,
+    1620.9169584908523
+   ],
+   "step_ms_median": 1622.18100001337,
+   "step_ms_range_of_rep_medians": [
+    1620.3665629727766,
+    1630.7258545421064
+   ],
+   "timed_chunks": 90
+  }
+ },
+ "deux_5s": {
+  "model": "deux",
+  "device": "mps",
+  "hop": 441,
+  "frames": 267,
+  "block": 108032,
+  "chunk": 117306,
+  "lc": 245,
+  "loadavg": [
+   1.41552734375,
+   1.83935546875,
+   1.91015625
+  ],
+  "reps": 5,
+  "songs": 1,
+  "warmup_dropped": 3,
+  "A": {
+   "gflop_chunk": 1039.017658368,
+   "cache_mb": 0,
+   "rep_medians_ms": [
+    2180.9087085421197,
+    2189.019145502243,
+    2189.827291527763,
+    2201.3241664972156,
+    2213.4758540196344
+   ],
+   "step_ms_median": 2189.827291527763,
+   "step_ms_range_of_rep_medians": [
+    2180.9087085421197,
+    2213.4758540196344
+   ],
+   "timed_chunks": 50
+  },
+  "D": {
+   "gflop_chunk": 1227.960403968,
+   "cache_mb": 180.6336,
+   "rep_medians_ms": [
+    2701.9439999130554,
+    2697.2313955193385,
+    2684.0584379970096,
+    2670.4635210335255,
+    2711.891166458372
+   ],
+   "step_ms_median": 2697.2313955193385,
+   "step_ms_range_of_rep_medians": [
+    2670.4635210335255,
+    2711.891166458372
+   ],
+   "timed_chunks": 50
+  }
+ },
+ "sw_3s": {
+  "model": "sw",
+  "device": "mps",
+  "hop": 512,
+  "frames": 143,
+  "block": 63488,
+  "chunk": 72704,
+  "lc": 124,
+  "loadavg": [
+   1.69140625,
+   1.82568359375,
+   1.88525390625
+  ],
+  "reps": 5,
+  "songs": 1,
+  "warmup_dropped": 3,
+  "A": {
+   "gflop_chunk": 534.37869056,
+   "cache_mb": 0,
+   "rep_medians_ms": [
+    1184.1287084971555,
+    1199.6861040242948,
+    1196.4311875053681,
+    1201.8954585073516,
+    1211.9366249535233
+   ],
+   "step_ms_median": 1199.6861040242948,
+   "step_ms_range_of_rep_medians": [
+    1184.1287084971555,
+    1211.9366249535233
+   ],
+   "timed_chunks": 90
+  },
+  "D": {
+   "gflop_chunk": 609.765865472,
+   "cache_mb": 94.470144,
+   "rep_medians_ms": [
+    1393.044396478217,
+    1418.3271660585888,
+    1391.5321250096895,
+    1393.7682295800187,
+    1413.8694794964977
+   ],
+   "step_ms_median": 1393.7682295800187,
+   "step_ms_range_of_rep_medians": [
+    1391.5321250096895,
+    1418.3271660585888
+   ],
+   "timed_chunks": 90
+  }
+ },
+ "sw_5s": {
+  "model": "sw",
+  "device": "mps",
+  "hop": 512,
+  "frames": 230,
+  "block": 108032,
+  "chunk": 117248,
+  "lc": 211,
+  "loadavg": [
+   3.20068359375,
+   2.70947265625,
+   2.25830078125
+  ],
+  "reps": 5,
+  "songs": 1,
+  "warmup_dropped": 3,
+  "A": {
+   "gflop_chunk": 889.97967872,
+   "cache_mb": 0,
+   "rep_medians_ms": [
+    1947.4748120410368,
+    2046.1914375191554,
+    2049.623020517174,
+    1900.3483334672637,
+    1918.2051250245422
+   ],
+   "step_ms_median": 1947.4748120410368,
+   "step_ms_range_of_rep_medians": [
+    1900.3483334672637,
+    2049.623020517174
+   ],
+   "timed_chunks": 50
+  },
+  "D": {
+   "gflop_chunk": 1046.230249472,
+   "cache_mb": 160.751616,
+   "rep_medians_ms": [
+    2277.7248755446635,
+    2408.900520997122,
+    2262.42106303107,
+    2254.752874490805,
+    2337.4428539536893
+   ],
+   "step_ms_median": 2277.7248755446635,
+   "step_ms_range_of_rep_medians": [
+    2254.752874490805,
+    2408.900520997122
+   ],
+   "timed_chunks": 50
+  }
+ },
+ "note": "mps step ms: median of 5 alternating A/D rep medians, 1 song (~18 timed chunks per rep); machine load avg ~3.7 on 8+ cores with other sessions running: step ms is noisy, GFLOP (cpu FlopCounterMode, steady-state chunk) is exact"
+}

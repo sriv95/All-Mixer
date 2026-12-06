@@ -1,0 +1,25 @@
+{
+ "direct_forward_vs_plain_run": null,
+ "model": "deux",
+ "device": "mps",
+ "geom": "3s",
+ "chunk": "AM Contra - Heart Peripheral",
+ "hop": 441,
+ "frames": 166,
+ "samples": 72765,
+ "lc": 144,
+ "out": [
+  1,
+  2,
+  72765
+ ],
+ "peak": 0.2417692095041275,
+ "d_none_vs_stock": 0.0,
+ "d_empty_tensor_vs_stock": 0.0,
+ "nonempty_cache_changes": 0.062354907393455505,
+ "cache_shape": [
+  60,
+  144,
+  256
+ ]
+}
