@@ -36,6 +36,7 @@ import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { profAdd, profFlush, profNow, setProfSink } from './prof';
 import { SegmemState, SEGMEM_IN, SEGMEM_OUT, type SegmemCall } from './segmem';
+import { LATE_OFF_AT, LateGate, runLadder } from './segmem-ladder';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
 type Ort = typeof import('onnxruntime-web/webgpu');
@@ -216,7 +217,9 @@ const SW_PLANES = { vocals: 0, drums: 4, guitar: 6, bass: 8, piano: 10 } as cons
  * With the 'sw' model (BS-RoFormer SW) the one pass gives six stems: the engine fills the vocal planes and the drums, guitar, bass
  * and piano planes itself (what the drum and guitar stages do for the other models), and the rest of the instrumental is what is left.
  */
+let gen = 0; // newest Run of this worker; a warm-up of an older one is discarded
 async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<void> {
+  const myGen = ++gen;
   const id = init.model as ModelId;
   const sw = id === 'sw';
   let ort: Ort, buf: ArrayBuffer, meta: RoformerMeta;
@@ -258,13 +261,19 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     /** The all-stems model: one block step, the stems into `outs[stem]` = [L, R]. */
     processStems: (l: Float32Array, r: Float32Array, outs: ReadonlyArray<readonly [Float32Array, Float32Array] | undefined>) => Promise<void>;
     wu: WarmUpResult;
+    /** The graph takes a cache (a memory file, detected from the session inputs) and memory is on for this plan. */
+    memory: () => boolean;
+    /** Memory off for the rest of this plan (cache dropped, keep 0); the session stays. */
+    memoryOff: () => void;
+    /** A fresh warm-up on the same session (after memoryOff). */
+    rewarm: (w: { skip: number; n: number }) => Promise<WarmUpResult>;
     /** Drops the session and the cache buffers. */
     close: () => void;
     /** Seek, new stream or lost block: the stream's history and the cache. */
     reset: () => void;
   }
   const measure = async (g: RofGeometry, w: { skip: number; n: number }): Promise<Run> => {
-    const segmemOn = !!init.segmemUrl && id === 'duality';
+    const segmemOn = id === 'duality'; // output locations are looked up by the graph's output names: a file without the cache outputs ignores them
     const session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { frames: g.frames }, ...(segmemOn ? { preferredOutputLocation: Object.fromEntries(SEGMEM_OUT.map((n) => [n, 'gpu-buffer' as const])) } : {}) });
     let segmem: SegmemState<CacheTensor> | undefined;
     const close = (): void => {
@@ -290,8 +299,8 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
         profFlush();
         return data;
       };
-      if (init.segmemUrl && id === 'duality') {
-        // Cached graph: x, keep and the 12 fp16 K/V caches in, masks (CPU) and the 12 new caches (fp16 GPU buffers, fed back next step) out.
+      if (id === 'duality' && session.inputNames.includes(SEGMEM_IN[0])) {
+        // Cached graph (memory file: the dev URL or the installed file): x, keep and the 12 fp16 K/V caches in, masks (CPU) and the 12 new caches (fp16 GPU buffers, fed back next step) out.
         const fin = stream.x.length / g.frames;
         const call: SegmemCall<CacheTensor> = async (x, keep, cache) => {
           const p0 = profNow();
@@ -308,7 +317,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
           profAdd('model_getdata', p3 - p2);
           return { masks, cache: SEGMEM_OUT.map((n) => out[n] as CacheTensor) };
         };
-        segmem = new SegmemState(g.frames, g.block, meta.hop, call, init.segmemKeep, !!init.segmemEmpty);
+        segmem = new SegmemState(g.frames, g.block, meta.hop, call, init.segmemKeep, !!init.segmemEmpty || !!init.segmemOff);
       }
       // Noise in, noise out: the time of a step does not depend on the content.
       const nl = new Float32Array(g.block), nr = new Float32Array(g.block);
@@ -319,10 +328,14 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       }
       // The stems an all-stems step has to make (the rest of the instrumental is what is left): vocals, drums, guitar, bass, piano.
       const want = (meta.stems ?? []).map((n) => (n in SW_PLANES ? ([new Float32Array(g.block), new Float32Array(g.block)] as const) : undefined));
-      const wu = await warmUp(() => (sw ? stream.processStems(nl, nr, run, want) : stream.process(nl, nr, run, ol, or)), w);
-      stream.reset();
-      segmem?.reset();
-      return { g, session, stream, close, reset: () => { stream.reset(); segmem?.reset(); }, process: (l, r) => stream.process(l, r, run, l, r), processStems: (l, r, outs) => stream.processStems(l, r, run, outs), wu };
+      const rewarm = async (ww: { skip: number; n: number }): Promise<WarmUpResult> => {
+        const r = await warmUp(() => (sw ? stream.processStems(nl, nr, run, want) : stream.process(nl, nr, run, ol, or)), ww);
+        stream.reset();
+        segmem?.reset();
+        return r;
+      };
+      const wu = await rewarm(w);
+      return { g, session, stream, close, memory: () => !!segmem?.memory, memoryOff: () => segmem?.setMemoryOff(), rewarm, reset: () => { stream.reset(); segmem?.reset(); }, process: (l, r) => stream.process(l, r, run, l, r), processStems: (l, r, outs) => stream.processStems(l, r, run, outs), wu };
     } catch (e) {
       close();
       throw e;
@@ -352,7 +365,24 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       }
       try {
         const r = await measure(g, w);
-        if (init.offline || r.wu.p95 + stages.reduce((sum, s) => sum + drumRuns(g.block, s.shape.stride) * s.ms, 0) <= gateMs(g)) {
+        const stageMs = stages.reduce((sum, s) => sum + drumRuns(g.block, s.shape.stride) * s.ms, 0);
+        const passes = (): boolean => init.offline || r.wu.p95 + stageMs <= gateMs(g);
+        // Ladder (docs/formal-verification/segmem-fallback): memory-on warm-up (measure ran it) -> memory off on the same session -> too slow.
+        const memFile = r.memory();
+        const mode = await runLadder(memFile, true, async (mem) => {
+          if (mem) return passes();
+          if (memFile) {
+            r.memoryOff();
+            r.wu = await r.rewarm(w);
+          }
+          return passes();
+        }, () => gen === myGen);
+        if (memFile) console.info(`[all-mixer ml] [segmem] ladder mode=${mode} p95=${r.wu.p95.toFixed(1)} gate=${gateMs(g).toFixed(1)} frames=${g.frames}`);
+        if (mode === 'stale') {
+          r.close();
+          break;
+        }
+        if (mode !== 'slow') {
           chosen = r;
           planBaseMs = baseMs;
         } else {
@@ -383,6 +413,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   } catch (e) {
     return unavailable(`warm-up: ${String(e)}`);
   }
+  if (gen !== myGen) return; // replaced while warming up: no result
   if (!chosen) return unavailable(note || 'too slow on this device');
   const { g, wu } = chosen;
   const geometry: MlGeometry = { ...(init.timing ? { debug: true } : {}), block: g.block, resultOffset: g.overlap + g.extra, latency: g.latency, warmupP90Ms: gateMs(g), ...(sw ? { drums: true, guitar: true, bass: true, piano: true } : {}), ...(init.drums && !sw ? { drums: true } : {}), ...(init.guitar && !sw ? { guitar: true } : {}), ...(stages.length ? { pool: poolFor(runsMs(stages), (g.block / ML_SAMPLE_RATE) * 1000) } : {}) };
@@ -418,10 +449,16 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       d.copyWithin(2 * B, 0, 2 * B); // the vocal is both Vk and the A cappella
     },
   };
+  const lateGate = new LateGate();
   const engine = sw ? swEngine : stages.length ? withStages(vocalEngine, stages) : vocalEngine;
   serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null, ((g.latency - engine.resultOffset - g.block) / ML_SAMPLE_RATE) * 1000, init.offline ? undefined : (stepMs) => {
     const baseMs = slowerSpeed(planBaseMs, stepMs, geometry.warmupP90Ms);
     if (baseMs === null) return;
+    // A late step with memory on: the 2nd within 10 s switches memory off for the rest of this plan (before the worklet's 3-in-10 s bypass).
+    if (chosen!.memory() && lateGate.late(performance.now())) {
+      chosen!.memoryOff();
+      console.info(`[all-mixer ml] [segmem] switch-off reason=late-steps late=${LATE_OFF_AT} step=${stepMs.toFixed(0)}ms gate=${geometry.warmupP90Ms.toFixed(0)}ms`);
+    }
     if (init.timing) console.info(`[all-mixer ml] [leak] reason=slow step=${stepMs.toFixed(0)}ms gate=${geometry.warmupP90Ms.toFixed(0)}ms: remembering base ${planBaseMs.toFixed(0)} -> ${baseMs.toFixed(0)} ms for the next plan`);
     planBaseMs = baseMs; // a repeat reports the corrected speed, not the old one again
     ctx.postMessage({ type: 'speed', key: speedKeyOf, baseMs } satisfies MlSpeedMsg);

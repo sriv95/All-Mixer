@@ -16,6 +16,8 @@ export const SEGMEM_MAX_FRAMES = 1100;
 export const SEGMEM_FLAG = 'allMixer.segmem';
 /** Dev override of the cached frames: localStorage['allMixer.segmemKeep'] = '96' (runtime input of the graph, no new export). Absent or invalid = ceil(block / hop). */
 export const SEGMEM_KEEP_FLAG = 'allMixer.segmemKeep';
+/** Dev switch: localStorage['allMixer.segmem'] === '0' forces memory off on a memory file (the default is memory on, see segmem-ladder.ts). */
+export const segmemForcedOff = (flag: string | null): boolean => flag === '0';
 /** Dev switch (speed measurement): localStorage['allMixer.segmemEmpty'] = '1' runs every step with keep 0 and an empty cache (never fed forward). Default off. */
 export const SEGMEM_EMPTY_FLAG = 'allMixer.segmemEmpty';
 export const segmemKeepOverride = (v: string | null): number | undefined => (v !== null && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
@@ -37,6 +39,7 @@ export type SegmemCall<T extends Disposable> = (x: Float32Array, keep: number, c
 export class SegmemState<T extends Disposable> {
   private cache: T[] | null = null;
   readonly keep: number;
+  private on: boolean;
 
   constructor(
     frames: number,
@@ -44,8 +47,9 @@ export class SegmemState<T extends Disposable> {
     hop: number,
     private readonly call: SegmemCall<T>,
     keep?: number,
-    private readonly empty = false,
+    empty = false,
   ) {
+    this.on = !empty;
     this.keep = keep ?? segmemKeep(block, hop);
     if (this.keep > frames) throw new Error(`segmem: keep ${this.keep} > frames ${frames}`);
     if (this.keep + frames > SEGMEM_MAX_FRAMES) throw new Error(`segmem: cache ${this.keep} + frames ${frames} > ${SEGMEM_MAX_FRAMES}`);
@@ -58,7 +62,7 @@ export class SegmemState<T extends Disposable> {
 
   /** One step: the cache of the last step in, the new one kept, the old one disposed. */
   async step(x: Float32Array): Promise<Float32Array> {
-    if (this.empty) {
+    if (!this.on) {
       const r = await this.call(x, 0, null);
       r.cache.forEach((t) => t.dispose());
       return r.masks;
@@ -68,6 +72,17 @@ export class SegmemState<T extends Disposable> {
     this.cache = cache;
     old?.forEach((t) => t.dispose());
     return masks;
+  }
+
+  /** Whether steps feed the cache forward (false = keep 0, empty cache, output as the shipped file). */
+  get memory(): boolean {
+    return this.on;
+  }
+
+  /** Memory off for the rest of this plan: cache dropped, every step keep 0. No way back on (a new plan makes a new state). */
+  setMemoryOff(): void {
+    this.on = false;
+    this.reset();
   }
 
   /** Back to Lc = 0 and give the GPU buffers back. */
