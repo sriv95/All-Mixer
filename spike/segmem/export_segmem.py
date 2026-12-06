@@ -1,5 +1,5 @@
 """Duality + segment memory (mode D) -> fp32 ONNX -> fp16 ONNX (same recipe as spike/duality_ft/export_duality.py: dynamo, opset 18, to_fp16.py keep_io_types).
-  .venv/bin/python -I spike/segmem/export_segmem.py [--ckpt ft.pt] --out DIR   (DIR must be gitignored/temp; default models-out/segmem)
+  .venv/bin/python -I spike/segmem/export_segmem.py [--ckpt ft.pt] [--out DIR] [--force]   (default models-out/segmem/<ckpt run dir name>; refuses to overwrite without --force)
 Contract v2 (K/V cache; L = 6 time-transformer layers, B = 60 bands, HD = heads*dim_head = 512, Fin = 7916; x/masks float32, cache I/O float32 in the fp32 file, float16 in the fp16 file):
   inputs   x         [1, T, Fin]     features, as today (T = frames, dynamic 16..1100 with the cache)
            keep      [1]  int64      frames of THIS chunk to put in the next cache = ceil(block / hop) (144 at the 3 s plan); keep <= T
@@ -114,10 +114,12 @@ def load_core(ckpt=None):
     return core.eval()
 
 
-def export(core, out, fp16=True, T=167, Lc=145):
+def export(core, out, fp16=True, T=167, Lc=145, force=False):
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     fin = 2 * len(core.m.freq_indices); core = dt.warm_rotary(core, fin).eval()
     f32, f16 = out / 'duality_segmemkv_fp32.onnx', out / 'duality_segmemkv_fp16.onnx'
+    clash = [p for p in (f32, f16) if p.exists()]
+    if clash and not force: sys.exit(f'refusing to overwrite {[str(p) for p in clash]}; pass --force or another --out')
     lc = Dim('cache', min=0, max=MAX_T - 16); fr = Dim('frames', min=16, max=MAX_T)
     ins = (torch.randn(1, T, fin) * 0.5, torch.tensor([Lc - 1]), *[torch.randn(60, Lc, 512) for _ in range(2 * NL)])
     ds = ({1: fr}, None, tuple({1: lc} for _ in range(2 * NL)))
@@ -133,5 +135,6 @@ def export(core, out, fp16=True, T=167, Lc=145):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--out', default=str(dt.ROOT / 'models-out/segmem')); a = ap.parse_args()
-    f32, f16 = export(load_core(a.ckpt), a.out); print('wrote', f32, f16)
+    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--out', help='default models-out/segmem/<run dir name of --ckpt>'); ap.add_argument('--force', action='store_true', help='overwrite existing outputs'); a = ap.parse_args()
+    out = a.out or str(dt.ROOT / 'models-out/segmem' / (pathlib.Path(a.ckpt).resolve().parent.name if a.ckpt else 'base'))
+    f32, f16 = export(load_core(a.ckpt), out, force=a.force); print('wrote', f32, f16)
