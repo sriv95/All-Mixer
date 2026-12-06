@@ -1,0 +1,17 @@
+// probe: which extension code does the persistent profile's service worker run? env EXT_DIR PROFILE ROOT
+import path from 'node:path'; import os from 'node:os'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(path.join(process.env.ROOT, 'spike/package.json'))('playwright');
+const EXE = path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const ext = process.env.EXT_DIR;
+const ctx = await chromium.launchPersistentContext(process.env.PROFILE, { headless: false, executablePath: EXE, ignoreDefaultArgs: ['--enable-automation'], args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
+let sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+if (process.env.RELOAD_EXT) { sw.evaluate(() => chrome.runtime.reload()).catch(() => {}); await new Promise((r) => setTimeout(r, 4000)); console.log('sws', ctx.serviceWorkers().map((w) => w.url())); { const id = new URL(sw.url()).host; const wk = await ctx.newPage(); await wk.goto(`chrome-extension://${id}/popup/popup.html`); await wk.evaluate(() => chrome.runtime.sendMessage({ type: 'get-status-nope' }).catch(() => 0)); await new Promise((r) => setTimeout(r, 1500)); sw = ctx.serviceWorkers().at(-1) ?? (await ctx.waitForEvent('serviceworker', { timeout: 15000 })); await wk.close(); } }
+console.log(sw.url(), await sw.evaluate(async () => ({ v: chrome.runtime.getManifest().version, id: chrome.runtime.id, bg: (await (await fetch(chrome.runtime.getURL('background.js'))).text()).includes('duality-mem'), r: (await chrome.storage.local.get('modelRemote.duality-mem')) })));
+import http from 'node:http'; import fs from 'node:fs';
+const srv = http.createServer((q, r) => { console.log('REQ', q.url); const f = path.join(process.env.ROOT, 'models-out/hf', q.url.split('?')[0]); if (!fs.existsSync(f)) return r.writeHead(404, { 'Access-Control-Allow-Origin': '*' }).end(); r.writeHead(200, { 'Access-Control-Allow-Origin': '*' }).end(fs.readFileSync(f)); });
+await new Promise((a) => srv.listen(8766, '127.0.0.1', a));
+const pg = await ctx.newPage(); await pg.goto(`chrome-extension://${sw.url().split('/')[2]}/popup/popup.html`);
+console.log('marker', await sw.evaluate(() => self.__marker)); console.log('base', JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get('debug.modelBaseUrl'))))); console.log('check', JSON.stringify(await pg.evaluate(async () => { const r = await chrome.runtime.sendMessage({ type: 'model-check' }); return r ? Object.keys(r) : r; })));
+console.log('pageparse', JSON.stringify(await pg.evaluate(async () => { const m = await import(chrome.runtime.getURL('chunks/' + (await (await fetch(chrome.runtime.getURL('background.js'))).text()).match(/chunks\/(model-store-[^"]+)"/)[1])); const raw = await (await fetch('http://127.0.0.1:8766/manifest.json')).json(); return { raw: Object.keys(raw.models), ex: Object.keys(m), N: m.N, parse: Object.entries(m).filter(([, f]) => typeof f === 'function' && f.length === 1).map(([k, f]) => { try { const r = f(raw); return r && typeof r === 'object' && !Array.isArray(r) ? [k, Object.keys(r)] : null; } catch { return null; } }).filter(Boolean) }; })));
+console.log('stored', JSON.stringify(await sw.evaluate(async () => Object.keys(await chrome.storage.local.get(null)).filter((k) => /modelRemote/.test(k)))));
+srv.close(); await ctx.close();
