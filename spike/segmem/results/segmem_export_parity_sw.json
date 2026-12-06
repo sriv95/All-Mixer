@@ -1,0 +1,82 @@
+{
+ "model": "sw",
+ "geom": "3s",
+ "chunks": 8,
+ "song": "AM Contra - Heart Peripheral",
+ "frames": 143,
+ "block": 63488,
+ "keep": 124,
+ "layers": 12,
+ "bands": 62,
+ "fp32_vs_torch_memory_max": 6.449222564697266e-05,
+ "nonfinite_fp32": 0,
+ "empty_vs_shipped_max": 0.0,
+ "keep_slice_max": 0.0,
+ "inputs": [
+  [
+   "x",
+   "tensor(float)",
+   [
+    1,
+    "frames",
+    4100
+   ]
+  ],
+  [
+   "keep",
+   "tensor(int64)",
+   [
+    "keepn"
+   ]
+  ],
+  [
+   "cache_k_0",
+   "tensor(float16)",
+   [
+    62,
+    "cache",
+    512
+   ]
+  ],
+  [
+   "cache_v_11",
+   "tensor(float16)",
+   [
+    62,
+    "cache",
+    512
+   ]
+  ]
+ ],
+ "outputs": [
+  [
+   "masks",
+   "tensor(float)",
+   [
+    1,
+    "frames",
+    24600
+   ]
+  ],
+  [
+   "cache_k_out_0",
+   "tensor(float16)",
+   [
+    62,
+    "Max(0, u1 - Min(frames, -u0 + u1))",
+    512
+   ]
+  ],
+  [
+   "cache_v_out_11",
+   "tensor(float16)",
+   [
+    62,
+    "Max(0, u1 - Min(frames, -u0 + u1))",
+    512
+   ]
+  ]
+ ],
+ "empty_fp32_vs_shipped_max": 0.12741440534591675,
+ "empty_fp16_vs_fp32_max": 0.12741440534591675
+}

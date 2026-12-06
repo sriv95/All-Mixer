@@ -17,7 +17,7 @@ import duality_torch as dt
 from einops import rearrange
 
 MAX_T = 1100  # Lc + T <= WARM_FRAMES (1101)
-NL = 6
+NL = 6  # Duality time-transformer layers (deux and sw have 12: their layer count is read from the model)
 
 
 def rope(t, cos, sin, perm):  # t [b,h,n,64]; rotate_half(t) == t @ perm (perm [64,64] signed pair swap), cos/sin [n,64] -> t*cos + rot(t)*sin
@@ -39,34 +39,47 @@ def kv_attn(att, x, ck, cv, tab):  # segmem.mem_attn with cached post-projection
     return att.to_out(rearrange(out, 'b h n d -> b n (h d)')), k0, v0
 
 
-def rope_tables(rot):  # constant cos/sin [1101,64] (warmed freqs of the first layer; every layer has identical freqs) and the signed pair-swap matrix
-    fr = rot.cached_freqs.detach().float(); P = torch.zeros(64, 64)
+def rope_tables(rot, kind='duality'):  # constant cos/sin [1101,64] (warmed freqs of the first layer; every layer has identical freqs) and the signed pair-swap matrix
+    if kind == 'duality': fr = rot.cached_freqs.detach().float()
+    else:
+        from audio_separator.separator.uvr_lib_v5.roformer.rotary import _float32_frequencies
+        fr = _float32_frequencies(rot, seq_len=dt.WARM_FRAMES, device=torch.device('cpu')).detach().float()
+    P = torch.zeros(64, 64)
     for i in range(32): P[2 * i + 1, 2 * i] = -1.0; P[2 * i, 2 * i + 1] = 1.0
     return fr.cos(), fr.sin(), P
 
 
-class MemCore(torch.nn.Module):  # segmem.core_mem with the K/V cache as tensors (length 0 = empty) and `keep` as an input
-    def __init__(s, core): super().__init__(); s.core = core
+class MemCore(torch.nn.Module):  # segmem.core_mem with the K/V cache as tensors (length 0 = empty) and `keep` as an input. kind: duality | deux | sw (export-roformer.py Core / BsCore plus the cache)
+    def __init__(s, core, kind='duality'): super().__init__(); s.core, s.kind = core, kind
 
     def forward(s, x, keep, *kv):
-        cks, cvs = kv[:NL], kv[NL:]
-        n = keep[0].item(); torch._check_is_size(n)
-        core = s.core; bs = core.m.band_split; outs, o = [], 0
+        nl = len(kv) // 2; cks, cvs = kv[:nl], kv[nl:]
+        n = keep[0].item(); e = keep[-1].item()  # keep [1]: the first n frames (end = n); keep [2] = (n, end): the n frames ending at frame `end` (the first frame of the next chunk), end = frames of the block
+        torch._check_is_size(n); torch._check_is_size(e); torch._check(n <= e)
+        core = s.core; m = core.m; bs = m.band_split; outs, o = [], 0
         for w, net in zip(bs.dim_inputs, bs.to_features):
             outs.append(net(x[..., o:o + w]).unsqueeze(-2)); o += w
         x = dt.hcat(outs, -2); nk, nv = [], []
-        tab = rope_tables(core.m.layers[0][0].layers[0][0].rotary_embed)
-        for i, (tt, ft) in enumerate(core.m.layers):
+        tab = rope_tables(m.layers[0][0].layers[0][0].rotary_embed, s.kind)
+        if s.kind == 'sw':  # sw.onnx computes its angles IN the graph (arange -> einsum with freqs -> cos/sin), which the fp16 converter turns into fp16 angles; a constant fp32 table rounded to fp16 differs (mask diff 0.06-0.18). Same graph here, once for all layers
+            fq = m.layers[0][0].layers[0][0].rotary_embed.freqs; ang = torch.einsum('..., f -> ... f', torch.arange(cks[0].shape[1] + x.shape[1]).to(fq.dtype), fq).repeat_interleave(2, -1)
+            tab = (ang.cos(), ang.sin(), tab[2])
+        for i, (tt, ft) in enumerate(m.layers):
             x = rearrange(x, 'b t f d -> b f t d'); b, f, t, dd = x.shape
             h = x.reshape(b * f, t, dd)
             attn, ff = tt.layers[0]
             a, k0, v0 = kv_attn(attn, h, cks[i], cvs[i], tab)
-            nk.append(k0[:, :n]); nv.append(v0[:, :n])
+            torch._check(e <= k0.shape[1])
+            nk.append(k0[:, e - n:e]); nv.append(v0[:, e - n:e])
             h = a + h; h = ff(h) + h; h = tt.norm(h)
             x = h.reshape(b, f, t, dd)
             x = rearrange(x, 'b f t d -> b t f d').reshape(b * t, f, dd)
             x = ft(x).reshape(b, t, f, dd)
-        masks = dt.hcat([mlp(x[..., i, :]) for i, mlp in enumerate(core.m.mask_estimators[0].to_freqs)], -1)
+        if s.kind == 'sw':
+            x = m.final_norm(x)
+            masks = torch.cat([dt.hcat([mlp(x[..., i, :]) for i, mlp in enumerate(me.to_freqs)], -1) for me in m.mask_estimators], -1)
+        else:
+            masks = dt.hcat([mlp(x[..., i, :]) for i, mlp in enumerate(m.mask_estimators[0].to_freqs)], -1)
         return (masks, *nk, *nv)
 
 
@@ -107,34 +120,55 @@ def check(*paths):  # onnx.checker on each written model (by path: no 2 GB proto
         if p: onnx.checker.check_model(str(p)); print('onnx.checker OK', p)
 
 
-def load_core(ckpt=None):
+def load_core(ckpt=None, model='duality'):
+    if model != 'duality':
+        assert not ckpt, '--ckpt is for duality only'
+        return load_shipped(model)
     core = dt.load('cpu')
     if ckpt:
         import eval_duality as ed; return ed.load_ckpt(core, ckpt)
     return core.eval()
 
 
-def export(core, out, fp16=True, T=167, Lc=145, force=False):
+def load_shipped(name):  # deux / sw: same load as scripts/export-roformer.py export() (its module-level fp16-safe RMSNorm patch applies on import); returns Core / BsCore from that script
+    import functools, importlib.util, yaml
+    spec = importlib.util.spec_from_file_location('export_roformer', dt.ROOT / 'scripts/export-roformer.py'); er = importlib.util.module_from_spec(spec); spec.loader.exec_module(er)
+    ckpt_url, _, config_url, stem = er.MODELS[name]; cache = dt.ROOT / '.cache/models'
+    ckpt = cache / ckpt_url.rsplit('/', 1)[1]; cfg = yaml.unsafe_load(open(cache / f'{name}-{config_url.rsplit("/", 1)[1]}'))
+    if not cfg['model'].get('linear_transformer_depth'): cfg['model'].pop('linear_transformer_depth', None)
+    if name == 'sw':
+        m = er.bsr.BSRoformer(**cfg['model']); sd = torch.load(ckpt, map_location='cpu', weights_only=True)
+    else:
+        er.mbr.MaskEstimator = functools.partial(er.MaskEstimator, mlp_expansion_factor=cfg['model'].get('mlp_expansion_factor', 4))
+        m = er.MelBandRoformer(**cfg['model']); sd = torch.load(ckpt, map_location='cpu', weights_only=False)  # trusted local file
+    m.load_state_dict(sd.get('state_dict', sd) if isinstance(sd, dict) else sd, strict=True); m.eval()
+    return (er.BsCore(m) if name == 'sw' else er.Core(m, stem)).eval()
+
+
+def export(core, out, fp16=True, T=167, Lc=145, force=False, model='duality'):
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
-    fin = 2 * len(core.m.freq_indices); core = dt.warm_rotary(core, fin).eval()
-    f32, f16 = out / 'duality_segmemkv_fp32.onnx', out / 'duality_segmemkv_fp16.onnx'
+    nl = len(core.m.layers); nb = len(core.m.band_split.dim_inputs)  # layers, bands
+    fin = 4100 if model == 'sw' else 2 * len(core.m.freq_indices)
+    if model == 'duality': core = dt.warm_rotary(core, fin).eval()
+    pre = {'duality': 'duality', 'deux': 'deux', 'sw': 'sw'}[model]
+    f32, f16 = out / f'{pre}_segmemkv_fp32.onnx', out / f'{pre}_segmemkv_fp16.onnx'
     clash = [p for p in (f32, f16) if p.exists()]
     if clash and not force: sys.exit(f'refusing to overwrite {[str(p) for p in clash]}; pass --force or another --out')
-    lc = Dim('cache', min=0, max=MAX_T - 16); fr = Dim('frames', min=16, max=MAX_T)
-    ins = (torch.randn(1, T, fin) * 0.5, torch.tensor([Lc - 1]), *[torch.randn(60, Lc, 512) for _ in range(2 * NL)])
-    ds = ({1: fr}, None, tuple({1: lc} for _ in range(2 * NL)))
-    names_in = ['x', 'keep'] + [f'cache_{t}_{i}' for t in 'kv' for i in range(NL)]; names_out = ['masks'] + [f'cache_{t}_out_{i}' for t in 'kv' for i in range(NL)]
+    lc = Dim('cache', min=0, max=MAX_T - 16); fr = Dim('frames', min=16, max=MAX_T); kd = Dim('keepn', min=1, max=2)
+    ins = (torch.randn(1, T, fin) * 0.5, torch.tensor([Lc - 1]), *[torch.randn(nb, Lc, 512) for _ in range(2 * nl)])
+    ds = ({1: fr}, {0: kd}, tuple({1: lc} for _ in range(2 * nl)))
+    names_in = ['x', 'keep'] + [f'cache_{t}_{i}' for t in 'kv' for i in range(nl)]; names_out = ['masks'] + [f'cache_{t}_out_{i}' for t in 'kv' for i in range(nl)]
     with torch.no_grad():
-        torch.onnx.export(MemCore(core).eval(), ins, str(f32), input_names=names_in, output_names=names_out, opset_version=18, dynamo=True, dynamic_shapes=ds, external_data=False)
+        torch.onnx.export(MemCore(core, model).eval(), ins, str(f32), input_names=names_in, output_names=names_out, opset_version=18, dynamo=True, dynamic_shapes=ds, external_data=False)
     if fp16:
         tmp = out / 'tmp_fp16.onnx'
         subprocess.run([sys.executable, '-I', str(HERE.parent / 'duality_ft/to_fp16.py'), str(f32), str(tmp)], check=True)
-        cache_io_fp16(tmp, f16, 2 * NL); tmp.unlink()
+        cache_io_fp16(tmp, f16, 2 * nl); tmp.unlink()
     check(f32, f16 if fp16 else None)
     return f32, f16
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--ckpt'); ap.add_argument('--out', help='default models-out/segmem/<run dir name of --ckpt>'); ap.add_argument('--force', action='store_true', help='overwrite existing outputs'); a = ap.parse_args()
-    out = a.out or str(dt.ROOT / 'models-out/segmem' / (pathlib.Path(a.ckpt).resolve().parent.name if a.ckpt else 'base'))
-    f32, f16 = export(load_core(a.ckpt), out, force=a.force); print('wrote', f32, f16)
+    ap = argparse.ArgumentParser(); ap.add_argument('--model', choices=['duality', 'deux', 'sw'], default='duality'); ap.add_argument('--ckpt', help='duality only'); ap.add_argument('--out', help='default models-out/segmem/<run dir name of --ckpt> (duality), models-out/segmem-<model> otherwise'); ap.add_argument('--force', action='store_true', help='overwrite existing outputs'); a = ap.parse_args()
+    out = a.out or str(dt.ROOT / 'models-out' / (f'segmem-{a.model}' if a.model != 'duality' else 'segmem') / ('' if a.model != 'duality' else pathlib.Path(a.ckpt).resolve().parent.name if a.ckpt else 'base'))
+    f32, f16 = export(load_core(a.ckpt, a.model), out, force=a.force, model=a.model); print('wrote', f32, f16)

@@ -525,3 +525,26 @@ From the worktree root, `eval_segmem.py --app --model deux|sw --device mps` (che
 - deux: memory helps vocals at both delays, CI excludes 0 (3 s +0.80 dB, 5 s +0.52 dB, 45/49 and 46/49 wins). Cost is +14% GFLOP and +17% step time at 3 s, +18% GFLOP and +23% at 5 s.
 - sw: all four stems improve at both delays, every CI excludes 0 (+0.69 to +1.53 dB; bass gains most, +1.53 at 3 s). Cost is +14% GFLOP and +16% step time at 3 s, +18% and +17% at 5 s.
 - One run per setting on 49 songs of one 30 s window each. Gains are 0.5 to 1.5 dB for a 14 to 23% cost; whether that pays off live depends on step-time headroom, not measured here.
+
+## K/V-cache ONNX export parity (deux, sw, Duality)
+CPU ORT, MUSDB test song 0 ("AM Contra - Heart Peripheral"), 3 s geometry, 8 chained chunks. `parity_segmem_onnx.py` (deux, sw), `duality_unchanged.py` (Duality). Exports from `export_segmem.py --model deux|sw` in `models-out/segmem-{deux,sw}/`. Json: `results/segmem_export_parity_{deux,sw}.json`.
+
+| model | fp32 file vs torch memory mode (max mask diff) | empty cache, fp16 file vs shipped `models-out/<model>.onnx` | keep `[n, end]` vs slice of keep `[end]` |
+|---|---|---|---|
+| deux (166 frames, keep 144) | 2.1e-4 | 0.0 (bit-identical, 8/8 chunks) | 0.0 |
+| sw (143 frames, keep 124) | 6.4e-5 | 0.0 (bit-identical, 8/8 chunks) | 0.0 |
+
+- sw first export was not identical (0.06 to 0.18). Cause: shipped `sw.onnx` builds the RoPE angles inside the graph (arange, einsum with freqs, cos, sin) and the fp16 converter makes the angles fp16; `export_segmem.py` used a constant fp32 cos/sin table rounded to fp16 afterwards. Fix: for `sw` the export builds the same in-graph angles (once for all layers). fp32 file stays exact (6.4e-5 vs torch). Empty-cache fp32 file vs shipped fp16 file is 0.127: that is the shipped file's own fp16 angle error, not a bug of the cache path.
+- Duality unchanged: new fp16 export of `duality_r1/best_sdr.pt` vs `models-out/segmem-r1/duality_segmemkv_fp16.onnx`, non-empty random fp16 cache (144 frames), T = 166: keep `[144]` vs `[144]`, `[100]` vs `[100]`, `[100]` vs `[100, 100]`, `[144]` vs `[144, 144]`: masks and all 12 cache outputs max diff 0.0.
+- keep `[n, end]` with end > n returns the n frames ending at `end` (cache shape `[bands, n, 512]`); checked as a slice of the keep `[end]` output on a non-empty cache (column above).
+
+### WebGPU fp16 smoke of the memory files (deux, sw)
+`web_smoke_kv.mjs <dump-dir> [mf]` (generic, reads `meta.json` from `parity_segmem_onnx.py --dump`). Reference `mf_i.f32` = CPU ORT fp16 chained with the same features and keep (6 chunks, song 0, 3 s geometry). Chrome for Testing 159.0.8154.6, adapter Apple M1 (metal-3, shader-f16 yes), ORT-web WebGPU, cache fed back as `gpu-buffer`, step 0 starts from an empty cache, steps 1 to 5 run with 144 (deux) or 124 (sw) cached frames.
+
+| model | chunks | non-finite in masks | non-finite in all 24 cache outputs (every step, read back) | max mask diff vs CPU fp16 | mean diff |
+|---|---|---|---|---|---|
+| deux | 6 | 0 | 0 | 1.10 (per step 0.25 to 1.10; mask peak about 5 to 8) | 2.4e-3 |
+| sw | 6 | 0 | 0 | 0.85 (per step 0.29 to 0.85; mask peak about 4 to 5.5) | 1.2e-3 |
+
+- The max diff is a few outlier bins from fp16 attention and RoPE rounding on GPU vs CPU kernels; the mean is about 1e-3. Not compared against fp32 or SDR here.
+- Step time on this run (machine not quiet, headed): deux 1.57 to 1.75 s, sw 1.50 to 1.64 s per chunk, not a benchmark.
