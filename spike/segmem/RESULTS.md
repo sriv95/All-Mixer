@@ -401,3 +401,38 @@ B is about 7.5% faster and the ranges do not overlap.
 - Works as-is with the r1 re-export: yes.
 - Training: not needed for the fallback (empty cache = shipped, bit-exact).
 - Open: the cache SDR gain (+0.5 to +0.64 dB) was measured on teacher weights. On r1 it needs a rerun of the n=49 eval before memory is on by default.
+
+## Memory gain on shipped r1 weights
+
+### Setup
+- Weights: shipped Duality r1, torch ckpt `/Users/sriv/Space/progress/All-Mixer/teacher-distill-results/duality_r1/best_sdr.pt`, fp32, device mps. Parity (s1 smoke, memory off, torch r1 vs shipped ONNX): AM Contra 13.7662 vs 13.7662, Al James 10.3722 vs 10.3674 (within 0.005 dB).
+- Songs: `spike/finetune/eval_set.json`, 30 s windows from 30 s, 49 MUSDB18-HQ test songs, vocals SDR. Both JSONs checked: 49 songs each, both modes per song, 0 NaN or Inf.
+- Geometries (app chained, memory off vs on): 3 s = 166 frames, block 63488 (planRof today); 5 s = 267 frames, block 108032.
+- Stats (recomputed from the per-song values): delta = on minus off per song; 95% CI is a t interval on the 49 paired differences (df 48); one run per setting.
+
+### 3 s (`spike/segmem/results/r1_app_3s.json`)
+| mode | SDR mean | SDR median |
+|---|---|---|
+| off | 12.900 | 13.238 |
+| on | 13.170 | 13.869 |
+
+Paired delta +0.270 dB, 95% CI [+0.186, +0.354], median delta +0.188. On wins 48, loses 1, ties 0.
+
+### 5 s (`spike/segmem/results/r1_app_5s.json`)
+| mode | SDR mean | SDR median |
+|---|---|---|
+| off | 12.639 | 13.479 |
+| on | 13.132 | 13.500 |
+
+Paired delta +0.493 dB, 95% CI [+0.248, +0.739], median delta +0.277. On wins 43, loses 6, ties 0.
+
+### Against the teacher numbers
+Teacher weights gave +0.493 (3 s) and +0.640 (5 s). On r1 the 3 s gain is smaller (+0.270, CIs do not overlap) and the 5 s gain is +0.493, inside the teacher interval. Memory still helps on r1 at both delays; the 5 s interval is wide (median +0.277 is below the mean).
+
+### Reproduce
+From the worktree root (command reconstructed from the flags of `eval_segmem.py`, the run log did not record it):
+```
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --ckpt /Users/sriv/Space/progress/All-Mixer/teacher-distill-results/duality_r1/best_sdr.pt --device mps --out spike/segmem/results/r1_app_3s.json
+.venv/bin/python -I spike/segmem/eval_segmem.py --app --ckpt /Users/sriv/Space/progress/All-Mixer/teacher-distill-results/duality_r1/best_sdr.pt --device mps --fr 267 --block 108032 --out spike/segmem/results/r1_app_5s.json
+```
+Stats: per-song `A` (off) and `D` (on) in `per_song`; delta = D - A; t interval mean +- t(0.975, 48) * sd(ddof=1) / 7.
