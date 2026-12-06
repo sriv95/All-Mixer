@@ -10,7 +10,7 @@ const ext = process.env.EXT_DIR || path.join(root, 'dist'); // EXT_DIR: built ex
 const modelDir = process.env.MODEL_DIR || path.join(root, 'models-out/hf'); // MODEL_DIR: alt model server root (s3: dir whose v2/duality.onnx is the memory file)
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const ID = process.argv[3] || 'kJQP7kiw5Fk';
-const MODEL = process.env.MODEL || 'duality', PAUSE = process.env.PAUSE === '1';
+const MODEL = process.env.MODEL || 'duality', INSTALL = process.env.INSTALL_ID || MODEL,  PAUSE = process.env.PAUSE === '1';
 const DELAY = Number(process.env.DELAY || 3), PLAY_S = Number(process.env.PLAY_S || 200);
 const logf = fs.createWriteStream(path.join(out, `run-${DELAY}s.log`));
 const log = (...a) => { const s = new Date().toISOString().slice(11, 19) + ' ' + a.join(' '); console.log(s); logf.write(s + '\n'); };
@@ -64,7 +64,7 @@ ws.onmessage = (ev) => {
     send('Runtime.runIfWaitingForDebugger', {}, sid);
   } else if (m.method === 'Runtime.consoleAPICalled') {
     onMl({ text: () => m.params.args.map((a) => a.value ?? a.description ?? '').join(' ') });
-  } else if (m.method === 'Network.requestWillBeSent' && /duality/.test(m.params.request.url)) {
+  } else if (m.method === 'Network.requestWillBeSent' && /duality|deux|sw/.test(m.params.request.url)) {
     log('NET', m.params.request.url.slice(0, 150));
   }
 };
@@ -83,6 +83,8 @@ await ctx.route('https://www.youtube.com/**', async (route) => {
 });
 const pre = await ctx.newPage();
 await pre.goto(`chrome-extension://${extId}/popup/popup.html`);
+if (process.env.SEED) await (await import(process.env.SEED)).default(pre, sw, 'http://127.0.0.1:8766', MODEL); // SEED=<module>: seed an old install (legacy files) before the run; log the installed keys
+if (process.env.SEED) log('seeded', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).slice(0, 300));
 await pre.evaluate((f) => localStorage.setItem('allMixer.segmem', f), process.env.FLAG ?? '1');
 if (process.env.SEGMEMEMPTY) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemEmpty', k), process.env.SEGMEMEMPTY); // SEGMEMEMPTY=1: empty-cache mode (keep 0, cache never fed forward)
 if (process.env.SEGMEMKEEP) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemKeep', k), process.env.SEGMEMKEEP); // SEGMEMKEEP=<n>: cached frames override (read by ml.html at start)
@@ -122,9 +124,9 @@ log('model line:', await popup.locator('#model-text').innerText().catch(() => '-
 const t0 = Date.now();
 if (hasBtn) await popup.click('#model-btn');
 for (; hasBtn;) {
-  const o = await sw.evaluate((ks) => chrome.storage.local.get(ks), ['modelInstalled.' + MODEL, 'modelProgress.' + MODEL]);
-  if (o['modelInstalled.' + MODEL]) break;
-  if (o['modelProgress.' + MODEL]?.phase === 'error') throw new Error('download: ' + o['modelProgress.' + MODEL].error);
+  const o = await sw.evaluate((ks) => chrome.storage.local.get(ks), ['modelInstalled.' + INSTALL, 'modelProgress.' + INSTALL]);
+  if (o['modelInstalled.' + INSTALL]) break;
+  if (o['modelProgress.' + INSTALL]?.phase === 'error') throw new Error('download: ' + o['modelProgress.' + INSTALL].error);
   if (Date.now() - t0 > 300000) throw new Error('download timeout');
   await page.mouse.click(300, 300); await sleep(1000); // user gesture so the AudioContext can run
 }

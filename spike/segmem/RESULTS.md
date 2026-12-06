@@ -548,3 +548,26 @@ CPU ORT, MUSDB test song 0 ("AM Contra - Heart Peripheral"), 3 s geometry, 8 cha
 
 - The max diff is a few outlier bins from fp16 attention and RoPE rounding on GPU vs CPU kernels; the mean is about 1e-3. Not compared against fp32 or SDR here.
 - Step time on this run (machine not quiet, headed): deux 1.57 to 1.75 s, sw 1.50 to 1.64 s per chunk, not a benchmark.
+
+## deux-mem and sw-mem live (s4)
+
+Real Chrome for Testing 159.0.8154.6 (headed, WebGPU, M1, `--mute-audio`), built extension from feat/segmem-deux-sw, `spike/segmem/live8.mjs` with `MODEL_DIR=models-out/hf` (local manifest, v3 files), `MODEL=deux|sw INSTALL_ID=<id>-mem` (new env: the installed key differs from the menu id), 3 s delay, RELOAD=0, local clip. 5 launches per model, interleaved, driver-scripted. Machine not quiet: 1-min load 1.4 to 3.8 at launch (other sessions running), so absolute ms are noisy (benchmark-checklist: not a clean bench).
+
+Ladder (one log line, the same on all 10 launches): `ladder on-refused stage=plan base=<on>ms off-base=<off>ms delay=3000ms planned-off=0`, then the popup shows "too slow for a 3 s delay (a step takes <off> ms ...)", engine bypass, no error or NaN line in the page or worker log. So memory on refused, same file memory off refused, too slow.
+
+Step ms, memory on vs off (warm-up gate value baseMs = max of the 6 measured steps, from the ladder line; ms):
+
+| model | on median / min | off median / min | on/off |
+|---|---|---|---|
+| deux-mem | 1061 / 1059 | 925 / 921 | +14.7% |
+| sw-mem | 1172 / 1168 | 1018 / 1017 | +15.1% |
+
+deux-mem per-step median over the 5 launches (prof records, 6 measured steps each): on 1046 (min 1031.4), off 918.7 (min 911.5). sw prof records were not captured by the driver in any launch (0 records, ladder lines only). Old files for comparison (old manifest, legacy ids seeded): deux 1018 to 1023 ms, sw 1128 ms: the memory file with memory off is faster than the legacy file (deux 925, sw 1018).
+
+Old ids: legacy `deux` and `sw` installed records (v2 and v1 files, seeded into OPFS) still load and run as before (`SEED=` hook in live8.mjs, `seed.mjs`): engine starts, same too-slow refusal at 3 s with no ladder line (legacy file has no cache input), no error.
+
+Upgrade flow (legacy deux v2 installed, server switched to the new manifest, `model-install` for `deux`): `deux-mem@v3` downloads while `v2-deux.onnx` stays; storage flips to `modelInstalled.deux-mem@v3` and the v2 files are removed only after it (0.8 s then 0.9 s polling at 150 ms): old file pruned only after the new one installed.
+
+keep metadata, real ORT-web 1.30.0 WebGPU session (`inputMetadata` is an array): deux-mem and sw-mem `keep` shape `["keepn"]` (symbolic) so `segmemLayout` gives keep2 (`k[0] !== 1`); duality-mem `keep` shape `[1]` so keep stays `[n]`; v2 duality.onnx and deux.onnx have only input `x`.
+
+Forced dev run (skip the planner gate so memory-on plays): none exists. Only `init.segmemUrl`, `segmemKeep`, `segmemEmpty`, `segmemOff` in src/ml/ml-worker.ts and src/ml/segmem-ladder.ts; none skips planRof. Not added, run skipped. Memory-on playback of deux-mem and sw-mem is therefore untested live.
