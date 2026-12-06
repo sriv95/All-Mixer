@@ -356,7 +356,7 @@ describe('popup', () => {
 
   describe('model download', () => {
     const files = { 'duality.onnx': 100 * 2 ** 20, 'duality-meta.json': 1000 };
-    const dfiles = { 'deux.onnx': 50 * 2 ** 20, 'deux-meta.json': 1000 };
+    const dfiles = { 'deux-mem.onnx': 50 * 2 ** 20, 'deux-mem-meta.json': 1000 };
     const remote = (version: number, f: Record<string, number> = files) => ({ format: MODEL_FORMAT, version, files: f, checkedAt: 0 });
     const installedV1 = { format: MODEL_FORMAT, version: 1, files };
 
@@ -376,7 +376,7 @@ describe('popup', () => {
     });
 
     it('shows the state of the selected model (Best Vocal = deux)', async () => {
-      await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.deux': remote(1, dfiles) } });
+      await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.deux-mem': remote(1, dfiles) } });
       expect(el('model-text').textContent).toMatch(/Best Vocal is a one-time download \(50 MB\)/);
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'deux' });
@@ -529,11 +529,11 @@ describe('popup', () => {
     });
 
     describe('Best Instrumental (all stems)', () => {
-      const swFiles = { 'sw.onnx': 343 * 2 ** 20, 'sw-meta.json': 13000 };
+      const swFiles = { 'sw-mem.onnx': 343 * 2 ** 20, 'sw-mem-meta.json': 13000 };
       const sw = (extra: Record<string, unknown> = {}) => ({ mode: 'separate', mlModel: 'sw', ...extra });
 
       it('is the fourth Model entry and has its own download row', async () => {
-        await load({ stored: sw(), local: { 'modelRemote.sw': { format: MODEL_FORMAT, version: 1, files: swFiles, checkedAt: 0 } } });
+        await load({ stored: sw(), local: { 'modelRemote.sw-mem': { format: MODEL_FORMAT, version: 1, files: swFiles, checkedAt: 0 } } });
         expect(el('ml-model').textContent).toMatch(/Best Instrumental/);
         expect(el('model-text').textContent).toMatch(/Best Instrumental is a one-time download \(343 MB\)/);
         el<HTMLButtonElement>('model-btn').click();

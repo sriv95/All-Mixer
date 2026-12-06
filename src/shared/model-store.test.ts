@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_FORMAT, MODEL_IDS, dualityState, installedIdFor, MODEL_LABEL, VOCAL_MODEL_IDS, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
+import { segmemModel } from '../ml/segmem';
+import { MODEL_FORMAT, MODEL_IDS, memoryState, installedIdFor, menuIdOf, MODEL_LABEL, VOCAL_MODEL_IDS, modelFileNames, modelState, parseManifest, STALL_MS, type InstalledModel, type Progress, type RemoteRecord } from './model-store';
 
 const files = { 'duality.onnx': 100, 'duality-meta.json': 10 };
 const inst = (version: number, format = MODEL_FORMAT): InstalledModel => ({ format, version, files });
@@ -111,15 +112,47 @@ describe('duality-mem', () => {
   it('duality resolves to the memory file when installed, else the legacy one', () => {
     expect(installedIdFor('duality', (i) => i === 'duality-mem')).toBe('duality-mem');
     expect(installedIdFor('duality', (i) => i === 'duality')).toBe('duality');
-    expect(installedIdFor('deux', () => true)).toBe('deux');
+    expect(installedIdFor('drums', () => true)).toBe('drums');
   });
   it('one Duality row: update while only the legacy file is installed, ready after, nothing to offer without a memory entry', () => {
     const memRemote = { ...remote(3), files: mfiles };
-    expect(dualityState({ installed: inst(2) }, { remote: memRemote }, 0)).toEqual({ kind: 'update', version: 3, size: 110 });
-    expect(dualityState({ installed: inst(2) }, {}, 0)).toEqual({ kind: 'ready', version: 2 });
-    expect(dualityState({}, { installed: inst(3), remote: memRemote }, 0)).toEqual({ kind: 'ready', version: 3 });
-    expect(dualityState({}, { remote: memRemote }, 0)).toEqual({ kind: 'missing', size: 110 });
-    expect(dualityState({ installed: inst(2) }, { remote: memRemote, progress: prog({ version: 3 }) }, 1000)).toMatchObject({ kind: 'downloading' });
-    expect(dualityState({ installed: inst(2) }, { remote: memRemote, progress: prog({ phase: 'error', error: 'x' }) }, 1000)).toMatchObject({ kind: 'error' });
+    expect(memoryState({ installed: inst(2) }, { remote: memRemote }, 0)).toEqual({ kind: 'update', version: 3, size: 110 });
+    expect(memoryState({ installed: inst(2) }, {}, 0)).toEqual({ kind: 'ready', version: 2 });
+    expect(memoryState({}, { installed: inst(3), remote: memRemote }, 0)).toEqual({ kind: 'ready', version: 3 });
+    expect(memoryState({}, { remote: memRemote }, 0)).toEqual({ kind: 'missing', size: 110 });
+    expect(memoryState({ installed: inst(2) }, { remote: memRemote, progress: prog({ version: 3 }) }, 1000)).toMatchObject({ kind: 'downloading' });
+    expect(memoryState({ installed: inst(2) }, { remote: memRemote, progress: prog({ phase: 'error', error: 'x' }) }, 1000)).toMatchObject({ kind: 'error' });
+  });
+});
+
+describe('deux-mem and sw-mem', () => {
+  const entry = (id: string, version: number) => ({ version, files: { [`${id}.onnx`]: 100, [`${id}-meta.json`]: 10 } });
+  const manifest = { format: 2, models: { deux: entry('deux', 2), 'deux-mem': entry('deux-mem', 3), sw: entry('sw', 1), 'sw-mem': entry('sw-mem', 3) } };
+
+  it('a released build (same MODEL_IDS loop, without the -mem ids) ignores them and keeps deux v2 and sw v1', () => {
+    const OLD_IDS = ['duality', 'deux', 'sw', 'drums', 'guitar', 'compat'];
+    const m = manifest.models as Record<string, { version: number }>;
+    expect(OLD_IDS.filter((id) => m[id]).map((id) => `${id}@${m[id].version}`)).toEqual(['deux@2', 'sw@1']);
+  });
+  it('the new client reads all entries; the memory files have their own names and the menu label', () => {
+    expect(Object.keys(parseManifest(manifest) ?? {}).sort()).toEqual(['deux', 'deux-mem', 'sw', 'sw-mem']);
+    expect(modelFileNames('sw-mem')).toEqual(['sw-mem.onnx', 'sw-mem-meta.json']);
+    expect(MODEL_LABEL['deux-mem']).toBe('Best Vocal');
+    expect(MODEL_LABEL['sw-mem']).toBe('Best Instrumental');
+  });
+  it('maps to the menu id (the worker segmem kind) and resolves to the memory file when installed', () => {
+    expect(menuIdOf('deux-mem')).toBe('deux');
+    expect(menuIdOf('sw-mem')).toBe('sw');
+    expect(menuIdOf('deux')).toBeUndefined();
+    for (const id of ['duality', 'deux', 'sw'] as const) expect(segmemModel(id)).toBe(true);
+    expect(installedIdFor('deux', (i) => i === 'deux-mem')).toBe('deux-mem');
+    expect(installedIdFor('deux', (i) => i === 'deux')).toBe('deux');
+    expect(installedIdFor('sw', (i) => i === 'sw-mem')).toBe('sw-mem');
+    expect(installedIdFor('sw', (i) => i === 'deux-mem')).toBe('sw');
+  });
+  it('one row per model: update while only the legacy file is installed', () => {
+    const memRemote = { ...remote(3), files: { 'sw-mem.onnx': 100, 'sw-mem-meta.json': 10 } };
+    expect(memoryState({ installed: inst(1) }, { remote: memRemote }, 0)).toEqual({ kind: 'update', version: 3, size: 110 });
+    expect(memoryState({ installed: inst(1) }, {}, 0)).toEqual({ kind: 'ready', version: 1 });
   });
 });

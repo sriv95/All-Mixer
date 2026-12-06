@@ -25,23 +25,35 @@ export const CHUNK = 8 * 2 ** 20;
  * 'compat' is the Default model (MDX-Net + Spleeter) in fp32, for GPUs without WebGPU shader-f16 (e.g. AMD Polaris):
  * the packed Default models are fp16 and cannot run there. It is not a menu entry; the popup offers it when the GPU needs it.
  */
-export type ModelId = 'duality' | 'duality-mem' | 'deux' | 'sw' | 'drums' | 'guitar' | 'compat';
+export type ModelId = 'duality' | 'duality-mem' | 'deux' | 'deux-mem' | 'sw' | 'sw-mem' | 'drums' | 'guitar' | 'compat';
 /**
  * 'duality' is the legacy file (v2, no cache inputs) that released builds download; a new build never downloads it, it only
  * keeps and reads an install that exists, until 'duality-mem' (the segment-memory export) replaces it. The id differs because a
  * released build ignores manifest ids it does not know (parseManifest), so it never sees the memory file.
  */
-export const MODEL_IDS: readonly ModelId[] = ['duality', 'duality-mem', 'deux', 'sw', 'drums', 'guitar', 'compat'];
+export const MODEL_IDS: readonly ModelId[] = ['duality', 'duality-mem', 'deux', 'deux-mem', 'sw', 'sw-mem', 'drums', 'guitar', 'compat'];
+/**
+ * Menu entry (the legacy file's id) → the id of its segment-memory file ('deux' and 'sw' work like 'duality'). The memory file also runs
+ * memory-off with the legacy output, so a user keeps one download per model. The memory ids map to the worker's segmem model kinds by
+ * their menu id (src/ml/segmem.ts SEGMEM_MODELS: 'duality', 'deux', 'sw').
+ */
+export const MEMORY_ID = { duality: 'duality-mem', deux: 'deux-mem', sw: 'sw-mem' } as const;
+export type MemoryMenuId = keyof typeof MEMORY_ID;
+/** The menu id of a memory id ('deux-mem' → 'deux'); undefined for any other id. */
+export const menuIdOf = (id: ModelId): MemoryMenuId | undefined => (Object.keys(MEMORY_ID) as MemoryMenuId[]).find((k) => MEMORY_ID[k] === id);
 /** The downloadable Model menu entries. */
 export const VOCAL_MODEL_IDS: readonly ModelId[] = ['duality', 'deux', 'sw'];
 /** Menu names. */
-export const MODEL_LABEL: Readonly<Record<ModelId, string>> = { duality: 'High quality', 'duality-mem': 'High quality', deux: 'Best Vocal', sw: 'Best Instrumental', drums: 'Drum split', guitar: 'Guitar split', compat: 'Fast (Default, this GPU)' };
+export const MODEL_LABEL: Readonly<Record<ModelId, string>> = { duality: 'High quality', 'duality-mem': 'High quality', deux: 'Best Vocal', 'deux-mem': 'Best Vocal', sw: 'Best Instrumental', 'sw-mem': 'Best Instrumental', drums: 'Drum split', guitar: 'Guitar split', compat: 'Fast (Default, this GPU)' };
 /** The files of a model: weights and, for the RoFormers, the STFT metadata. */
 export const modelFileNames = (id: ModelId): string[] =>
   id === 'drums' ? ['drums.onnx'] : id === 'compat' ? ['compat-mdx.onnx', 'compat-vocals.onnx'] : [`${id}.onnx`, `${id}-meta.json`];
 
-/** The id whose installed files serve `id` (the Model menu value 'duality'): 'duality-mem' when it is installed, else the legacy 'duality'. */
-export const installedIdFor = (id: ModelId, hasInstalled: (id: ModelId) => boolean): ModelId => (id === 'duality' && hasInstalled('duality-mem') ? 'duality-mem' : id);
+/** The id whose installed files serve `id` (a Model menu value): its memory id ('duality-mem', 'deux-mem', 'sw-mem') when installed, else the legacy id. */
+export const installedIdFor = (id: ModelId, hasInstalled: (id: ModelId) => boolean): ModelId => {
+  const mem = id in MEMORY_ID ? MEMORY_ID[id as MemoryMenuId] : undefined;
+  return mem && hasInstalled(mem) ? mem : id;
+};
 
 /** Files of one model version, name → size in bytes. */
 export type ModelFileSizes = Record<string, number>;
@@ -129,10 +141,10 @@ export function modelState(installedRec: InstalledModel | undefined, remote: Rem
 type ModelRecords = { installed?: InstalledModel; remote?: RemoteRecord; progress?: Progress };
 
 /**
- * The one Duality row: the 'duality-mem' state, except while only the legacy 'duality' file is installed. Then the row is
- * ready (no memory file published), or offers the update to 'duality-mem' (a failed one shows its error and a retry).
+ * The one row of Duality, Deux or SW: the memory id's state, except while only the legacy file is installed. Then the row is
+ * ready (no memory file published), or offers the update to the memory file (a failed one shows its error and a retry).
  */
-export function dualityState(legacy: ModelRecords, mem: ModelRecords, now: number): ModelState {
+export function memoryState(legacy: ModelRecords, mem: ModelRecords, now: number): ModelState {
   const s = modelState(mem.installed, mem.remote, mem.progress, now);
   const old = legacy.installed?.format === MODEL_FORMAT ? legacy.installed : undefined;
   if (!old || s.kind !== 'missing' && s.kind !== 'incompatible') return s;

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
-import { MODEL_IDS, MODEL_LABEL, VOCAL_MODEL_IDS, keyInstalled, keyProgress, keyRemote, mb, dualityState, modelState, type InstalledModel, type ModelId, type ModelState, type Progress, type RemoteRecord } from '../shared/model-store';
+import { MODEL_IDS, MODEL_LABEL, VOCAL_MODEL_IDS, keyInstalled, keyProgress, keyRemote, mb, memoryState, MEMORY_ID, modelState, type InstalledModel, type ModelId, type ModelState, type Progress, type RemoteRecord } from '../shared/model-store';
 
 // The RoFormer models are separate downloads (background/model-manager.ts); their state lives in chrome.storage.local.
 interface ModelRecords {
@@ -44,7 +44,7 @@ function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
 /** The state of the downloadable models, kept live from chrome.storage.local. */
 /** `split`: which split stages are on. */
 export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false): { model?: ModelLine; drums?: ModelLine; guitar?: ModelLine } {
-  const [records, setRecords] = useState<AllRecords>({ duality: {}, 'duality-mem': {}, deux: {}, sw: {}, drums: {}, guitar: {}, compat: {} });
+  const [records, setRecords] = useState<AllRecords>({ duality: {}, 'duality-mem': {}, deux: {}, 'deux-mem': {}, sw: {}, 'sw-mem': {}, drums: {}, guitar: {}, compat: {} });
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
 
   const now = Date.now();
   const states = Object.fromEntries(MODEL_IDS.map((id) => [id, modelState(records[id].installed, records[id].remote, records[id].progress, now)])) as Record<ModelId, ModelState>;
-  states.duality = dualityState(records.duality, records['duality-mem'], now); // one Duality row for both files
+  for (const [legacy, mem] of Object.entries(MEMORY_ID)) states[legacy as ModelId] = memoryState(records[legacy as ModelId], records[mem], now); // one row per model for both files
   const downloading = MODEL_IDS.some((m) => states[m].kind === 'downloading');
   // A download whose worker was stopped goes stale after STALL_MS: look again then.
   useEffect(() => {

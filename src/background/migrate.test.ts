@@ -55,6 +55,21 @@ describe('migrateModels', () => {
     expect(d['modelInstalled.duality']).toBeDefined();
   });
 
+  describe.each([['deux', 1], ['sw', 1]] as const)('legacy %s cleanup', (id, v) => {
+    const legacy = [`v${v}-${id}.onnx.0000`, `v${v}-${id}-meta.json.0000`];
+    const mem = [`v3-${id}-mem.onnx.0000`, `v3-${id}-mem-meta.json.0000`];
+    it('keeps the legacy file until the memory file is installed, then removes it', async () => {
+      const d: Record<string, unknown> = { [`modelInstalled.${id}`]: { version: v, files: {} } };
+      const s = setup([...legacy, ...mem], d);
+      await migrateModels(s.area, s.files);
+      expect([...s.m].sort()).toEqual([...legacy, ...mem].sort());
+      d[`modelInstalled.${id}-mem`] = { version: 3, files: {} };
+      await migrateModels(s.area, s.files);
+      expect([...s.m].sort()).toEqual([...mem].sort());
+      expect(d[`modelInstalled.${id}`]).toBeUndefined();
+    });
+  });
+
   describe('legacy duality cleanup', () => {
     const legacy = ['v2-duality.onnx.0000', 'v2-duality-meta.json.0000'];
     const mem = ['v3-duality-mem.onnx.0000', 'v3-duality-mem-meta.json.0000'];

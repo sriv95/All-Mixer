@@ -1,8 +1,8 @@
 import { opfsFiles, pruneModel, type ModelFiles } from '../shared/model-files';
 import {
-  CHUNK, MODEL_BASE_URL, MODEL_FORMAT, MODEL_IDS,
-  chunkCount, chunkLength, chunkName, fileUrl, keyInstalled, keyProgress, keyRemote, manifestUrl, parseManifest, totalBytes,
-  type InstalledModel, type ModelId, type Progress, type RemoteModel, type RemoteRecord,
+  CHUNK, MEMORY_ID, MODEL_BASE_URL, MODEL_FORMAT, MODEL_IDS,
+  chunkCount, chunkLength, chunkName, fileUrl, keyInstalled, keyProgress, keyRemote, manifestUrl, menuIdOf, parseManifest, totalBytes,
+  type InstalledModel, type MemoryMenuId, type ModelId, type Progress, type RemoteModel, type RemoteRecord,
 } from '../shared/model-store';
 
 type Area = Pick<chrome.storage.StorageArea, 'get' | 'set' | 'remove'>;
@@ -49,7 +49,7 @@ export class ModelManager {
 
   /** Download the newest version of model `id` (resumes a partial download). Calls for the same model while one runs share it. */
   install(requested: ModelId): Promise<void> {
-    const id = requested === 'duality' ? 'duality-mem' : requested; // a new build never downloads the legacy Duality file
+    const id = requested in MEMORY_ID ? MEMORY_ID[requested as MemoryMenuId] : requested; // a new build never downloads a legacy Duality, Deux or SW file
     let p = this.running.get(id);
     if (!p) {
       p = this.run(id).finally(() => this.running.delete(id));
@@ -60,7 +60,7 @@ export class ModelManager {
 
   /** Forget model `id` and delete its chunks. A running download of it is not stopped (the UI offers this only for an installed model). */
   async uninstall(id: ModelId): Promise<void> {
-    if (id === 'duality') await this.remove('duality-mem'); // one Duality row: remove whichever file is installed
+    if (id in MEMORY_ID) await this.remove(MEMORY_ID[id as MemoryMenuId]); // one row per model: remove whichever file is installed
     await this.remove(id);
   }
 
@@ -108,7 +108,8 @@ export class ModelManager {
       await this.area.set({ [keyInstalled(id)]: installed, [keyRemote(id)]: { ...remote, checkedAt: this.now() } satisfies RemoteRecord });
       await this.area.remove(keyProgress(id));
       await pruneModel(this.files, id, installed);
-      if (id === 'duality-mem') await this.remove('duality'); // only now, with the replacement complete: the legacy file frees its disk
+      const legacy = menuIdOf(id);
+      if (legacy) await this.remove(legacy); // only now, with the replacement complete: the legacy file frees its disk
     } catch (e) {
       await this.area.set({ [keyProgress(id)]: { phase: 'error', version, done: 0, total, at: this.now(), error: e instanceof Error ? e.message : String(e) } satisfies Progress });
     }

@@ -43,7 +43,7 @@ function server(version: number, over: { format?: number; noDeux?: boolean; fail
       const models = {
         'duality-mem': { version, files: { 'duality-mem.onnx': ONNX, 'duality-mem-meta.json': META } },
         duality: { version: 2, files: { 'duality.onnx': ONNX, 'duality-meta.json': META } }, // the legacy entry for released builds
-        ...(over.noDeux ? {} : { deux: { version: 1, files: { 'deux.onnx': ONNX, 'deux-meta.json': META } } }),
+        ...(over.noDeux ? {} : { deux: { version: 1, files: { 'deux.onnx': ONNX, 'deux-meta.json': META } }, 'deux-mem': { version, files: { 'deux-mem.onnx': ONNX, 'deux-mem-meta.json': META } }, 'sw-mem': { version, files: { 'sw-mem.onnx': ONNX, 'sw-mem-meta.json': META } }, sw: { version: 1, files: { 'sw.onnx': ONNX, 'sw-meta.json': META } } }),
       };
       return new Response(JSON.stringify({ format: over.format ?? MODEL_FORMAT, models }));
     }
@@ -64,6 +64,7 @@ describe('ModelManager', () => {
     expect(await mgr.check()).toMatchObject({ 'duality-mem': { version: 3, checkedAt: 1000 }, deux: { version: 1 } });
     expect(area.d[keyRemote('duality-mem')]).toMatchObject({ version: 3 });
     expect(area.d[keyRemote('deux')]).toMatchObject({ version: 1 });
+    expect(area.d[keyRemote('deux-mem')]).toMatchObject({ version: 3 });
     const bad = new ModelManager(area as never, files, (async () => new Response('{"version":"x"}')) as typeof fetch);
     expect(await bad.check()).toBeNull();
     const off = new ModelManager(area as never, files, (async () => { throw new Error('offline'); }) as typeof fetch);
@@ -123,7 +124,7 @@ describe('ModelManager', () => {
     await mgr.install('deux');
     await mgr.uninstall('duality-mem');
     expect(area.d[keyInstalled('duality-mem')]).toBeUndefined();
-    expect(area.d[keyInstalled('deux')]).toBeDefined();
+    expect(area.d[keyInstalled('deux-mem')]).toBeDefined();
     expect([...m.keys()].filter((n) => n.includes('duality-mem'))).toEqual([]);
     expect([...m.keys()].some((n) => n.includes('deux'))).toBe(true);
   });
@@ -156,19 +157,19 @@ describe('ModelManager', () => {
     const { m, files } = memFiles();
     await new ModelManager(area as never, files, server(1).fetchFn).install('duality-mem');
     await new ModelManager(area as never, files, server(1).fetchFn).install('deux');
-    expect(area.d[keyInstalled('deux')]).toEqual({ format: MODEL_FORMAT, version: 1, files: { 'deux.onnx': ONNX, 'deux-meta.json': META } });
-    expect(m.has(chunkName(1, 'deux.onnx', 0))).toBe(true);
+    expect(area.d[keyInstalled('deux-mem')]).toEqual({ format: MODEL_FORMAT, version: 1, files: { 'deux-mem.onnx': ONNX, 'deux-mem-meta.json': META } });
+    expect(m.has(chunkName(1, 'deux-mem.onnx', 0))).toBe(true);
     await new ModelManager(area as never, files, server(2).fetchFn).install('duality-mem');
     expect(area.d[keyInstalled('duality-mem')]).toMatchObject({ version: 2 });
     expect([...m.keys()].filter((k) => k.includes('duality-mem')).every((k) => k.startsWith('v2-'))).toBe(true);
-    expect([...m.keys()].filter((k) => k.includes('deux')).length).toBe(4);
+    expect([...m.keys()].filter((k) => k.includes('deux-mem')).length).toBe(4);
   });
 
   it('a model missing from the manifest is an error', async () => {
     const area = memArea();
     const { files } = memFiles();
     await new ModelManager(area as never, files, server(1, { noDeux: true }).fetchFn).install('deux');
-    expect(area.d[keyProgress('deux')]).toMatchObject({ phase: 'error', error: expect.stringContaining('not published') });
+    expect(area.d[keyProgress('deux-mem')]).toMatchObject({ phase: 'error', error: expect.stringContaining('not published') });
   });
 
   describe('one Duality file per user', () => {
@@ -219,6 +220,56 @@ describe('ModelManager', () => {
       await mgr.install('duality');
       await mgr.uninstall('duality');
       expect(keyInstalled('duality-mem') in area.d).toBe(false);
+      expect(m.size).toBe(0);
+    });
+  });
+
+  describe.each([['deux', 'deux-mem'], ['sw', 'sw-mem']] as const)('one %s file per user', (legacy, mem) => {
+    const legacyChunks = [chunkName(1, `${legacy}.onnx`, 0), chunkName(1, `${legacy}.onnx`, 1), chunkName(1, `${legacy}-meta.json`, 0)];
+    const withLegacy = async () => {
+      const area = memArea(), fs = memFiles();
+      for (const n of legacyChunks) await fs.files.put(n, new Uint8Array(1));
+      area.d[keyInstalled(legacy)] = { format: MODEL_FORMAT, version: 1, files: { [`${legacy}.onnx`]: ONNX, [`${legacy}-meta.json`]: META } };
+      return { area, ...fs };
+    };
+
+    it('a fresh install downloads only the memory file', async () => {
+      const area = memArea(), { m, files } = memFiles(), s = server(3);
+      await new ModelManager(area as never, files, s.fetchFn).install(legacy);
+      expect(area.d[keyInstalled(mem)]).toMatchObject({ version: 3 });
+      expect(keyInstalled(legacy) in area.d).toBe(false);
+      expect(s.reqs.some((r) => r.includes(`/${legacy}.onnx`) || r.includes(`/${legacy}-meta`))).toBe(false);
+      expect([...m.keys()].every((k) => k.includes(mem))).toBe(true);
+    });
+
+    it('the upgrade installs the memory file, then prunes the old file and record', async () => {
+      const { area, m, files } = await withLegacy();
+      await new ModelManager(area as never, files, server(3).fetchFn).install(legacy);
+      expect(area.d[keyInstalled(mem)]).toMatchObject({ version: 3 });
+      expect(keyInstalled(legacy) in area.d).toBe(false);
+      expect(legacyChunks.some((n) => m.has(n))).toBe(false);
+      expect(m.has(chunkName(3, `${mem}.onnx`, 2))).toBe(true);
+    });
+
+    it('a download failure keeps the old file, and the retry then prunes it', async () => {
+      const { area, m, files } = await withLegacy();
+      await new ModelManager(area as never, files, server(3, { fail: (u, from) => u.endsWith('.onnx') && from === 2 * CHUNK }).fetchFn).install(legacy);
+      expect(area.d[keyProgress(mem)]).toMatchObject({ phase: 'error' });
+      expect(keyInstalled(mem) in area.d).toBe(false);
+      expect(area.d[keyInstalled(legacy)]).toMatchObject({ version: 1 });
+      expect(legacyChunks.every((n) => m.has(n))).toBe(true);
+      await new ModelManager(area as never, files, server(3).fetchFn).install(legacy);
+      expect(legacyChunks.some((n) => m.has(n))).toBe(false);
+    });
+
+    it('uninstall removes whichever file is installed', async () => {
+      const { area, m, files } = await withLegacy();
+      const mgr = new ModelManager(area as never, files, server(3).fetchFn);
+      await mgr.uninstall(legacy);
+      expect(m.size).toBe(0);
+      await mgr.install(legacy);
+      await mgr.uninstall(legacy);
+      expect(keyInstalled(mem) in area.d).toBe(false);
       expect(m.size).toBe(0);
     });
   });

@@ -7,7 +7,7 @@ import {
   type MlModel,
   type MlReason,
 } from '../../worklet/protocol';
-import type { ModelId } from '../../shared/model-store';
+import { menuIdOf, type ModelId } from '../../shared/model-store';
 import type { LatencyListener } from './latency';
 import { MlHost } from './ml-host';
 
@@ -199,7 +199,7 @@ export class EngineSelector {
   reload(id: ModelId): void {
     // A kept host runs the old files: drop it.
     const stage = id === 'drums' || id === 'guitar';
-    const vocal = id === 'compat' ? 'mdx' : id === 'duality-mem' ? 'duality' : id; // the fp32 Default files serve the 'mdx' model
+    const vocal = id === 'compat' ? 'mdx' : (menuIdOf(id) ?? id); // the fp32 Default files serve the 'mdx' model
     if (this.warm && !this.on && (stage ? (id === 'drums' ? this.warm.drums : this.warm.guitar) : this.warm.model === vocal)) this.disposeHost();
     if (!this.on || (stage ? !(id === 'drums' ? this.drums : this.guitar) : this.model !== vocal)) return;
     if (this.mlActive) this.chain.setEngine('bypass', 'auto');
