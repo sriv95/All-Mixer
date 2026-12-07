@@ -7,6 +7,7 @@
 // but the step takes longer, and the delay grows with H and with the step time.
 import { ML_BLOCK, ML_QUANTUM, ML_RESULT_OFFSET, ML_SAMPLE_RATE, type MlGeometry, type MlModel } from '../worklet/protocol';
 import { SC_LAG, SC_STRIDE } from './scnet';
+import { SEGMEM_MAX_FRAMES, segmemKeep } from './segmem';
 
 export const HOP = 441;
 /** Samples before the emitted block that the model sees as context only (it is worst at the chunk edges). */
@@ -93,14 +94,19 @@ export const stepMs = (frames: number, baseMs: number): number => baseMs * (fram
  * their model runs), or null when the GPU cannot keep up: the step (with MARGIN) must fit the block, or steps queue up.
  * The stages' wait (`extra`, the longest of them) comes on top of the budget: latency ≤ delaySamples + extra always.
  * `skipSpeedGate` (dev override allMixer.segmemForce, memory files only): drops the "step fits the block" limit; the delay limit stays.
+ * `memory` (a memory file, src/ml/segmem.ts): cache (keep = ceil(block / hop) frames) + chunk frames must stay within SEGMEM_MAX_FRAMES, the
+ * limit of the exported graph, so a fast GPU gets a shorter block (about 5.6 s at most) instead of a worker error. A shorter keep is no
+ * option: the cache must hold the whole previous block (Duality's keep slice takes the first frames, and shorter keeps are unmeasured).
  */
-export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP, skipSpeedGate = false): RofGeometry | null {
+export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP, skipSpeedGate = false, memory = false): RofGeometry | null {
   const extra = stagesLag(stages);
   const budget = delaySamples - OVERLAP - ML_QUANTUM; // block + slack
   const slackFor = (block: number): number => alignUp(MARGIN * (stepMs(framesFor(block, OVERLAP, hop), baseMs) + stages.reduce((sum, s) => sum + drumRuns(block, s.stride) * s.ms, 0)) * SAMPLES_PER_MS);
   // Both limits (delay, and step ≤ block) get harder as the block grows, but not in a simple way past 400 frames: scan down.
   for (let block = alignDown(budget); block >= MIN_BLOCK; block -= ML_QUANTUM) {
-    if (framesFor(block, OVERLAP, hop) > MAX_FRAMES) continue;
+    const frames = framesFor(block, OVERLAP, hop);
+    if (frames > MAX_FRAMES) continue;
+    if (memory && segmemKeep(block, hop) + frames > SEGMEM_MAX_FRAMES) continue;
     const slack = slackFor(block);
     if (block + slack <= budget && (skipSpeedGate || slack <= block)) return makeGeometry(block, OVERLAP, slack, extra, hop);
   }

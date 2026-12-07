@@ -28,7 +28,7 @@ import { makeStall, type StallOpts } from './stall';
 import { MlTiming, leakReason } from './timing';
 import { adapterName as nameOfAdapter } from '../shared/gpu';
 import { opfsFiles, readModelFile } from '../shared/model-files';
-import { MODEL_FORMAT, MODEL_LABEL, modelFileNames, type InstalledModel, type ModelId } from '../shared/model-store';
+import { MEMORY_ID, MODEL_FORMAT, MODEL_LABEL, modelFileNames, type InstalledModel, type ModelId } from '../shared/model-store';
 import { RoformerStream, DEFAULT_ROF_GEOMETRY, SW_BASE_GEOMETRY, type RoformerMeta } from './roformer';
 import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, planRof, poolFor, stepMs, type RofGeometry, type StageCost, type StageShape } from './rof-plan';
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
@@ -362,11 +362,20 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   let planBaseMs = 0;
   const search = async (start: number, w: { skip: number; n: number }, speed?: { memoryFile: boolean; off: () => Promise<number> }): Promise<void> => {
     let baseMs = start;
+    const memoryFile = (!!init.segmemUrl && id === 'duality') || (init.installedId !== undefined && (Object.values(MEMORY_ID) as string[]).includes(init.installedId)); // known before the session: the graph's frame cap shapes the plan
     let memoryAllowed = true; // false once the plan came from the memory-off base: only the memory-off rung
     for (let attempt = 0; attempt < 3 && !chosen; attempt++) {
       // The plan gate follows the ladder: a memory-on base that finds no plan is not "too slow" while the memory-off base does.
       const forceMem = !!init.segmemForce && !init.offline && !!speed?.memoryFile; // dev override: no speed gate on a memory file
-      const lp = await planWithLadder(!!speed?.memoryFile && memoryAllowed, true, baseMs, speed?.off, (b) => planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem));
+      const plan = (b: number): RofGeometry | null => {
+        const g = planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem, memoryFile);
+        if (memoryFile && g) {
+          const free = planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem);
+          if (free && free.block !== g.block) console.info(`[all-mixer ml] [segmem] plan capped frames=${free.frames}->${g.frames} block=${free.block}->${g.block} (cache + frames <= 1100)`);
+        }
+        return g;
+      };
+      const lp = await planWithLadder(!!speed?.memoryFile && memoryAllowed, true, baseMs, speed?.off, plan);
       if (lp.onRefused) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=plan base=${baseMs.toFixed(0)}ms off-base=${lp.baseMs.toFixed(0)}ms delay=${Math.round(wantMs)}ms planned-off=${lp.g ? 1 : 0}`);
       const g = lp.g;
       if (lp.onRefused) {

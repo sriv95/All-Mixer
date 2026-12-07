@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ML_BLOCK, ML_QUANTUM, ML_RESULT_OFFSET, ML_SAMPLE_RATE, ROF_BLOCK, ROF_CHUNK, ROF_LATENCY_SAMPLES, ROF_OVERLAP } from '../worklet/protocol';
 import { BASE_FRAMES, DRUM_STAGE, HOP, MARGIN, MAX_FRAMES, OVERLAP, drumRuns, gateMs, makeGeometry, planMdxDrums, planRof, poolFor, stagesLag, stepMs } from './rof-plan';
 import { SC_LAG, SC_STRIDE } from './scnet';
+import { SEGMEM_MAX_FRAMES } from './segmem';
 
 const S = ML_SAMPLE_RATE;
 
@@ -206,5 +207,25 @@ describe('planRof skipSpeedGate (dev override allMixer.segmemForce)', () => {
     expect(g).not.toBeNull();
     expect(g.latency).toBeLessThanOrEqual(9 * S);
     expect(g.slack).toBeGreaterThan(g.block);
+  });
+});
+
+describe('planRof memory cap (memory files: cache + frames <= SEGMEM_MAX_FRAMES, the graph export limit)', () => {
+  // keep = ceil(block / hop) frames of cache (segmemKeep); every memory model shares the export limit (spike/segmem/export_segmem.py MAX_T).
+  const models = [{ id: 'duality-mem', hop: 441 }, { id: 'deux-mem', hop: 441 }, { id: 'sw-mem', hop: 512 }];
+  it.each(models)('$id: a fast GPU at 10 s keeps cache + frames within the limit', ({ hop }) => {
+    for (const base of [100, 150, 200, 400, 700]) {
+      for (const delay of [3, 5, 8, 10]) {
+        const g = planRof(delay * S, base, [], hop, false, true);
+        if (g) expect(Math.ceil(g.block / hop) + g.frames).toBeLessThanOrEqual(SEGMEM_MAX_FRAMES);
+      }
+    }
+    const fast = planRof(10 * S, 150, [], hop, false, true)!;
+    expect(fast).not.toBeNull();
+    expect(Math.ceil(fast.block / hop) + fast.frames).toBeLessThanOrEqual(SEGMEM_MAX_FRAMES);
+  });
+  it.each(models)('$id: plans that already fit are unchanged, and a file without memory keeps the long chunk', ({ hop }) => {
+    expect(planRof(3 * S, 717, [], hop, false, true)).toEqual(planRof(3 * S, 717, [], hop));
+    expect(planRof(10 * S, 150, [], hop)!.frames).toBeGreaterThan(SEGMEM_MAX_FRAMES / 2); // 819 frames at 441: the long chunk stays for a file without memory
   });
 });
