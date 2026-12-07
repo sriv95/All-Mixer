@@ -2,7 +2,8 @@
 //   .venv/bin/python -I spike/segmem/parity_segmem_onnx.py --model deux|sw --chunks 6 --dump <dir>
 //   node spike/segmem/web_smoke_kv.mjs <dir> [refprefix=mf]   (EXE overrides the browser)
 // <dir> holds meta.json (model file, T, F, keep, nl, nb), x_i.f32, and reference masks <refprefix>_i.f32
-// (m = fp32 ONNX from the dump, mf = CPU ORT fp16 chained, see scratchpad cpu16.py). Not a benchmark.
+// (m = fp32 ONNX from the dump, mf = CPU ORT fp16 chained, made by cpu16_ref.py). meta.mem === false: plain model with only input x
+// (shipped deux.onnx / sw.onnx, see cpu16_ref.py --plain). Prints max, p99.9 and mean abs mask diff. Not a benchmark.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,23 +28,23 @@ window.run = async (N, REF) => {
   let sess;
   try {
     const pol = {}; for (let i = 0; i < NL; i++) pol['cache_k_out_' + i] = pol['cache_v_out_' + i] = 'gpu-buffer';
-    sess = await ort.InferenceSession.create(await (await fetch('/model.onnx')).arrayBuffer(), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', preferredOutputLocation: pol });
+    sess = await ort.InferenceSession.create(await (await fetch('/model.onnx')).arrayBuffer(), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', preferredOutputLocation: META.mem === false ? {} : pol });
     log('1 PASS session loaded; inputs ' + sess.inputNames.join(',') + ' outputs ' + sess.outputNames.join(','));
   } catch (e) { log('1 FAIL ' + e); return L; }
   const keep = new ort.Tensor('int64', BigInt64Array.from([BigInt(KEEP)]), [1]);
-  let cache = []; for (let i = 0; i < NL; i++) for (const n of ['k', 'v']) cache.push(new ort.Tensor('float16', new Uint16Array(0), [NB, 0, 512]));
-  let nan = 0, maxd = 0, sumd = 0, cnt = 0; const times = [];
+  let cache = []; for (let i = 0; i < (META.mem === false ? 0 : NL); i++) for (const n of ['k', 'v']) cache.push(new ort.Tensor('float16', new Uint16Array(0), [NB, 0, 512]));
+  const all = []; let nan = 0, maxd = 0, sumd = 0, cnt = 0; const times = [];
   for (let b = 0; b < N; b++) {
     const x = await f32('/d/x_' + b + '.f32'), ref = await f32('/d/' + REF + '_' + b + '.f32');
-    const feeds = { x: new ort.Tensor('float32', x, [1, T, F]), keep };
-    for (let i = 0; i < NL; i++) { feeds['cache_k_' + i] = cache[2 * i]; feeds['cache_v_' + i] = cache[2 * i + 1]; }
+    const feeds = META.mem === false ? { x: new ort.Tensor('float32', x, [1, T, F]) } : { x: new ort.Tensor('float32', x, [1, T, F]), keep };
+    for (let i = 0; i < (META.mem === false ? 0 : NL); i++) { feeds['cache_k_' + i] = cache[2 * i]; feeds['cache_v_' + i] = cache[2 * i + 1]; }
     let out; const t0 = performance.now();
     try { out = await sess.run(feeds); } catch (e) { log((b == 0 ? '2/3 FAIL step0 (Lc=0, keep int64) ' : '4/5 FAIL chained step ' + b + ' ') + e); return L; }
     const masks = out.masks.location === 'cpu' ? out.masks.data : await out.masks.getData();
     times.push(performance.now() - t0);
     if (b == 0) log('2 PASS Lc=0 empty cache ran; 3 PASS keep int64 accepted');
     const locs = []; const nc = [];
-    for (let i = 0; i < NL; i++) { for (const n of ['cache_k_out_' + i, 'cache_v_out_' + i]) { const t = out[n]; nc.push(t); if (b < 2) locs.push(t.type + '/' + t.location + ':' + t.dims.join('x')); } }
+    for (let i = 0; i < (META.mem === false ? 0 : NL); i++) { for (const n of ['cache_k_out_' + i, 'cache_v_out_' + i]) { const t = out[n]; nc.push(t); if (b < 2) locs.push(t.type + '/' + t.location + ':' + t.dims.join('x')); } }
     if (b < 2) log('  step ' + b + ' cache_out ' + locs.join(' '));
     let cn = 0;  // non-finite fp16 in cache outputs (Uint16Array: exponent bits all ones; Float16Array: isFinite)
     for (const t of nc) { const u = await t.getData(); for (let i = 0; i < u.length; i++) if (u instanceof Uint16Array ? (u[i] & 0x7c00) === 0x7c00 : !Number.isFinite(u[i])) cn++; }
@@ -51,11 +52,12 @@ window.run = async (N, REF) => {
     for (const c of cache) c.dispose?.();  // old cache (CPU empty tensors: no-op dispose)
     cache = nc;
     let bn = 0, bd = 0;
-    for (let i = 0; i < masks.length; i++) { const v = masks[i]; if (!Number.isFinite(v)) { bn++; continue; } const d = Math.abs(v - ref[i]); if (d > bd) bd = d; sumd += d; cnt++; }
+    for (let i = 0; i < masks.length; i++) { const v = masks[i]; if (!Number.isFinite(v)) { bn++; continue; } const d = Math.abs(v - ref[i]); if (d > bd) bd = d; all.push(d); sumd += d; cnt++; }
     nan += bn; maxd = Math.max(maxd, bd);
     log('  step ' + b + ' nonfinite ' + bn + ' maxdiff vs ref '+REF+' ' + bd.toExponential(2) + ' ms ' + times[b].toFixed(0));
   }
   log('4 PASS ' + N + ' chained steps, gpu-buffer cache fed back, old disposed');
+  const sa = Float32Array.from(all).sort(); log('5b p99.9 ' + sa[Math.floor(sa.length * 0.999)].toExponential(3) + ' of ' + sa.length + ' values');
   log('5 nonfinite total ' + nan + ' maxabs diff ' + maxd.toExponential(3) + ' meandiff ' + (sumd / cnt).toExponential(2));
   return L;
 };

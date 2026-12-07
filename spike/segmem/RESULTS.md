@@ -585,3 +585,18 @@ Dev override `localStorage['allMixer.segmemForce'] = '1'` (ml.html page; driver 
 - Memory on plays real output (vocal level lines non-zero, `nonfinite=0` on every `[leak]` line, no crash), then the ladder switches memory off when two steps run late; the stream then continues without a miss or underrun. Memory-on steps ran 2 to 30 % above the plan's gate (larger chunks worse: the cache adds attention cost the linear step model does not predict).
 - Sustained memory-on is not reachable on this M1 for deux or sw: base step is about 0.94 of the audio time it covers, so memory-on steps cannot keep up with real time at any delay. This is why the planner refuses them (s4); the ladder is what keeps playback safe.
 - A 10 s delay was tried first: with the speed gate dropped the plan took 900 frames and `SegmemState` threw (`cache 878 + frames 900 > 1100`), "Separation unavailable". Not a normal-use path (the planner refuses first), but planRof has no frame cap for memory files if the gate is ever relaxed. Delay 7 s with base 1 ms (earlier approach) failed the same way.
+
+## fp16 diff: shipped vs memory (s7)
+
+WebGPU fp16 vs CPU ORT fp16, max / p99.9 / mean of the abs mask diff over all values of 6 chained chunks (song 0, 3 s geometry, same features `x_i` for all four rows, Chrome for Testing 159.0.8154.6, Apple M1). Memory rows: `models-out/segmem-{deux,sw}/*_segmemkv_fp16.onnx`, empty cache at step 0, keep 144 / 124. Shipped rows: `models-out/hf/v2/deux.onnx`, `models-out/hf/v1/sw.onnx`, input `x` only. CPU reference from the saved `cpu16_ref.py`; its memory rows give 1.10 / 0.85, the same as the earlier smoke.
+
+| model | max | p99.9 | mean |
+|---|---|---|---|
+| deux shipped | 1.48 | 0.064 | 1.9e-3 |
+| deux memory | 1.10 | 0.077 | 2.4e-3 |
+| sw shipped | 0.61 | 0.056 | 1.0e-3 |
+| sw memory | 0.85 | 0.066 | 1.2e-3 |
+
+Verdict: pre-existing. The shipped files show the same size of max diff (deux shipped is higher than deux memory); p99.9 and mean differ by under 1.3x, so it is a few outlier bins of fp16 GPU vs CPU kernels, not new with memory. Not compared against fp32 or SDR.
+
+Run (repo root, scratch dir `$S`): `parity_segmem_onnx.py --model deux|sw --chunks 6 --dump $S/dump-<model>` (features), then `spike/segmem/fp16_diff.sh $S` (runs `cpu16_ref.py` and `web_smoke_kv.mjs` for all four; `web_smoke_kv.mjs` got `meta.mem === false` for plain models and the p99.9 line).
