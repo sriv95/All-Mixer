@@ -600,3 +600,24 @@ WebGPU fp16 vs CPU ORT fp16, max / p99.9 / mean of the abs mask diff over all va
 Verdict: pre-existing. The shipped files show the same size of max diff (deux shipped is higher than deux memory); p99.9 and mean differ by under 1.3x, so it is a few outlier bins of fp16 GPU vs CPU kernels, not new with memory. Not compared against fp32 or SDR.
 
 Run (repo root, scratch dir `$S`): `parity_segmem_onnx.py --model deux|sw --chunks 6 --dump $S/dump-<model>` (features), then `spike/segmem/fp16_diff.sh $S` (runs `cpu16_ref.py` and `web_smoke_kv.mjs` for all four; `web_smoke_kv.mjs` got `meta.mem === false` for plain models and the p99.9 line).
+
+## Browser SDR, WebGPU fp16, memory on vs off (s6)
+
+Real Chrome for Testing, WebGPU fp16, the built extension's offline path, driven by `web_sdr.py run|summary` (`web_sdr.mjs`, `web_sdr_page.ts`). Memory off = `allMixer.segmemEmpty=1`. SDR in dB against the musdb18hq stems.
+
+This is a fixed 15-song subset (first 15 of `eval_set.json`, 30 s clips from 30 s, listed in `sdr15.json`), because of browser time. Not the full 49.
+
+Geometry: deux block 63488 samples / 166 frames; sw block 63488 / 144 frames (torch uses 143). Offline path delayMs 1646. The live frame plan depends on GPU speed, so frames can differ from the torch run.
+
+| stem | off | on | delta | paired 95% CI (bootstrap) | wins | torch delta, same 15 | torch delta, 49 |
+|---|---|---|---|---|---|---|---|
+| deux vocals | 13.27 | 13.76 | +0.49 | 0.31 to 0.70 | 13/15 | +0.47 | +0.80 |
+| sw vocals | 13.54 | 14.30 | +0.76 | 0.60 to 0.96 | 15/15 | +0.76 | +0.79 |
+| sw drums | 11.48 | 12.49 | +1.01 | 0.71 to 1.35 | 15/15 | +1.03 | +1.08 |
+| sw bass | 9.05 | 10.12 | +1.07 | 0.56 to 1.69 | 13/15 | +1.11 | +1.53 |
+
+Web and torch agree per song within about 0.1 dB, except a few off-runs (e.g. sw Carlos Gonzalez vocals off 12.42 web vs 12.99 torch). The deux losses are Cristina Vane and Detsky Sad (also losses in torch). No NaN or non-finite samples in any pass; geometry check passed on all four.
+
+Time per pass (14 songs, song 0 scored earlier): deux off 7.1 min, deux on 8.0, sw off 7.4, sw on 8.0. Median wall per song: deux 29.3 s off, 33.0 s on; sw 27.0 s off, 29.7 s on.
+
+Run (repo root, scratch dir `$SD`): `.venv/bin/python -I spike/segmem/web_sdr.py run --model deux|sw --mem off|on --out $SD`, then `web_sdr.py summary --model deux|sw --out $SD --torch spike/segmem/results/<m>_app_3s.json`.
