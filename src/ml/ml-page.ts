@@ -7,7 +7,7 @@ import { ML_INIT, STEM_INIT, GPU_PREFERENCES, ML_MODELS, type GpuPreference, typ
 import { MEMORY_ID, installedIdFor, keyInstalled, type InstalledModel } from '../shared/model-store';
 import { serveStemCache } from '../shared/stem-cache';
 import { openStemStore } from '../shared/stem-store';
-import { SEGMEM_EMPTY_FLAG, SEGMEM_FLAG, SEGMEM_KEEP_FLAG, segmemForcedOff, segmemKeepOverride, segmemUrl } from './segmem';
+import { SEGMEM_EMPTY_FLAG, SEGMEM_FLAG, SEGMEM_FORCE_FLAG, SEGMEM_KEEP_FLAG, segmemForcedOff, segmemKeepOverride, segmemUrl } from './segmem';
 import { rememberSpeed, type SpeedCache } from './plan-cache';
 
 const SPEEDS_KEY = 'mlSpeeds';
@@ -94,6 +94,7 @@ window.addEventListener('message', (e: MessageEvent) => {
             segmemKeep: segmemKeepOverride(localStorage.getItem(SEGMEM_KEEP_FLAG)),
             segmemEmpty: localStorage.getItem(SEGMEM_EMPTY_FLAG) === '1',
             segmemOff: segmemForcedOff(localStorage.getItem(SEGMEM_FLAG)),
+            segmemForce: localStorage.getItem(SEGMEM_FORCE_FLAG) === '1',
           } satisfies MlWorkerInit,
           [port],
         );

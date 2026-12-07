@@ -87,6 +87,7 @@ if (process.env.SEED) await (await import(process.env.SEED)).default(pre, sw, 'h
 if (process.env.SEED) log('seeded', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null))).slice(0, 300));
 await pre.evaluate((f) => localStorage.setItem('allMixer.segmem', f), process.env.FLAG ?? '1');
 if (process.env.SEGMEMEMPTY) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemEmpty', k), process.env.SEGMEMEMPTY); // SEGMEMEMPTY=1: empty-cache mode (keep 0, cache never fed forward)
+if (process.env.SEGMEMFORCE) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemForce', k), process.env.SEGMEMFORCE); // SEGMEMFORCE=1: skip the planner and memory-on warm-up speed gates (dev override)
 if (process.env.SEGMEMKEEP) await pre.evaluate((k) => localStorage.setItem('allMixer.segmemKeep', k), process.env.SEGMEMKEEP); // SEGMEMKEEP=<n>: cached frames override (read by ml.html at start)
 log('keep', await pre.evaluate(() => localStorage.getItem('allMixer.segmemKeep')));
 log('flag', await pre.evaluate(() => localStorage.getItem('allMixer.segmem')));

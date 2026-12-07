@@ -92,8 +92,9 @@ export const stepMs = (frames: number, baseMs: number): number => baseMs * (fram
  * The longest block whose delay fits `delaySamples` for a GPU with a base step of `baseMs` (and, with the split stages,
  * their model runs), or null when the GPU cannot keep up: the step (with MARGIN) must fit the block, or steps queue up.
  * The stages' wait (`extra`, the longest of them) comes on top of the budget: latency ≤ delaySamples + extra always.
+ * `skipSpeedGate` (dev override allMixer.segmemForce, memory files only): drops the "step fits the block" limit; the delay limit stays.
  */
-export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP): RofGeometry | null {
+export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP, skipSpeedGate = false): RofGeometry | null {
   const extra = stagesLag(stages);
   const budget = delaySamples - OVERLAP - ML_QUANTUM; // block + slack
   const slackFor = (block: number): number => alignUp(MARGIN * (stepMs(framesFor(block, OVERLAP, hop), baseMs) + stages.reduce((sum, s) => sum + drumRuns(block, s.stride) * s.ms, 0)) * SAMPLES_PER_MS);
@@ -101,7 +102,7 @@ export function planRof(delaySamples: number, baseMs: number, stages: readonly S
   for (let block = alignDown(budget); block >= MIN_BLOCK; block -= ML_QUANTUM) {
     if (framesFor(block, OVERLAP, hop) > MAX_FRAMES) continue;
     const slack = slackFor(block);
-    if (block + slack <= budget && slack <= block) return makeGeometry(block, OVERLAP, slack, extra, hop);
+    if (block + slack <= budget && (skipSpeedGate || slack <= block)) return makeGeometry(block, OVERLAP, slack, extra, hop);
   }
   return null;
 }

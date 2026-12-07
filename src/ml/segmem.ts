@@ -21,6 +21,8 @@ export const SEGMEM_KEEP_FLAG = 'allMixer.segmemKeep';
 export const segmemForcedOff = (flag: string | null): boolean => flag === '0';
 /** Dev switch (speed measurement): localStorage['allMixer.segmemEmpty'] = '1' runs every step with keep 0 and an empty cache (never fed forward). Default off. */
 export const SEGMEM_EMPTY_FLAG = 'allMixer.segmemEmpty';
+/** Dev switch (live test of a model the planner gate refuses): localStorage['allMixer.segmemForce'] = '1' skips the speed gates of a memory file (plan, memory-on warm-up); the runtime late-step switch-off stays. Default off. */
+export const SEGMEM_FORCE_FLAG = 'allMixer.segmemForce';
 export const segmemKeepOverride = (v: string | null): number | undefined => (v !== null && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
 
 /** Models that can have a memory file: Duality, deux (Mel-Band) and sw (BS-RoFormer, 6 stems). A file is a memory file when it has input `cache_k_0`; its layer count, bands and width come from the session. */

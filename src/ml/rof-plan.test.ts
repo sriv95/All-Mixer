@@ -193,3 +193,18 @@ describe('planning headroom', () => {
     expect(slower.latency).toBeLessThanOrEqual(6 * S);
   });
 });
+
+describe('planRof skipSpeedGate (dev override allMixer.segmemForce)', () => {
+  const slow = 1058; // deux-mem on an M1: step ~0.94 of the audio it covers, so the speed gate refuses every delay
+  it('flag absent: same plan as before (refused for a slow base, unchanged for a fast one)', () => {
+    expect(planRof(9 * S, slow)).toBeNull();
+    expect(planRof(9 * S, slow, [], HOP, false)).toBeNull();
+    expect(planRof(3 * S, 717, [], HOP, true)).toEqual(planRof(3 * S, 717));
+  });
+  it('flag on: a slow base plans, only the speed limit is dropped (delay still holds, slack above the block)', () => {
+    const g = planRof(9 * S, slow, [], HOP, true)!;
+    expect(g).not.toBeNull();
+    expect(g.latency).toBeLessThanOrEqual(9 * S);
+    expect(g.slack).toBeGreaterThan(g.block);
+  });
+});

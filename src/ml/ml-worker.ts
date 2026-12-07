@@ -365,7 +365,8 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     let memoryAllowed = true; // false once the plan came from the memory-off base: only the memory-off rung
     for (let attempt = 0; attempt < 3 && !chosen; attempt++) {
       // The plan gate follows the ladder: a memory-on base that finds no plan is not "too slow" while the memory-off base does.
-      const lp = await planWithLadder(!!speed?.memoryFile && memoryAllowed, true, baseMs, speed?.off, (b) => planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop));
+      const forceMem = !!init.segmemForce && !init.offline && !!speed?.memoryFile; // dev override: no speed gate on a memory file
+      const lp = await planWithLadder(!!speed?.memoryFile && memoryAllowed, true, baseMs, speed?.off, (b) => planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem));
       if (lp.onRefused) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=plan base=${baseMs.toFixed(0)}ms off-base=${lp.baseMs.toFixed(0)}ms delay=${Math.round(wantMs)}ms planned-off=${lp.g ? 1 : 0}`);
       const g = lp.g;
       if (lp.onRefused) {
@@ -384,7 +385,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
         const memFile = r.memory();
         const mode = await runLadder(memFile, memoryAllowed, async (mem) => {
           if (mem) {
-            const ok = passes();
+            const ok = (!!init.segmemForce && !init.offline) || passes(); // dev override skips the memory-on warm-up gate
             if (!ok) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=warmup p95=${r.wu.p95.toFixed(1)}ms gate=${gateMs(g).toFixed(1)}ms frames=${g.frames}`);
             return ok;
           }

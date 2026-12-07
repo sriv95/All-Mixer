@@ -570,4 +570,18 @@ Upgrade flow (legacy deux v2 installed, server switched to the new manifest, `mo
 
 keep metadata, real ORT-web 1.30.0 WebGPU session (`inputMetadata` is an array): deux-mem and sw-mem `keep` shape `["keepn"]` (symbolic) so `segmemLayout` gives keep2 (`k[0] !== 1`); duality-mem `keep` shape `[1]` so keep stays `[n]`; v2 duality.onnx and deux.onnx have only input `x`.
 
-Forced dev run (skip the planner gate so memory-on plays): none exists. Only `init.segmemUrl`, `segmemKeep`, `segmemEmpty`, `segmemOff` in src/ml/ml-worker.ts and src/ml/segmem-ladder.ts; none skips planRof. Not added, run skipped. Memory-on playback of deux-mem and sw-mem is therefore untested live.
+Forced dev run (skip the planner gate so memory-on plays): added in s5, see the next section.
+
+## Memory-on live playback (s5)
+
+Dev override `localStorage['allMixer.segmemForce'] = '1'` (ml.html page; driver env `SEGMEMFORCE=1`): on a memory file, `planRof` drops its "step fits the block" limit (`skipSpeedGate`, the delay limit stays) and the memory-on warm-up gate passes. Off by default. The runtime late-step switch-off stays active. Real Chrome for Testing 159, M1, headed, real audio output (`MUTE=0`), local files via `MODEL_DIR=models-out/hf` (v3 files), local clip, RELOAD=0, 100 s play window, one launch per row, machine not quiet. Logs in the scratchpad: deux9.log, deux5b.log, sw5.log.
+
+| model | delay | plan | ladder | misses | slow (leak lines) | underruns in play window | NaN / non-finite |
+|---|---|---|---|---|---|---|---|
+| deux-mem | 9 s (the model maximum) | 404 frames, gate 3825 ms | mode=on (warm-up p95 5577), `switch-off reason=late-steps` 13 s later (step 4936) | 0 | 2 | 0 | 0 |
+| deux-mem | 5 s | 224 frames, gate 2128 ms | mode=on (p95 2253), switch-off 8 s later (step 2210) | 0 | 1 | 0 | 0 |
+| sw-mem | 5 s | 199 frames, gate 2088 ms | mode=on (p95 2119), switch-off 8 s later (step 2106) | 0 | 1 | 0 | 0 |
+
+- Memory on plays real output (vocal level lines non-zero, `nonfinite=0` on every `[leak]` line, no crash), then the ladder switches memory off when two steps run late; the stream then continues without a miss or underrun. Memory-on steps ran 2 to 30 % above the plan's gate (larger chunks worse: the cache adds attention cost the linear step model does not predict).
+- Sustained memory-on is not reachable on this M1 for deux or sw: base step is about 0.94 of the audio time it covers, so memory-on steps cannot keep up with real time at any delay. This is why the planner refuses them (s4); the ladder is what keeps playback safe.
+- A 10 s delay was tried first: with the speed gate dropped the plan took 900 frames and `SegmemState` threw (`cache 878 + frames 900 > 1100`), "Separation unavailable". Not a normal-use path (the planner refuses first), but planRof has no frame cap for memory files if the gate is ever relaxed. Delay 7 s with base 1 ms (earlier approach) failed the same way.
