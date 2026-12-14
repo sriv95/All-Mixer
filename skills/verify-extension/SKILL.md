@@ -58,6 +58,20 @@ Delays do not map one to one. The requested delay snaps to an ML segment bucket 
 
 `fresh-load.mjs` and `delay-change.mjs` mock `#movie_player` without `.ytp-spinner`, so they cannot catch spinner bugs. `.ytp-spinner` has a zero-height box: read its inline `display` and the label, and judge the look from the screenshot.
 
+## Session memory recipe (real Chrome, real GPU)
+
+Use it to check the Session memory modes (auto, on, off) of the RoFormer memory models after a change to the ladder, the speed gate or the popup buttons. It needs a built `dist/`, ffmpeg and a headed Chrome for Testing.
+
+`node skills/verify-extension/session-memory.mjs --model duality --mode on --delays 5,7`
+
+Options: `--model duality|deux|sw`, `--mode auto|on|off`, `--delays 5,7|max|min|def`, `--play <s>` (sustained play after the state settles), `--switch <mode>` (clicked at half of `--play`), `--dist`, `--models`, `--out`. `--models` defaults to `models-out/hf` of the main checkout and is only read: the script builds its manifest from the files in `v3/`. The clip is generated with `gen-marker.mjs` into the out folder (a temp folder by default; it holds `session-memory.log`, the clip and one popup screenshot per delay).
+
+The script installs the model from a local server, sets the mode and each delay in the popup, and reads the worker's `[segmem]` lines. The last lines are one `RESULT` per delay: `ladder` (the mode the ladder chose), `warmp95` and `gate` (warm-up p95 and the speed gate, ms), `p95` and `steps` (step times seen during the run, only with `--play`), `bypass` (bypass or ML-stopped events), `mem` (the mode stored at the end, so after a `--switch` it shows the switched mode), then `playing=yes` or `playing=no text="..."`. "Too slow" is a result, not a failure.
+
+A good result: `playing=yes`, `ladder` equal to the mode asked for (`off` prints no ladder line), `warmp95` below `gate`, `bypass=0`, and with `--play` a `p95` below `gate` and, after a switch, `switch=<mode>:<ladder>:playing`. Exit 0 means every delay gave a result; 1 means a driver failure or a state that never settled; 2 means bad arguments. The browser, server and profile are removed on every exit, also on error and Ctrl-C.
+
+Speed numbers need a quiet Mac. Wait for a low load and no other Chrome before the run (an optional helper such as a `wait-quiet` wrapper that polls `uptime` works), and note `uptime` next to the numbers.
+
 ## Gotchas
 
 - ML (Separate) needs headed Chrome. Headless fails with "no fp16 support".
