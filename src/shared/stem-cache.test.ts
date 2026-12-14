@@ -74,3 +74,15 @@ describe('stem cache over a port', () => {
     warn.mockRestore();
   });
 });
+
+describe('stemKey and the Session memory mode', () => {
+  const key = (mlModel: string, segmemMode: string) => stemKey('abc', 200, { ...DEFAULT_SETTINGS, mlModel, segmemMode } as typeof DEFAULT_SETTINGS);
+  it('never serves a result made with memory to Always off, or the reverse', () => {
+    expect(key('duality', 'off')).not.toBe(key('duality', 'auto'));
+    expect(key('duality', 'off')).not.toBe(key('duality', 'on'));
+  });
+  it('Auto and Always on share a key; mdx ignores the mode', () => {
+    expect(key('sw', 'on')).toBe(key('sw', 'auto'));
+    expect(key('mdx', 'off')).toBe(key('mdx', 'on'));
+  });
+});

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ML_SAMPLE_RATE } from '../worklet/protocol';
 import { SPEED_TTL_MS, lookupSpeed, rememberSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { gateMs, planRof, stepMs } from './rof-plan';
+import { rememberedStart } from './segmem-ladder';
 
 const key = speedKey({ model: 'kim2', modelVersion: 2, appVersion: '0.3.0', adapter: 'apple metal-3' });
 
@@ -59,5 +60,25 @@ describe('slowerSpeed', () => {
     const g2 = planRof(delay, slowerSpeed(400, slow, gateMs(g))!)!;
     expect(g2.latency).toBeLessThanOrEqual(delay);
     expect(stepMs(g2.frames, slowerSpeed(400, slow, gateMs(g))!)).toBeLessThanOrEqual(gateMs(g2));
+  });
+});
+
+describe('rememberedStart (remembered speeds per memory state)', () => {
+  const store: Record<string, number> = { mem: 200, nomem: 40 };
+  const look = (m: boolean) => store[m ? 'mem' : 'nomem'] ?? null;
+  it('Auto: a slow memory-on speed has the remembered memory-off speed as its plan fallback, so no fresh measure', async () => {
+    const r = rememberedStart(look, true, 'auto')!;
+    expect(r.start).toBe(200);
+    expect(await r.off!()).toBe(40);
+  });
+  it('Always on / Always off / no memory file: no fallback; Always off starts from the memory-off speed', () => {
+    expect(rememberedStart(look, true, 'on')).toEqual({ start: 200 });
+    expect(rememberedStart(look, true, 'off')).toEqual({ start: 40 });
+    expect(rememberedStart(look, false, 'auto')).toEqual({ start: 200 });
+  });
+  it('nothing remembered under the memory-on key: measure (a slow |nomem alone never plans a memory-on run)', () => {
+    expect(rememberedStart((m) => (m ? null : 40), true, 'auto')).toBeNull();
+    expect(rememberedStart(look, true, 'auto')!.off).toBeDefined();
+    expect(rememberedStart((m) => (m ? 200 : null), true, 'auto')).toEqual({ start: 200 });
   });
 });

@@ -84,3 +84,15 @@ export function alwaysOnCause(note: string): string {
 
 /** What a remembered speed was measured with: the key part for a memory file ('mem' = memory on, 'nomem' = memory off); '' for a file without memory (the old key, unchanged). */
 export const speedMemoryPart = (memoryFile: boolean, memoryOn: boolean): string => (memoryFile ? (memoryOn ? '|mem' : '|nomem') : '');
+
+/**
+ * The start of a plan from remembered speeds: the memory-on speed (Always off: the memory-off one) and, in Auto on a memory file, the
+ * remembered memory-off speed as the plan gate's second rung. Without that rung a remembered slow memory-on speed would be refused with
+ * nowhere to fall to and the next start would measure afresh every time. null: nothing remembered, measure.
+ */
+export function rememberedStart(lookup: (memoryOn: boolean) => number | null, memoryFile: boolean, mode: SegmemMode): { start: number; off?: () => Promise<number> } | null {
+  const start = lookup(mode !== 'off');
+  if (start === null) return null;
+  const nomem = memoryFile && mode === 'auto' ? lookup(false) : null;
+  return nomem === null ? { start } : { start, off: async () => nomem };
+}

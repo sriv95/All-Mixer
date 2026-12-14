@@ -54,6 +54,15 @@ describe('PreloadRunner', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
+  it('a cache made with memory is stale for Always off, but not for Always on', () => {
+    const { r } = runner();
+    const mem = { ...DEFAULT_SETTINGS, mlModel: 'duality', segmemMode: 'auto' } as typeof DEFAULT_SETTINGS;
+    r.keep(new StemCache(videoKey(), preloadSignature(mem), 10, []));
+    expect(r.playable({ ...mem, segmemMode: 'on' })).not.toBeNull();
+    expect(r.playable({ ...mem, segmemMode: 'off' })).toBeNull();
+    expect(r.status({ ...mem, segmemMode: 'off' })).toMatchObject({ state: 'ready', stale: true });
+  });
+
   it('plays the cache only when it matches the current model and split settings', () => {
     const { r } = runner();
     const cache = new StemCache(videoKey(), preloadSignature(DEFAULT_SETTINGS), 10, []);

@@ -36,7 +36,7 @@ import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { profAdd, profFlush, profNow, setProfSink } from './prof';
 import { SegmemState, segmemModel, hasMemoryInputs, segmemLayout, segmemOutNames, segmemKeepFeed, SEGMEM_MAX_LAYERS, type SegmemCall } from './segmem';
-import { LATE_OFF_AT, LateGate, runLadder, planWithLadder, alwaysOnCause, speedMemoryPart } from './segmem-ladder';
+import { LATE_OFF_AT, LateGate, runLadder, planWithLadder, alwaysOnCause, speedMemoryPart, rememberedStart } from './segmem-ladder';
 import { effectiveSegmemMode } from '../shared/segmem-mode';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
@@ -367,7 +367,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   };
   /** The speed the plan that was chosen is based on (after corrections). */
   let planBaseMs = 0;
-  const search = async (start: number, w: { skip: number; n: number }, speed?: { memoryFile: boolean; off: () => Promise<number> }): Promise<void> => {
+  const search = async (start: number, w: { skip: number; n: number }, speed?: { memoryFile: boolean; off: () => Promise<number>; fresh?: boolean }): Promise<void> => {
     let baseMs = start;
     let memoryAllowed = true; // false once the plan came from the memory-off base: only the memory-off rung
     for (let attempt = 0; attempt < 3 && !chosen; attempt++) {
@@ -385,6 +385,8 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       if (lp.onRefused) console.info(`[all-mixer ml] [segmem] ladder on-refused stage=plan base=${baseMs.toFixed(0)}ms off-base=${lp.baseMs.toFixed(0)}ms delay=${Math.round(wantMs)}ms planned-off=${lp.g ? 1 : 0}`);
       const g = lp.g;
       if (lp.onRefused) {
+        // The memory-on speed just measured is remembered under '|mem' too (the ready message carries the memory-off one under '|nomem'): the next Auto start then needs no fresh measure.
+        if (speed?.fresh && !init.offline) ctx.postMessage({ type: 'speed', key: speedKeyFor(true), baseMs } satisfies MlSpeedMsg);
         baseMs = lp.baseMs;
         memoryAllowed = false;
       }
@@ -430,7 +432,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       }
     }
   };
-  const remembered = lookupSpeed(init.speeds, speedKeyFor(planBaseMem)); // Auto and Always on look up the memory-on speed, Always off the memory-off one
+  const remembered = rememberedStart((mem) => lookupSpeed(init.speeds, speedKeyFor(mem)), memoryFile, segmemMode); // Auto and Always on look up the memory-on speed, Always off the memory-off one
   try {
     if (!sw && (init.drums || init.guitar)) {
       const d = await loadStages(ort, init);
@@ -438,13 +440,13 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
       stages = d;
     }
     if (init.offline) await search(1, { skip: 0, n: 1 }); // an export is not bound to real time: plan for the longest chunk that fits the delay limit and the GPU memory
-    else if (remembered !== null) await search(remembered, { skip: 1, n: 8 });
+    else if (remembered) await search(remembered.start, { skip: 1, n: 8 }, remembered.off ? { memoryFile: true, off: remembered.off } : undefined);
     // Nothing remembered, or it no longer holds (another load on the GPU): measure now.
     if (!chosen) {
       note = '';
       const sp = await measureSpeed();
       try {
-        await search(sp.on, { skip: 1, n: 8 }, sp);
+        await search(sp.on, { skip: 1, n: 8 }, { ...sp, fresh: true });
       } finally {
         sp.done();
       }

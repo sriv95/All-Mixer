@@ -20,3 +20,17 @@ describe('preload', () => {
     expect(preloadSignature({ ...DEFAULT_SETTINGS, mlModel: 'deux' })).not.toBe(a);
   });
 });
+
+describe('preloadSignature and the Session memory mode', () => {
+  const sig = (mlModel: string, segmemMode: string) => preloadSignature({ ...DEFAULT_SETTINGS, mlModel, segmemMode } as typeof DEFAULT_SETTINGS);
+  it('Auto and Always on share one signature, Always off has its own, on memory models only', () => {
+    expect(sig('duality', 'on')).toBe(sig('duality', 'auto'));
+    expect(sig('duality', 'off')).not.toBe(sig('duality', 'auto'));
+    expect(sig('deux', 'off')).not.toBe(sig('deux', 'on'));
+    expect(sig('mdx', 'off')).toBe(sig('mdx', 'auto'));
+  });
+  it('keeps the old signature for Auto and Always on', () => {
+    expect(sig('duality', 'auto')).toBe(preloadSignature({ ...DEFAULT_SETTINGS, mlModel: 'duality' } as typeof DEFAULT_SETTINGS).replace(/:nomem$/, ''));
+    expect(sig('duality', 'auto')).not.toMatch(/nomem/);
+  });
+});
