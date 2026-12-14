@@ -17,6 +17,11 @@ export const CONTEXT = 439;
  * GPU; 1.3 on top absorbs the jitter of a GPU shared with the page and the video decoder (1.15 let ~5 blocks per song miss on an RTX 3060 Ti).
  */
 export const MARGIN = 1.3;
+/**
+ * Margin of Session memory "Always on" (live playback, memory file): that mode never falls back to memory off, so a plan the normal
+ * margin refuses by a few percent is accepted with 10 % instead of 30 % (see `planRof` `relaxed`).
+ */
+export const RELAXED_MARGIN = 1.1;
 /** Frames the exported graph is measured at (the default 2 s geometry). */
 export const BASE_FRAMES = 112;
 /** Longest chunk: attention memory grows with its square. */
@@ -51,6 +56,8 @@ export interface RofGeometry {
   extra: number;
   /** Output delay: block + overlap + extra + slack + one quantum. */
   latency: number;
+  /** Margin the warm-up gate and the late-step signal use (`gateMs`); absent = MARGIN. Set only on a relaxed plan (RELAXED_MARGIN). */
+  gateMargin?: number;
 }
 
 const alignDown = (n: number): number => Math.floor(n / ML_QUANTUM) * ML_QUANTUM;
@@ -98,23 +105,41 @@ export const stepMs = (frames: number, baseMs: number): number => baseMs * (fram
  * limit of the exported graph, so a fast GPU gets a shorter block (about 5.6 s at most) instead of a worker error. A shorter keep is no
  * option: the cache must hold the whole previous block (Duality's keep slice takes the first frames, and shorter keeps are unmeasured).
  */
-export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP, skipSpeedGate = false, memory = false): RofGeometry | null {
+export function planRof(delaySamples: number, baseMs: number, stages: readonly StageCost[] = [], hop = HOP, skipSpeedGate = false, memory = false, relaxed = false): RofGeometry | null {
   const extra = stagesLag(stages);
   const budget = delaySamples - OVERLAP - ML_QUANTUM; // block + slack
-  const slackFor = (block: number): number => alignUp(MARGIN * (stepMs(framesFor(block, OVERLAP, hop), baseMs) + stages.reduce((sum, s) => sum + drumRuns(block, s.stride) * s.ms, 0)) * SAMPLES_PER_MS);
+  const stepSamples = (block: number): number => (stepMs(framesFor(block, OVERLAP, hop), baseMs) + stages.reduce((sum, s) => sum + drumRuns(block, s.stride) * s.ms, 0)) * SAMPLES_PER_MS;
+  const slackFor = (block: number): number => alignUp(MARGIN * stepSamples(block));
+  const fits = (block: number): boolean => {
+    const frames = framesFor(block, OVERLAP, hop);
+    return frames <= MAX_FRAMES && !(memory && segmemKeep(block, hop) + frames > SEGMEM_MAX_FRAMES);
+  };
   // Both limits (delay, and step ≤ block) get harder as the block grows, but not in a simple way past 400 frames: scan down.
   for (let block = alignDown(budget); block >= MIN_BLOCK; block -= ML_QUANTUM) {
-    const frames = framesFor(block, OVERLAP, hop);
-    if (frames > MAX_FRAMES) continue;
-    if (memory && segmemKeep(block, hop) + frames > SEGMEM_MAX_FRAMES) continue;
+    if (!fits(block)) continue;
     const slack = slackFor(block);
-    if (block + slack <= budget && (skipSpeedGate || slack <= block)) return makeGeometry(block, OVERLAP, slack, extra, hop);
+    if (block + slack <= budget && (skipSpeedGate || slack <= block)) {
+      // Relaxed: the same block, slack and delay as the normal plan; only the warm-up gate (gateMs) takes the smaller margin.
+      return { ...makeGeometry(block, OVERLAP, slack, extra, hop), ...(relaxed ? { gateMargin: RELAXED_MARGIN } : {}) };
+    }
   }
-  return null;
+  if (!relaxed) return null;
+  // Relaxed, nothing fits with MARGIN: a block whose step with RELAXED_MARGIN fits gets all the slack the delay allows (the gate is slack / RELAXED_MARGIN,
+  // so a smaller slack would gain nothing). The block with the most slack per predicted step is the safest; a tie goes to the longer block.
+  let best: { block: number; slack: number; ratio: number } | null = null;
+  for (let block = alignDown(budget); block >= MIN_BLOCK; block -= ML_QUANTUM) {
+    if (!fits(block)) continue;
+    const slack = alignDown(Math.min(block, budget - block));
+    const step = stepSamples(block);
+    if (slack < alignUp(RELAXED_MARGIN * step)) continue;
+    const ratio = slack / step;
+    if (!best || ratio > best.ratio) best = { block, slack, ratio };
+  }
+  return best && { ...makeGeometry(best.block, OVERLAP, best.slack, extra, hop), gateMargin: RELAXED_MARGIN };
 }
 
 /** Warm-up gate for a planned geometry: the p90 of a step (ms) must stay under this. */
-export const gateMs = (g: RofGeometry): number => g.slack / SAMPLES_PER_MS / MARGIN;
+export const gateMs = (g: RofGeometry): number => g.slack / SAMPLES_PER_MS / (g.gateMargin ?? MARGIN);
 
 /**
  * Geometry of the default (MDX) model with the split stages: its fixed block and offset, plus the wait for the longest

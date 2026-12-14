@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { alwaysOnCause } from '../ml/segmem-ladder';
 import type { ContentStatus } from '../shared/messages';
 import { MODEL_FORMAT } from '../shared/model-store';
 
@@ -1006,6 +1007,19 @@ describe('popup', () => {
           expect(t).toMatch(/raise the delay limit or set Session memory to Auto\)\. The original mix is playing\./);
           expect(t.match(/raise the delay limit/g)).toHaveLength(1);
           expect(t).not.toMatch(/try a longer delay limit/);
+        });
+        it('Always on too slow at the maximum delay says only to set Auto', async () => {
+          const cause = alwaysOnCause('too slow for a 10 s delay (a step takes 4000 ms for 2.0 s of audio)', true);
+          await load({ stored: { mode: 'separate', mlModel: 'duality', segmemMode: 'on' }, status: sep('on', { choice: { state: 'unavailable', cause } }, 'bypass', 0) });
+          const t = banner()!.textContent!;
+          expect(t).toMatch(/\(Session memory is Always on: set Session memory to Auto\)\. The original mix is playing\./);
+          expect(t).not.toMatch(/delay limit/);
+          expect(t.match(/Session memory to Auto/g)).toHaveLength(1);
+        });
+        it('Always on too slow below the maximum delay keeps one raise-the-limit hint (worker text)', async () => {
+          const cause = alwaysOnCause('too slow for a 5 s delay (a step takes 4000 ms for 2.0 s of audio): try a longer delay limit', false);
+          await load({ stored: { mode: 'separate', mlModel: 'duality', segmemMode: 'on' }, status: sep('on', { choice: { state: 'unavailable', cause } }, 'bypass', 0) });
+          expect(banner()!.textContent!.match(/delay limit/g)).toHaveLength(1);
         });
       });
 

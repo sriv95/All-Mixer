@@ -76,11 +76,21 @@ export class LateGate {
   }
 }
 
-/** Why "Always on" has no plan: the "too slow" text of the plan or the warm-up, with the way out. Keeps /too slow/ for the popup's test. Other causes (a failed chunk) are left as they are. */
-export function alwaysOnCause(note: string): string {
+/**
+ * Why "Always on" has no plan: the "too slow" text of the plan or the warm-up, with the way out. Keeps /too slow/ for the popup's test. Other causes
+ * (a failed chunk) are left as they are. `atMaxDelay`: the delay limit is already the model's maximum, so only Auto is left to advise.
+ */
+export function alwaysOnCause(note: string, atMaxDelay = false): string {
   const base = note || 'too slow on this device';
-  return /too slow/.test(base) ? `${base} (Session memory is Always on: raise the delay limit or set Session memory to Auto)` : base;
+  if (!/too slow/.test(base)) return base;
+  return `${base} (Session memory is Always on: ${atMaxDelay ? 'set Session memory to Auto' : 'raise the delay limit or set Session memory to Auto'})`;
 }
+
+/**
+ * Session memory "Always on" plans and gates with RELAXED_MARGIN (rof-plan.ts `planRof` `relaxed`): live playback only (Preload and Export run
+ * `offline`), a memory file, and not the dev force flag (allMixer.segmemForce, which has no speed gate at all).
+ */
+export const relaxedMargin = (mode: SegmemMode, offline: boolean, memoryFile: boolean, force: boolean): boolean => mode === 'on' && !offline && memoryFile && !force;
 
 /** What a remembered speed was measured with: the key part for a memory file ('mem' = memory on, 'nomem' = memory off); '' for a file without memory (the old key, unchanged). */
 export const speedMemoryPart = (memoryFile: boolean, memoryOn: boolean): string => (memoryFile ? (memoryOn ? '|mem' : '|nomem') : '');

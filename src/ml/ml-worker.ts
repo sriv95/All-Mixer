@@ -36,7 +36,7 @@ import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
 import { profAdd, profFlush, profNow, setProfSink } from './prof';
 import { SegmemState, segmemModel, hasMemoryInputs, segmemLayout, segmemOutNames, segmemKeepFeed, SEGMEM_MAX_LAYERS, type SegmemCall } from './segmem';
-import { LATE_OFF_AT, LateGate, runLadder, planWithLadder, alwaysOnCause, speedMemoryPart, rememberedStart } from './segmem-ladder';
+import { LATE_OFF_AT, LateGate, relaxedMargin, runLadder, planWithLadder, alwaysOnCause, speedMemoryPart, rememberedStart } from './segmem-ladder';
 import { effectiveSegmemMode } from '../shared/segmem-mode';
 import { DrumStage, SC_BINS, SC_FRAMES, SC_INPUT, type ScnetModelFn } from './scnet';
 
@@ -373,8 +373,9 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     for (let attempt = 0; attempt < 3 && !chosen; attempt++) {
       // The plan gate follows the ladder: a memory-on base that finds no plan is not "too slow" while the memory-off base does.
       const forceMem = !!init.segmemForce && segmemMode !== 'off' && !init.offline && !!speed?.memoryFile; // dev override: no speed gate on a memory file
+      const relaxed = relaxedMargin(segmemMode, !!init.offline, memoryFile, forceMem); // Always on, live, memory file
       const plan = (b: number): RofGeometry | null => {
-        const g = planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem, memoryFile);
+        const g = planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem, memoryFile, relaxed);
         if (memoryFile && g) {
           const free = planRof((wantMs / 1000) * ML_SAMPLE_RATE, b, stages.map(costOf), meta.hop, forceMem);
           if (free && free.block !== g.block) console.info(`[all-mixer ml] [segmem] plan capped frames=${free.frames}->${g.frames} block=${free.block}->${g.block} (cache + frames <= 1100)`);
@@ -455,7 +456,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
     return unavailable(`warm-up: ${String(e)}`);
   }
   if (gen !== myGen) return; // replaced while warming up: no result
-  if (!chosen) return unavailable(segmemMode === 'on' && memoryFile ? alwaysOnCause(note) : note || 'too slow on this device');
+  if (!chosen) return unavailable(segmemMode === 'on' && memoryFile ? alwaysOnCause(note, wantMs >= DELAY_RANGE[init.model].max * 1000) : note || 'too slow on this device');
   const { g, wu } = chosen;
   const geometry: MlGeometry = { ...(init.timing ? { debug: true } : {}), block: g.block, resultOffset: g.overlap + g.extra, latency: g.latency, warmupP90Ms: gateMs(g), ...(sw ? { drums: true, guitar: true, bass: true, piano: true } : {}), ...(init.drums && !sw ? { drums: true } : {}), ...(init.guitar && !sw ? { guitar: true } : {}), ...(stages.length ? { pool: poolFor(runsMs(stages), (g.block / ML_SAMPLE_RATE) * 1000) } : {}) };
   const createMs = performance.now() - t0;

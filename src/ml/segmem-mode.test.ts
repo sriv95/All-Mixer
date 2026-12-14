@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/settings';
 import { effectiveSegmemMode, normalizeSegmemMode, segmemModeMatters } from '../shared/segmem-mode';
-import { LateGate, alwaysOnCause, planWithLadder, runLadder, speedMemoryPart } from './segmem-ladder';
+import { LateGate, alwaysOnCause, relaxedMargin, planWithLadder, runLadder, speedMemoryPart } from './segmem-ladder';
 import { lookupSpeed, rememberSpeed, speedKey } from './plan-cache';
 
 const device = (onOk: boolean, offOk: boolean) => {
@@ -92,6 +92,21 @@ describe('late steps per mode', () => {
 });
 
 describe('Always on cause text', () => {
+  it('at the maximum delay only advises Auto; below it also the delay limit', () => {
+    const note = 'too slow for a 10 s delay (a step takes 4000 ms for 2.0 s of audio)';
+    expect(alwaysOnCause(note, true)).toBe(`${note} (Session memory is Always on: set Session memory to Auto)`);
+    expect(alwaysOnCause(note, true)).not.toMatch(/delay limit/);
+    expect(alwaysOnCause(note, false)).toMatch(/raise the delay limit or set Session memory to Auto/);
+    expect(alwaysOnCause('', true)).toBe('too slow on this device (Session memory is Always on: set Session memory to Auto)');
+  });
+  it('relaxes only Always on, live, on a memory file, without the force flag', () => {
+    expect(relaxedMargin('on', false, true, false)).toBe(true);
+    expect(relaxedMargin('auto', false, true, false)).toBe(false);
+    expect(relaxedMargin('off', false, true, false)).toBe(false);
+    expect(relaxedMargin('on', true, true, false)).toBe(false); // Preload, Export
+    expect(relaxedMargin('on', false, false, false)).toBe(false); // no memory file
+    expect(relaxedMargin('on', false, true, true)).toBe(false); // allMixer.segmemForce
+  });
   it('keeps "too slow" (the popup tests it) and names the way out', () => {
     for (const note of ['', 'too slow for a 6 s delay (a step takes 900 ms for 2.0 s of audio): try a longer delay limit']) {
       const c = alwaysOnCause(note);
