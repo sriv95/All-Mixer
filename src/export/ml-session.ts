@@ -22,7 +22,7 @@ export type OpenMlSession = (audio: MixerSettings, signal: AbortSignal) => Promi
 export const openMlSession: OpenMlSession = (audio, signal) =>
   new Promise<MlSession>((resolve, reject) => {
     const all = audio.mlModel === 'sw'; // the all-stems model splits the drums, guitar, bass and piano itself
-    const host = new MlHost(undefined, document, audio.mlModel as MlModel, mlDelayMsFor(audio), audio.splitInstrumental && !all, audio.gpu, audio.splitGuitar && !all, true);
+    const host = new MlHost(undefined, document, audio.mlModel as MlModel, mlDelayMsFor(audio), audio.splitInstrumental && !all, audio.gpu, audio.splitGuitar && !all, true, audio.segmemMode);
     let port: MessagePort | null = null;
     const done = (fn: () => void) => {
       clearTimeout(timer);

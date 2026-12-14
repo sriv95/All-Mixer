@@ -45,6 +45,7 @@ describe('normalizeSettings', () => {
       eqMid: 0,
       eqHigh: 0,
       preload: false,
+      segmemMode: 'auto',
     });
     expect(normalizeSettings({ mode: 'weird' }).mode).toBe('default');
   });

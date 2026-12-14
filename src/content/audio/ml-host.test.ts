@@ -27,7 +27,7 @@ describe('MlHost', () => {
     const f = document.querySelector('iframe')!;
     const post = vi.spyOn(f.contentWindow!, 'postMessage').mockImplementation(() => {});
     f.dispatchEvent(new Event('load'));
-    expect(post.mock.calls[0][0]).toEqual({ type: ML_INIT, model: 'duality', delayMs: 6000, drums: true, guitar: false, gpu: 'auto', offline: false });
+    expect(post.mock.calls[0][0]).toEqual({ type: ML_INIT, model: 'duality', delayMs: 6000, drums: true, guitar: false, gpu: 'auto', offline: false, segmemMode: 'auto' });
     host.dispose();
   });
 
@@ -50,7 +50,7 @@ describe('MlHost', () => {
     const post = vi.spyOn(win, 'postMessage').mockImplementation(() => {});
     f.dispatchEvent(new Event('load'));
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][0]).toEqual({ type: ML_INIT, model: 'mdx', delayMs: null, drums: false, guitar: false, gpu: 'auto', offline: false });
+    expect(post.mock.calls[0][0]).toEqual({ type: ML_INIT, model: 'mdx', delayMs: null, drums: false, guitar: false, gpu: 'auto', offline: false, segmemMode: 'auto' });
     expect(post.mock.calls[0][1]).toBe('https://ext.test');
     const ready = { type: 'ready', p50: 1, p90: 2, p95: 2, createMs: 3, adapter: 'x' };
     window.dispatchEvent(new MessageEvent('message', { data: ready, origin: 'https://ext.test', source: win }));
@@ -59,5 +59,21 @@ describe('MlHost', () => {
     window.dispatchEvent(new MessageEvent('message', { data: ready, origin: 'https://ext.test', source: window }));
     expect(status).toHaveBeenCalledTimes(1);
     host.dispose();
+  });
+});
+
+describe('MlHost Session memory', () => {
+  it('sends the mode for a memory model and auto for mdx', () => {
+    const sent = (model: 'duality' | 'mdx') => {
+      document.body.innerHTML = '';
+      const host = new MlHost(URL_, document, model, null, false, 'auto', false, false, 'on');
+      host.start(() => {});
+      const f = document.querySelector('iframe')!;
+      const post = vi.spyOn(f.contentWindow!, 'postMessage').mockImplementation(() => {});
+      f.dispatchEvent(new Event('load'));
+      return (post.mock.calls[0][0] as { segmemMode: string }).segmemMode;
+    };
+    expect(sent('duality')).toBe('on');
+    expect(sent('mdx')).toBe('auto');
   });
 });

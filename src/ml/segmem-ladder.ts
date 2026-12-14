@@ -1,9 +1,11 @@
 // Segment-memory fallback, pure logic (spec: docs/formal-verification/segmem-fallback/). No ORT, no worker: the ML worker passes
 // in the warm-up and reads the answer, so Node tests drive every rung and switch.
+import type { SegmemMode } from '../shared/segmem-mode';
 
 /** Late steps within LATE_WINDOW_MS that switch memory off; the worklet bypasses at 3 in 10 s (src/worklet/core.ts), so this fires first. */
 export const LATE_OFF_AT = 2;
 export const LATE_WINDOW_MS = 10_000;
+
 
 export type LadderMode = 'on' | 'off' | 'slow' | 'stale';
 
@@ -12,12 +14,15 @@ export type LadderMode = 'on' | 'off' | 'slow' | 'stale';
  * the first warm-up (memory on) may already have run, the caller then returns its result. A memory file tries memory on, then memory off; a
  * file without memory only the second rung. 'slow' = today's "too slow" path, only when memory off failed too. `current()` false after a
  * warm-up = the plan was replaced meanwhile (delay or model change): its result is discarded ('stale').
+ * `mode` (Session memory): 'auto' as above; 'on' never falls back to memory off (a memory file whose memory-on warm-up fails is 'slow'; a file without
+ * memory plays as today); 'off' never runs the memory-on warm-up.
  */
-export async function runLadder(memoryFile: boolean, memoryAllowed: boolean, warm: (memory: boolean) => Promise<boolean>, current: () => boolean = () => true): Promise<LadderMode> {
-  if (memoryFile && memoryAllowed) {
+export async function runLadder(memoryFile: boolean, memoryAllowed: boolean, warm: (memory: boolean) => Promise<boolean>, current: () => boolean = () => true, mode: SegmemMode = 'auto'): Promise<LadderMode> {
+  if (memoryFile && memoryAllowed && mode !== 'off') {
     const ok = await warm(true);
     if (!current()) return 'stale';
     if (ok) return 'on';
+    if (mode === 'on') return 'slow';
   }
   const ok = await warm(false);
   if (!current()) return 'stale';
@@ -39,10 +44,11 @@ export interface LadderPlan<G> {
  * The plan gate follows the ladder (spec: tooSlowOnlyIfOffFails). `plan(baseMs)` is the geometry search. A memory file plans from the
  * memory-on base first; if that finds nothing, the memory-off base (`offBase()`, a re-measure with memory off) plans instead, and the
  * plan then only has the memory-off rung. A file without memory, or memory forced off, plans from `onBase` only (today's path).
+ * Session memory 'on' and 'off' never re-measure with memory off: 'on' has no memory-off rung, 'off' has no memory-on one.
  */
-export async function planWithLadder<G>(memoryFile: boolean, memoryAllowed: boolean, onBase: number, offBase: (() => Promise<number>) | undefined, plan: (baseMs: number) => G | null): Promise<LadderPlan<G>> {
+export async function planWithLadder<G>(memoryFile: boolean, memoryAllowed: boolean, onBase: number, offBase: (() => Promise<number>) | undefined, plan: (baseMs: number) => G | null, mode: SegmemMode = 'auto'): Promise<LadderPlan<G>> {
   const g = plan(onBase);
-  if (g || !memoryFile || !memoryAllowed || !offBase) return { g, baseMs: onBase, memoryAllowed: true, onRefused: false };
+  if (g || !memoryFile || !memoryAllowed || !offBase || mode !== 'auto') return { g, baseMs: onBase, memoryAllowed: true, onRefused: false };
   const base = await offBase();
   return { g: plan(base), baseMs: base, memoryAllowed: false, onRefused: true };
 }
@@ -52,11 +58,12 @@ export class LateGate {
   private times: number[] = [];
   private off = false;
 
-  constructor(private readonly offAt = LATE_OFF_AT, private readonly windowMs = LATE_WINDOW_MS) {}
+  /** Only 'auto' switches memory off: 'on' never does (late steps then reach the worklet's bypass), 'off' has no memory to switch. */
+  constructor(private readonly offAt = LATE_OFF_AT, private readonly windowMs = LATE_WINDOW_MS, private readonly mode: SegmemMode = 'auto') {}
 
   /** A late step at `nowMs` (the existing slow-step signal). True exactly once: the step that reaches `offAt` in the window. */
   late(nowMs: number): boolean {
-    if (this.off) return false;
+    if (this.off || this.mode !== 'auto') return false;
     this.times = this.times.filter((t) => nowMs - t < this.windowMs);
     this.times.push(nowMs);
     if (this.times.length < this.offAt) return false;
@@ -68,3 +75,12 @@ export class LateGate {
     return this.off;
   }
 }
+
+/** Why "Always on" has no plan: the "too slow" text of the plan or the warm-up, with the way out. Keeps /too slow/ for the popup's test. Other causes (a failed chunk) are left as they are. */
+export function alwaysOnCause(note: string): string {
+  const base = note || 'too slow on this device';
+  return /too slow/.test(base) ? `${base} (Session memory is Always on: raise the delay limit or set Session memory to Auto)` : base;
+}
+
+/** What a remembered speed was measured with: the key part for a memory file ('mem' = memory on, 'nomem' = memory off); '' for a file without memory (the old key, unchanged). */
+export const speedMemoryPart = (memoryFile: boolean, memoryOn: boolean): string => (memoryFile ? (memoryOn ? '|mem' : '|nomem') : '');

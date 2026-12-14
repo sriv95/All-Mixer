@@ -8,6 +8,7 @@ import {
   type MlReason,
 } from '../../worklet/protocol';
 import { menuIdOf, type ModelId } from '../../shared/model-store';
+import { effectiveSegmemMode, type SegmemMode } from '../../shared/segmem-mode';
 import type { LatencyListener } from './latency';
 import { MlHost } from './ml-host';
 
@@ -56,6 +57,8 @@ export interface SelectorRequest {
   guitar?: boolean;
   /** GPU preference; changing it while on restarts the probe. Default 'auto'. */
   gpu?: GpuPreference;
+  /** Session memory; changing it while on restarts the probe, for a memory model only (mdx ignores it). Default 'auto'. */
+  segmemMode?: SegmemMode;
 }
 
 const RATE_CAUSE = 'the audio context is not at 44.1 kHz';
@@ -72,6 +75,7 @@ interface Warm {
   drums: boolean;
   guitar: boolean;
   gpu: GpuPreference;
+  segmemMode: SegmemMode;
   geometry: MlGeometry;
 }
 
@@ -90,6 +94,7 @@ export class EngineSelector {
   private drums = false;
   private guitar = false;
   private gpu: GpuPreference = 'auto';
+  private segmemMode: SegmemMode = 'auto';
   private choice: EngineChoice = { state: 'off' };
   /** Set while the host in `host` has passed its warm-up (cleared with the host). */
   private warm: Warm | null = null;
@@ -97,7 +102,7 @@ export class EngineSelector {
 
   constructor(
     private readonly chain: EngineChain,
-    private readonly createHost: (model: MlModel, delayMs: number | null, drums: boolean, gpu: GpuPreference, guitar: boolean) => MlHostLike = (model, delayMs, drums, gpu, guitar) => new MlHost(undefined, undefined, model, delayMs, drums, gpu, guitar),
+    private readonly createHost: (model: MlModel, delayMs: number | null, drums: boolean, gpu: GpuPreference, guitar: boolean, segmemMode: SegmemMode) => MlHostLike = (model, delayMs, drums, gpu, guitar, segmemMode) => new MlHost(undefined, undefined, model, delayMs, drums, gpu, guitar, false, segmemMode),
   ) {
     chain.onLatencyChange((info) => {
       if (this.mlActive && info.engine === 'bypass' && info.reason === 'deadline-miss') {
@@ -127,12 +132,14 @@ export class EngineSelector {
     const drums = req.drums === true;
     const guitar = req.guitar === true;
     const gpu = req.gpu ?? 'auto';
-    const restart = req.on && this.on && (model !== this.model || delayMs !== this.delayMs || drums !== this.drums || guitar !== this.guitar || gpu !== this.gpu);
+    const segmemMode = effectiveSegmemMode(model, req.segmemMode); // mdx: always 'auto', so a mode change does not restart it
+    const restart = req.on && this.on && (model !== this.model || delayMs !== this.delayMs || drums !== this.drums || guitar !== this.guitar || gpu !== this.gpu || segmemMode !== this.segmemMode);
     this.model = model;
     this.delayMs = delayMs;
     this.drums = drums;
     this.guitar = guitar;
     this.gpu = gpu;
+    this.segmemMode = segmemMode;
     this.on = req.on;
     if (!req.on) {
       if (this.mlActive) this.chain.setEngine('bypass', 'auto');
@@ -142,7 +149,7 @@ export class EngineSelector {
       this.setChoice({ state: 'off' });
       return;
     }
-    if (turnedOn && this.warm && this.resume(model, delayMs, drums, gpu, guitar)) return;
+    if (turnedOn && this.warm && this.resume(model, delayMs, drums, gpu, guitar, segmemMode)) return;
     if (restart) {
       // A new model, delay budget, drum split or GPU: back to the original mix, drop the old host, probe again.
       if (this.mlActive) this.chain.setEngine('bypass', 'auto');
@@ -156,8 +163,8 @@ export class EngineSelector {
   private probe(): void {
     if (!this.chain.canRunMl()) return this.giveUp(RATE_CAUSE);
     const model = this.model;
-    const { delayMs, drums, gpu, guitar } = this;
-    const host = this.createHost(model, delayMs, drums, gpu, guitar);
+    const { delayMs, drums, gpu, guitar, segmemMode } = this;
+    const host = this.createHost(model, delayMs, drums, gpu, guitar, segmemMode);
     this.host = host;
     this.probing = true;
     this.setChoice({ state: 'warming' });
@@ -169,7 +176,7 @@ export class EngineSelector {
       if (m.geometry) this.chain.setMlGeometry(m.geometry);
       else if (m.p90 >= GEOMETRY[model].warmupP90Ms) return this.giveUp(`too slow on this device (p90 ${m.p90.toFixed(1)} ms)`);
       if (!this.chain.setEngine('ml', 'auto')) return this.giveUp(RATE_CAUSE);
-      this.warm = { model, delayMs, drums, guitar, gpu, geometry: m.geometry ?? GEOMETRY[model] };
+      this.warm = { model, delayMs, drums, guitar, gpu, segmemMode, geometry: m.geometry ?? GEOMETRY[model] };
       this.mlActive = true;
       this.setChoice({ state: 'on' });
     });
@@ -180,10 +187,10 @@ export class EngineSelector {
   }
 
   /** Separate turned on again while a warmed-up host is kept: use it if it was made for these settings. */
-  private resume(model: MlModel, delayMs: number | null, drums: boolean, gpu: GpuPreference, guitar: boolean): boolean {
+  private resume(model: MlModel, delayMs: number | null, drums: boolean, gpu: GpuPreference, guitar: boolean, segmemMode: SegmemMode): boolean {
     const w = this.warm!;
     clearTimeout(this.idleTimer);
-    if (w.model === model && w.delayMs === delayMs && w.drums === drums && w.guitar === guitar && w.gpu === gpu) {
+    if (w.model === model && w.delayMs === delayMs && w.drums === drums && w.guitar === guitar && w.gpu === gpu && w.segmemMode === segmemMode) {
       this.chain.setMlGeometry(w.geometry);
       if (this.chain.setEngine('ml', 'auto')) {
         this.mlActive = true;

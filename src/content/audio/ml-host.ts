@@ -1,3 +1,4 @@
+import { effectiveSegmemMode, type SegmemMode } from '../../shared/segmem-mode';
 import { ML_INIT, ML_PAGE_PATH, type FromMlWorker, type GpuPreference, type MlModel, type ToMlWorker } from '../../worklet/protocol';
 
 /**
@@ -21,6 +22,7 @@ export class MlHost {
     private readonly gpu: GpuPreference = 'auto',
     private readonly guitar: boolean = false,
     private readonly offline: boolean = false,
+    private readonly segmemMode: SegmemMode = 'auto',
   ) {
     this.origin = /^[a-z-]+:\/\/[^/]+/.exec(pageUrl)?.[0] ?? '';
   }
@@ -49,7 +51,7 @@ export class MlHost {
     window.addEventListener('message', this.onMessage);
     frame.addEventListener('load', () => {
       if (this.frame !== frame) return;
-      frame.contentWindow?.postMessage({ type: ML_INIT, model: this.model, delayMs: this.delayMs, drums: this.drums, guitar: this.guitar, gpu: this.gpu, offline: this.offline }, origin, [channel.port2]);
+      frame.contentWindow?.postMessage({ type: ML_INIT, model: this.model, delayMs: this.delayMs, drums: this.drums, guitar: this.guitar, gpu: this.gpu, offline: this.offline, segmemMode: effectiveSegmemMode(this.model, this.segmemMode) }, origin, [channel.port2]);
     });
     (this.doc.body ?? this.doc.documentElement).appendChild(frame);
     return channel.port1;

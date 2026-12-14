@@ -1,5 +1,6 @@
 import { GPU_PREFERENCES, ML_MODELS, type GpuPreference, type MlModel } from '../worklet/protocol';
 import { EQ_MAX_DB, type EffectsParams } from './effects';
+import { DEFAULT_SEGMEM_MODE, normalizeSegmemMode, type SegmemMode } from './segmem-mode';
 import { DELAY_ENVELOPE, DELAY_RANGE } from '../ml/rof-plan';
 
 export type Mode = 'default' | 'separate';
@@ -47,6 +48,8 @@ export interface MixerSettings {
   eqMid: number;
   eqHigh: number;
   /** Separate mode (Advanced): Preload Audio instead of Live. The whole video is separated up front and plays from memory, so a GPU that misses the live deadline still works. */
+  /** Session memory (Advanced, memory models only): 'auto' memory on while the GPU keeps up, 'on' always ("too slow" when it cannot), 'off' never. One setting for Live, Preload and Export. */
+  segmemMode: SegmemMode;
   preload: boolean;
 }
 
@@ -76,6 +79,7 @@ export const DEFAULT_SETTINGS: Readonly<MixerSettings> = Object.freeze({
   eqLow: 0,
   eqMid: 0,
   eqHigh: 0,
+  segmemMode: DEFAULT_SEGMEM_MODE,
   preload: false,
 });
 
@@ -158,6 +162,7 @@ export function normalizeSettings(raw: unknown): MixerSettings {
     eqLow: clampEq(r.eqLow),
     eqMid: clampEq(r.eqMid),
     eqHigh: clampEq(r.eqHigh),
+    segmemMode: normalizeSegmemMode(r.segmemMode),
     preload: r.preload === true,
   };
 }

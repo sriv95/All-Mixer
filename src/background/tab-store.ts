@@ -24,7 +24,7 @@ export function hostOf(url: string | undefined): string | null {
 /** The Separate-mode settings kept per site. Everything else (volume, pitch, reverb, EQ) is Default-mode and stays per tab. */
 export const SEPARATE_KEYS = [
   'vocalPct', 'instrumentalPct', 'mlModel', 'splitInstrumental', 'splitGuitar', 'drumsPct', 'guitarPct',
-  'bassPct', 'pianoPct', 'othersPct', 'mlDelayS', 'gpu', 'pitchSplit', 'vocalPitch', 'instrPitch', 'preload',
+  'bassPct', 'pianoPct', 'othersPct', 'mlDelayS', 'gpu', 'pitchSplit', 'vocalPitch', 'instrPitch', 'preload', 'segmemMode',
 ] as const satisfies readonly (keyof MixerSettings)[];
 
 function pickSeparate(s: MixerSettings): Partial<MixerSettings> {

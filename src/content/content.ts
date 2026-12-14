@@ -221,7 +221,7 @@ const push = () => {
   chain.setPreloadActive(cacheOn);
   syncPlayer(cache, cacheOn);
   inUpdate = true;
-  selector.update({ on: sep.on, model: settings.mlModel, delayMs: mlDelayMsFor(settings), drums: settings.splitInstrumental && settings.mlModel !== 'sw', guitar: settings.splitGuitar && settings.mlModel !== 'sw', gpu: settings.gpu }); // the all-stems model has its own splits
+  selector.update({ on: sep.on, model: settings.mlModel, delayMs: mlDelayMsFor(settings), drums: settings.splitInstrumental && settings.mlModel !== 'sw', guitar: settings.splitGuitar && settings.mlModel !== 'sw', gpu: settings.gpu, segmemMode: settings.segmemMode }); // the all-stems model has its own splits
   inUpdate = false;
   delayBeforeUpdateMs = 0;
   pictureBeforeUpdateS = null;

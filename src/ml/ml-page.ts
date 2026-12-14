@@ -8,6 +8,7 @@ import { MEMORY_ID, installedIdFor, keyInstalled, type InstalledModel } from '..
 import { serveStemCache } from '../shared/stem-cache';
 import { openStemStore } from '../shared/stem-store';
 import { SEGMEM_EMPTY_FLAG, SEGMEM_FLAG, SEGMEM_FORCE_FLAG, SEGMEM_KEEP_FLAG, segmemForcedOff, segmemKeepOverride, segmemUrl } from './segmem';
+import { effectiveSegmemMode } from '../shared/segmem-mode';
 import { rememberSpeed, type SpeedCache } from './plan-cache';
 
 const SPEEDS_KEY = 'mlSpeeds';
@@ -26,7 +27,7 @@ window.addEventListener('message', (e: MessageEvent) => {
   if (e.source !== window.parent || !ALLOWED.includes(e.origin)) return;
   const origin = parentOrigin();
   if (origin !== null && origin !== e.origin) return;
-  const msg = e.data as { type?: string; model?: unknown; delayMs?: unknown; drums?: unknown; guitar?: unknown; gpu?: unknown; offline?: unknown } | null;
+  const msg = e.data as { type?: string; model?: unknown; delayMs?: unknown; drums?: unknown; guitar?: unknown; gpu?: unknown; offline?: unknown; segmemMode?: unknown } | null;
   if (msg?.type === STEM_INIT) {
     // The store lives in this extension-origin page (the content script only has the YouTube origin's OPFS).
     if (e.ports[0]) serveStemCache(e.ports[0], openStemStore);
@@ -39,6 +40,7 @@ window.addEventListener('message', (e: MessageEvent) => {
     const guitar = msg.guitar === true;
     const offline = msg.offline === true;
     const gpu: GpuPreference = GPU_PREFERENCES.includes(msg.gpu as GpuPreference) ? (msg.gpu as GpuPreference) : 'auto';
+    const segmemMode = effectiveSegmemMode(model, msg.segmemMode);
     target = e.origin;
     worker = new Worker(new URL('./ml-worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (ev: MessageEvent<FromMlWorker | MlSpeedMsg | MlProfMsg>) => {
@@ -95,6 +97,7 @@ window.addEventListener('message', (e: MessageEvent) => {
             segmemEmpty: localStorage.getItem(SEGMEM_EMPTY_FLAG) === '1',
             segmemOff: segmemForcedOff(localStorage.getItem(SEGMEM_FLAG)),
             segmemForce: localStorage.getItem(SEGMEM_FORCE_FLAG) === '1',
+            segmemMode,
           } satisfies MlWorkerInit,
           [port],
         );

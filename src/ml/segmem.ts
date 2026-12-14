@@ -26,8 +26,7 @@ export const SEGMEM_FORCE_FLAG = 'allMixer.segmemForce';
 export const segmemKeepOverride = (v: string | null): number | undefined => (v !== null && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
 
 /** Models that can have a memory file: Duality, deux (Mel-Band) and sw (BS-RoFormer, 6 stems). A file is a memory file when it has input `cache_k_0`; its layer count, bands and width come from the session. */
-export const SEGMEM_MODELS: readonly string[] = ['duality', 'deux', 'sw'];
-export const segmemModel = (model: string): boolean => SEGMEM_MODELS.includes(model);
+export { SEGMEM_MODELS, segmemModel } from '../shared/segmem-mode';
 /** A memory file: the graph takes the K/V cache (detected from the session input names, any model). */
 export const hasMemoryInputs = (inputNames: readonly string[]): boolean => inputNames.includes('cache_k_0');
 /** Fallback cache bands per model when the metadata of `cache_k_0` has no fixed number: Duality and deux 60, sw 62. */
