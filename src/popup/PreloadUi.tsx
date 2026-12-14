@@ -2,6 +2,7 @@ import { CircleCheck, Download, HardDriveDownload, LoaderCircle, Radio, RefreshC
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import type { PreloadStatus } from '../shared/preload';
+import { segmemModeMatters, type SegmemMode } from '../shared/segmem-mode';
 import type { MixerSettings } from '../shared/settings';
 import { Btn, Collapse, fade } from './ui';
 
@@ -124,6 +125,29 @@ export function ProcessingRow({ settings, update }: { settings: MixerSettings; u
       <p id="processing-note" className="m-0 text-xs leading-snug text-muted">
         {settings.preload ? 'Processes the whole video first, then plays it. No pitch shift.' : 'Processes while it plays.'}
       </p>
+    </div>
+  );
+}
+
+const SEGMEM_CHOICES: { mode: SegmemMode; label: string; note: string }[] = [
+  { mode: 'auto', label: 'Auto', note: 'On while your GPU keeps up, off when it cannot.' },
+  { mode: 'on', label: 'Always on', note: 'Stops with an error if your GPU is too slow.' },
+  { mode: 'off', label: 'Always off', note: 'Uses less GPU, lower quality.' },
+];
+
+/** Advanced: Session memory for the models that have it (duality, deux, sw). */
+export function SegmemRow({ settings, update }: { settings: MixerSettings; update: (patch: Partial<MixerSettings>) => void }) {
+  if (!segmemModeMatters(settings.mlModel)) return null;
+  const note = SEGMEM_CHOICES.find((c) => c.mode === settings.segmemMode)?.note;
+  return (
+    <div id="segmem-row" className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-bold">Session memory</span>
+      <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Session memory">
+        {SEGMEM_CHOICES.map((c) => (
+          <Btn key={c.mode} id={`segmem-${c.mode}`} tone="preset" aria-pressed={settings.segmemMode === c.mode} onClick={() => update({ segmemMode: c.mode })}>{c.label}</Btn>
+        ))}
+      </div>
+      <p id="segmem-note" className="m-0 text-xs leading-snug text-muted">{note}</p>
     </div>
   );
 }

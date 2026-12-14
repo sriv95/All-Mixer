@@ -958,6 +958,57 @@ describe('popup', () => {
         expect(sent().at(-1).settings.preload).toBe(false);
       });
 
+      describe('Session memory', () => {
+        const open = async (mlModel: string, extra: Record<string, unknown> = {}) => {
+          await load({ stored: { mode: 'separate', mlModel, ...extra } });
+          el('advanced-toggle').click();
+          await settle();
+        };
+        for (const m of ['duality', 'deux', 'sw']) {
+          it(`is shown for ${m}, Auto pressed with its note`, async () => {
+            await open(m);
+            expect(el('segmem-auto').getAttribute('aria-pressed')).toBe('true');
+            expect(el('segmem-on').getAttribute('aria-pressed')).toBe('false');
+            expect(el('segmem-note').textContent).toBe('On while your GPU keeps up, off when it cannot.');
+            expect(document.querySelector('[role="group"][aria-label="Session memory"]')).not.toBeNull();
+          });
+        }
+        it('is absent for mdx', async () => {
+          await open('mdx');
+          expect(has('segmem-row')).toBe(false);
+        });
+        it('shows the pressed state and note per stored mode', async () => {
+          await open('duality', { segmemMode: 'on' });
+          expect(el('segmem-on').getAttribute('aria-pressed')).toBe('true');
+          expect(el('segmem-note').textContent).toMatch(/Stops with an error if your GPU is too slow/);
+          await unmountRoots();
+          await open('duality', { segmemMode: 'off' });
+          expect(el('segmem-off').getAttribute('aria-pressed')).toBe('true');
+          expect(el('segmem-note').textContent).toBe('Uses less GPU, lower quality.');
+        });
+        it('a click sends the mode', async () => {
+          await open('duality');
+          el('segmem-on').click();
+          await settle();
+          expect(sent().at(-1).settings.segmemMode).toBe('on');
+          expect(el('segmem-on').getAttribute('aria-pressed')).toBe('true');
+          el('segmem-off').click();
+          await settle();
+          expect(sent().at(-1).settings.segmemMode).toBe('off');
+          el('segmem-auto').click();
+          await settle();
+          expect(sent().at(-1).settings.segmemMode).toBe('auto');
+        });
+        it('Always on too slow says raise the delay limit or set Auto once', async () => {
+          const cause = 'too slow for a 3 s delay (a step takes 900 ms for 2.0 s of audio): try a longer delay limit (Session memory is Always on: raise the delay limit or set Session memory to Auto)';
+          await load({ stored: { mode: 'separate', mlModel: 'duality', segmemMode: 'on' }, status: sep('on', { choice: { state: 'unavailable', cause } }, 'bypass', 0) });
+          const t = banner()!.textContent!;
+          expect(t).toMatch(/raise the delay limit or set Session memory to Auto\)\. The original mix is playing\./);
+          expect(t.match(/raise the delay limit/g)).toHaveLength(1);
+          expect(t).not.toMatch(/try a longer delay limit/);
+        });
+      });
+
       it('loading shows the bar, the small detail text and Cancel, which stops the preload', async () => {
         await load({ stored: { mode: 'separate', preload: true }, status: pre({ state: 'loading', progress }) });
         expect(box()!.dataset.state).toBe('loading');

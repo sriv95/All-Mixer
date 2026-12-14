@@ -11,7 +11,7 @@ import { gpuOptions, gpuSelected, hasShaderF16, probeGpuNames, type GpuNames } f
 import { useModels } from './models';
 import { MODEL_CHOICES, ModelRow } from './model-row';
 import { ExportSection, type ExportApi } from './ExportSection';
-import { PreloadBanner, ProcessingRow, type PreloadApi } from './PreloadUi';
+import { PreloadBanner, ProcessingRow, SegmemRow, type PreloadApi } from './PreloadUi';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Blocked, Btn, Card, Collapse, Disclosure, PitchStepper, Rise, Roll, Select, Skeleton, Slider, SliderRow, Switch, Tip, fade, slide, useGlide } from './ui';
 
@@ -400,7 +400,8 @@ function Banner({ view, settings, update, retry, compact }: { compact: boolean; 
     default:
       icon = <span className={`${bannerIcon} bg-brand text-white`}><TriangleAlert size={20} aria-hidden /></span>;
       title = 'Separation unavailable';
-      text = `${view.cause}. The original mix is playing.`;
+      // Always on: the cause already carries "raise the delay limit or set Session memory to Auto"; drop the worker's shorter hint so it is said once.
+      text = `${view.cause.includes('(Session memory is Always on') ? view.cause.replace(': try a longer delay limit (', ' (') : view.cause}. The original mix is playing.`;
   }
   return (
     <motion.div {...fade} className="flex flex-col gap-3.5">
@@ -550,6 +551,7 @@ function SeparateControls({ settings, update, ready, compact, advancedOpen, setA
             <Select id="ml-model" value={settings.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => update({ mlModel })} />
           </div>
           <Collapse show={!!models.model}>{models.model && <ModelRow idPrefix="model" line={models.model} />}</Collapse>
+          <SegmemRow settings={settings} update={update} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="ml-gpu" className="text-[13px] font-bold">GPU</label>
             <Select id="ml-gpu" value={gpuSelected(gpuNames, settings.gpu)} options={gpuOptions(gpuNames)} onValue={(gpu) => update({ gpu })} />
