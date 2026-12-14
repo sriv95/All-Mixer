@@ -3,7 +3,7 @@
 # `--full` = exhaustive `quint verify` (Apalache, needs a JVM): run it only after the user approved it,
 # before a merge to main or a PR.
 # Exit codes: 0 all checks behave as expected, 1 a check differs from its expectation, 2 setup error,
-#             3 timed out (FAILED, not a pass; limit SEGMEM_TIMEOUT seconds, default 50).
+#             3 timed out (FAILED, not a pass; limit SEGMEM_TIMEOUT seconds, default 50 fast, 900 with --full).
 # Each check is `module:invariant:expect`. `fail` = the model must produce a counterexample (the able-to-fail
 # variants).
 set -u
@@ -15,8 +15,9 @@ if [ ! -x "$QUINT" ]; then
   npm i --prefix "$PREFIX" "@informalsystems/quint@$QUINT_VERSION" >/dev/null 2>&1 || { echo "setup: cannot install quint $QUINT_VERSION"; exit 2; }
 fi
 MODE=run
-[ "${1:-}" = "--full" ] && MODE=verify
-exec python3 -I - "$QUINT" "$DIR/segmem-fallback.qnt" "$MODE" "${SEGMEM_TIMEOUT:-50}" <<'PY'
+DEFAULT_TIMEOUT=50
+if [ "${1:-}" = "--full" ]; then MODE=verify; DEFAULT_TIMEOUT=900; fi
+exec python3 -I - "$QUINT" "$DIR/segmem-fallback.qnt" "$MODE" "${SEGMEM_TIMEOUT:-$DEFAULT_TIMEOUT}" <<'PY'
 import os, signal, subprocess, sys, time
 quint, spec, mode, limit = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 CHECKS = [
