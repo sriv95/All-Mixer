@@ -32,6 +32,16 @@ CHECKS = [
     ("nocacheclear", "noStaleCache", "fail", "bug: seek/track change leave the cache filled"),
     ("seekon", "noMemAfterOff", "fail", "bug: seek turns memory back on"),
     ("latethreshold", "noBypassWithMem", "fail", "bug: switch-off threshold above the worklet bypass"),
+    ("fixed", "onNeverOff", "pass", "invariant 7: Always on never reaches memory off (start, late steps) on a memory file"),
+    ("fixed", "offNeverMem", "pass", "invariant 8: Always off or a file without memory never runs a memory-on warm-up"),
+    ("onfallback", "onNeverOff", "fail", "bug: Always on falls back to memory off"),
+    ("onlateoff", "onNeverOff", "fail", "bug: late steps switch memory off in Always on"),
+    ("offmemwarm", "offNeverMem", "fail", "bug: Always off runs a memory-on warm-up"),
+    ("modekeep", "onNeverOff", "fail", "bug: a mode change keeps the running plan"),
+    ("fixed", "neverOnTooSlow", "fail", "witness: Always on too slow while memory off would pass is reachable"),
+    ("fixed", "neverOnMemPlay", "fail", "witness: Always on plays with memory"),
+    ("fixed", "neverOffModePlay", "fail", "witness: Always off plays"),
+    ("fixed", "neverLegacyOnPlay", "fail", "witness: Always on plays a file without memory"),
     ("fixed", "neverPlays", "fail", "witness: play is reachable"),
     ("fixed", "neverTooSlow", "fail", "witness: too slow is reachable"),
     ("fixed", "neverMemPlay", "fail", "witness: play with memory is reachable"),
@@ -50,7 +60,7 @@ signal.signal(signal.SIGINT, die); signal.signal(signal.SIGTERM, die)
 bad = 0
 for mod, inv, expect, why in CHECKS:
     if mode == "run":
-        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", "--max-samples=%d" % (4000 if expect == "pass" else 3000), "--max-steps=14", "--seed=7"]
+        cmd = [quint, "run", spec, f"--main={mod}", f"--invariant={inv}", "--max-samples=%d" % (4000 if expect == "pass" else 12000), "--max-steps=14", "--seed=7"]
     else:
         cmd = [quint, "verify", spec, f"--main={mod}", f"--invariant={inv}", "--max-steps=14"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)

@@ -170,3 +170,28 @@ describe('segmem plan gate follows the ladder (tooSlowOnlyIfOffFails)', () => {
     expect((await planWithLadder(true, false, 760, off, plan)).g).toBeNull();
   });
 });
+
+describe('segmem mode change (modeChange, onNeverOff, offNeverMem)', () => {
+  it('a mode change is a fresh ladder with the new mode: the same device facts end differently', async () => {
+    const results: string[] = [];
+    for (const mode of ['auto', 'on', 'off', 'auto'] as const) {
+      const d = device(false, true); // memory-on fails, memory-off passes
+      results.push(`${mode}:${await runLadder(true, true, d.warm, () => true, mode)}:${d.rungs.join('/')}`);
+    }
+    // Always on: too slow, no memory-off rung. Always off: only the memory-off rung. Back to Auto: the full ladder again.
+    expect(results).toEqual(['auto:off:true/false', 'on:slow:true', 'off:off:false', 'auto:off:true/false']);
+  });
+  it('Always on, a memory file: never off, whatever the device says, at the start or after late steps', async () => {
+    for (const [on, off] of [[true, true], [false, true], [true, false], [false, false]] as const) expect(await runLadder(true, true, device(on, off).warm, () => true, 'on')).not.toBe('off');
+    const g = new LateGate(undefined, undefined, 'on');
+    expect([0, 1000, 2000, 3000].map((t) => g.late(t))).toEqual([false, false, false, false]);
+    expect(g.switchedOff).toBe(false);
+  });
+  it('Always off and a file without memory: the memory-on warm-up never runs', async () => {
+    for (const [file, mode] of [[true, 'off'], [false, 'on'], [false, 'off'], [false, 'auto']] as const) {
+      const d = device(true, true);
+      await runLadder(file, true, d.warm, () => true, mode);
+      expect(d.rungs).toEqual([false]);
+    }
+  });
+});
