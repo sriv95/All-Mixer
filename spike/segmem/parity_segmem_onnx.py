@@ -10,16 +10,16 @@ import numpy as np, onnxruntime as ort, soundfile as sf, torch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import segmem as S, models as M
 
-ap = argparse.ArgumentParser(); ap.add_argument('--model', choices=['deux', 'sw'], required=True); ap.add_argument('--dir'); ap.add_argument('--geom', default='3s'); ap.add_argument('--chunks', type=int, default=8); ap.add_argument('--song', type=int, default=0); ap.add_argument('--out'); ap.add_argument('--dump', help='write x_i.f32 (features) and m_i.f32 (fp32 ONNX masks, chained) + meta.json for web_smoke_segmem.mjs'); a = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--model', choices=['deux', 'sw'], required=True); ap.add_argument('--dir'); ap.add_argument('--ckpt', help='deux candidate: torch reference loads it (pair with --dir of its export); check (2) vs the shipped onnx is then expected nonzero'); ap.add_argument('--geom', default='3s'); ap.add_argument('--chunks', type=int, default=8); ap.add_argument('--song', type=int, default=0); ap.add_argument('--out'); ap.add_argument('--dump', help='write x_i.f32 (features) and m_i.f32 (fp32 ONNX masks, chained) + meta.json for web_smoke_segmem.mjs'); a = ap.parse_args()
 ROOT = S.HERE.parents[1]; d = pathlib.Path(a.dir) if a.dir else ROOT / f'models-out/segmem-{a.model}'
-fr, block, swfr = M.GEOMS[a.geom]; hop = M.HOPS[a.model]; frames = swfr if a.model == 'sw' else fr
+fr, block, swfr = (M.DEUX_GEOMS if a.model == 'deux' else M.GEOMS)[a.geom]; hop = M.HOPS[a.model]; frames = swfr if a.model == 'sw' else fr
 S.set_geometry(hop, frames, block); CH, KEEP, OV = S.CHUNK, S.LC, S.OV; K = CH - block
 sess = lambda p: ort.InferenceSession(str(p), providers=['CPUExecutionProvider'])
 f32, f16 = sess(d / f'{a.model}_segmemkv_fp32.onnx'), sess(d / f'{a.model}_segmemkv_fp16.onnx'); shipped = sess(ROOT / f'models-out/{a.model}.onnx')
 nl = sum(1 for i in f32.get_inputs() if i.name.startswith('cache_k_')); nb = f32.get_inputs()[2].shape[0]
 song = sorted((ROOT / '.cache/musdb18hq/test').iterdir())[a.song]
 mix, _ = sf.read(song / 'mixture.wav', start=44100 * 30, frames=block * a.chunks + K, dtype='float32'); mix = mix.T.copy()
-mm = M.MemModel(a.model, torch.device('cpu')); cap = {}
+mm = M.MemModel(a.model, torch.device('cpu'), a.ckpt); cap = {}
 mm.m.band_split.register_forward_pre_hook(lambda mod, args: cap.__setitem__('x', args[0].detach().clone()))
 if a.model == 'sw': mm.m.mask_estimators.register_forward_hook(lambda mod, args, out: None)  # ModuleList has no forward; per-estimator hooks below
 outs = {}

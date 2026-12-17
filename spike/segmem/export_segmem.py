@@ -122,15 +122,15 @@ def check(*paths):  # onnx.checker on each written model (by path: no 2 GB proto
 
 def load_core(ckpt=None, model='duality'):
     if model != 'duality':
-        assert not ckpt, '--ckpt is for duality only'
-        return load_shipped(model)
+        assert not ckpt or model == 'deux', '--ckpt is for duality and deux only'
+        return load_shipped(model, ckpt)
     core = dt.load('cpu')
     if ckpt:
         import eval_duality as ed; return ed.load_ckpt(core, ckpt)
     return core.eval()
 
 
-def load_shipped(name):  # deux / sw: same load as scripts/export-roformer.py export() (its module-level fp16-safe RMSNorm patch applies on import); returns Core / BsCore from that script
+def load_shipped(name, ckpt_override=None):  # deux / sw: same load as scripts/export-roformer.py export() (its module-level fp16-safe RMSNorm patch applies on import); returns Core / BsCore from that script
     import functools, importlib.util, yaml
     spec = importlib.util.spec_from_file_location('export_roformer', dt.ROOT / 'scripts/export-roformer.py'); er = importlib.util.module_from_spec(spec); spec.loader.exec_module(er)
     ckpt_url, _, config_url, stem = er.MODELS[name]; cache = dt.ROOT / '.cache/models'
@@ -141,6 +141,7 @@ def load_shipped(name):  # deux / sw: same load as scripts/export-roformer.py ex
     else:
         er.mbr.MaskEstimator = functools.partial(er.MaskEstimator, mlp_expansion_factor=cfg['model'].get('mlp_expansion_factor', 4))
         m = er.MelBandRoformer(**cfg['model']); sd = torch.load(ckpt, map_location='cpu', weights_only=False)  # trusted local file
+    if ckpt_override: sys.path.insert(0, str(HERE)); import models as _M; sd = _M.deux_state_dict(ckpt_override)  # candidate deux weights (same layout as the shipped file)
     m.load_state_dict(sd.get('state_dict', sd) if isinstance(sd, dict) else sd, strict=True); m.eval()
     return (er.BsCore(m) if name == 'sw' else er.Core(m, stem)).eval()
 
@@ -169,6 +170,6 @@ def export(core, out, fp16=True, T=167, Lc=145, force=False, model='duality'):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--model', choices=['duality', 'deux', 'sw'], default='duality'); ap.add_argument('--ckpt', help='duality only'); ap.add_argument('--out', help='default models-out/segmem/<run dir name of --ckpt> (duality), models-out/segmem-<model> otherwise'); ap.add_argument('--force', action='store_true', help='overwrite existing outputs'); a = ap.parse_args()
-    out = a.out or str(dt.ROOT / 'models-out' / (f'segmem-{a.model}' if a.model != 'duality' else 'segmem') / ('' if a.model != 'duality' else pathlib.Path(a.ckpt).resolve().parent.name if a.ckpt else 'base'))
+    ap = argparse.ArgumentParser(); ap.add_argument('--model', choices=['duality', 'deux', 'sw'], default='duality'); ap.add_argument('--ckpt', help='duality or deux (candidate torch checkpoint; deux: default out models-out/segmem-deux, give --out to keep the shipped export)'); ap.add_argument('--out', help='default models-out/segmem/<run dir name of --ckpt> (duality), models-out/segmem-<model> otherwise'); ap.add_argument('--force', action='store_true', help='overwrite existing outputs'); a = ap.parse_args()
+    out = a.out or str(dt.ROOT / 'models-out' / (f'segmem-{a.model}' + (f'-{pathlib.Path(a.ckpt).resolve().parent.name}' if a.ckpt else '') if a.model != 'duality' else 'segmem') / ('' if a.model != 'duality' else pathlib.Path(a.ckpt).resolve().parent.name if a.ckpt else 'base'))
     f32, f16 = export(load_core(a.ckpt, a.model), out, force=a.force, model=a.model); print('wrote', f32, f16)

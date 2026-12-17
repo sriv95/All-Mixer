@@ -10,10 +10,18 @@ from einops import rearrange
 import segmem as S
 
 ROOT = S.HERE.parents[1]
-CACHE = ROOT / '.cache/models'
+CACHE = pathlib.Path(__import__('os').environ.get('MODELS_CACHE') or ROOT / '.cache/models')  # MODELS_CACHE: models dir on another machine (the PC)
 SW_STEMS = ['bass', 'drums', 'other', 'vocals', 'guitar', 'piano']  # order of the model's outputs (scripts/export-roformer.py SW_STEMS)
 HOPS = {'duality': 441, 'deux': 441, 'sw': 512}
+# deux = planRof(3 s / 5 s, baseMs 702) from src/ml/rof-plan.ts (bun-run: 166/63488, 276/112000; both memory off and on). The 5s sw tuple is the older 2.45 s plan, kept for sw only.
+DEUX_GEOMS = {'3s': (166, 63488, 143), '5s': (276, 112000, 230)}
 GEOMS = {'3s': (166, 63488, 143), '5s': (267, 108032, 230)}  # (hop-441 frames, block samples, sw frames); sw block 63488 = 124*512, 108032 = 211*512 exactly
+
+
+def deux_state_dict(path):  # candidate deux checkpoint -> MelBandRoformer state dict: plain / {'state_dict'|'model'} / keys prefixed 'm.' (export-roformer Core wrapper)
+    ck = torch.load(path, map_location='cpu', weights_only=False)  # trusted local file
+    sd = next((ck[k] for k in ('state_dict', 'model') if isinstance(ck.get(k), dict)), ck)
+    return {(k[2:] if k.startswith('m.') else k): v for k, v in sd.items()}
 
 
 class Ctx:
@@ -42,13 +50,14 @@ def mem_attn(att, kind, x, cache):  # Attention.forward with keys/values from [c
 
 
 class MemModel:  # one stock model + its time-attention patches; .nl layers, .nout output rows per call (picked stems x 2 channels)
-    def __init__(self, name, dev):
+    def __init__(self, name, dev, ckpt=None):  # ckpt: deux only, candidate weights over the shipped ones
+        assert name == 'deux' or not ckpt, '--ckpt is deux only'
         self.name, self.dev, self.ctx = name, dev, Ctx()
         if name == 'deux':
             import mel_band_roformer as mbr  # vendored, on sys.path via duality_torch (segmem); same load as spike/duality/eval_deux.load (that module imports eval_long/eval_short, absent from the repo)
             cfg = yaml.unsafe_load(open(CACHE / 'deux-config.yaml')); cfg['model']['flash_attn'] = False
             self.m = mbr.MelBandRoformer(**cfg['model']); sd = torch.load(CACHE / 'becruily_deux.ckpt', map_location='cpu', weights_only=False)  # trusted local file
-            self.m.load_state_dict(sd.get('state_dict', sd), strict=True); self.picks, self.kind = [0], 'deux'
+            self.m.load_state_dict(deux_state_dict(ckpt) if ckpt else sd.get('state_dict', sd), strict=True); self.picks, self.kind = [0], 'deux'
         else:
             from audio_separator.separator.uvr_lib_v5.roformer import bs_roformer as bsr
             cfg = yaml.unsafe_load(open(CACHE / 'sw-BS-Rofo-SW-Fixed.yaml')); cfg['model']['flash_attn'] = False
