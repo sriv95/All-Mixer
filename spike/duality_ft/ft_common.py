@@ -10,6 +10,7 @@ import duality_torch as dt
 # All are in MUSDB 'train', none in 'test' (spike/finetune/eval_set.json is the 50 test songs). --holdout keeps them out of the sampler; pick_snapshot.py scores whole songs.
 VALID14 = ('Actions - One Minute Smile', 'Clara Berry And Wooldog - Waltz For My Victims', 'Johnny Lokke - Promises & Lies', 'Patrick Talbot - A Reason To Leave', 'Triviul - Angelsaint', 'Alexander Ross - Goodbye Bolero', 'Fergessen - Nos Palpitants',
            'Leaf - Summerghost', 'Skelpolu - Human Mistakes', 'Young Griffo - Pennies', 'ANiMAL - Rockshow', 'James May - On The Line', 'Meaxic - Take A Step', 'Traffic Experiment - Sirens')
+assert len(VALID14) == 14 and len(set(VALID14)) == 14, f'VALID14 must be 14 unique songs, got {len(VALID14)}'  # a missing comma merges two names
 
 
 def deux_dir():  # same lookup as spike/finetune/make_targets.py MODELS (main checkout's .cache/models, found through the git common dir so worktrees work), then this tree's own
