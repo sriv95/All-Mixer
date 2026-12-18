@@ -43,8 +43,8 @@ def compare(base, cand, outdir, geoms):  # per-cell paired summary files, then t
         for c in CELLS:
             k = f'{c}{g}'; names = sorted(n for n in cand['per_song'] if k in cand['per_song'][n] and k in base['per_song'].get(n, {}) and np.isfinite([cand['per_song'][n][k], base['per_song'][n][k]]).all())
             assert names, f'no common songs for {k}'
-            files[k] = outdir / f'{k}.json'
-            json.dump(dict(cell=k, summary=E.summ([base['per_song'][n][k] for n in names], [cand['per_song'][n][k] for n in names]), songs=names), open(files[k], 'w'), indent=1)
+            files[f'{c}{g[:-1]}'] = outdir / f'{k}.json'  # verdict keys on3 on5 off3 off5; per-song keys and file names keep the s suffix
+            json.dump(dict(cell=k, summary=E.summ([base['per_song'][n][k] for n in names], [cand['per_song'][n][k] for n in names]), songs=names), open(outdir / f'{k}.json', 'w'), indent=1)
     return files
 
 
