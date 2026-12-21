@@ -1,6 +1,9 @@
 """Teacher vocal targets: becruily deux, long mode (13 s chunks, num_overlap 2, Hamming OLA as in spike/duality/eval_deux.py long_fn).
   .venv/bin/python spike/finetune/make_targets.py LIST OUT [--model CKPT] [--config YAML] [--device auto|cuda|mps|cpu]
   .venv/bin/python spike/finetune/make_targets.py --selftest
+  .venv/bin/python spike/finetune/make_targets.py --sw --musdb <MUSDB train dir> OUT [--holdout] [--device ..] [--limit N]   (sw: with --musdb the one positional is OUT)
+sw mode: the 6-stem sw model (spike/duality_ft/ft_common.load_core 'sw'), long mode chunk 588800 (sw.yaml chunk_size), num_overlap 2, same Hamming OLA as deux.
+  Writes OUT/<song>/mixture.flac + <stem>_teacher.flac for bass, drums, other, vocals, guitar, piano. Songs = every MUSDB train song (minus ft_common.VALID14 with --holdout); a dir named test is refused.
 LIST: TSV with header-less rows `id<TAB>path` (a line with no tab = bare path, id = file stem). '#' lines skipped.
 OUT/<id>/mixture.flac + vocals_teacher.flac (44.1 kHz stereo, 24-bit, same length) and OUT/targets.tsv (id, seconds, src_path).
 Resumable (skips ids in targets.tsv with both files); files written tmp-then-rename. Decode: soundfile, else ffmpeg (also for non-44.1k/mono).
@@ -52,6 +55,53 @@ def demix(m, mix, dev):  # [2, n] -> vocals [2, n]
     return (res / cnt.clamp(min=1e-10)).numpy()
 
 
+SW_CHUNK = 588800  # sw.yaml chunk_size (13.35 s)
+SW_STEMS = ('bass', 'drums', 'other', 'vocals', 'guitar', 'piano')  # = ft_common.SW_STEMS (asserted in sw mode)
+
+
+def demix_sw(m, mix, dev, chunk=SW_CHUNK):  # [2, n] -> [6, 2, n] (stem order of SW_STEMS); same chunking and Hamming OLA as demix
+    step = chunk // 2; win = torch.hamming_window(chunk); x = torch.from_numpy(mix); n = x.shape[1]
+    res, cnt = torch.zeros(len(SW_STEMS), 2, n), torch.zeros(2, n)
+    with torch.no_grad():
+        for i in range(0, n, step):
+            if i + chunk > n: s, Ln = (n - chunk, chunk) if n >= chunk else (0, n)
+            else: s, Ln = i, chunk
+            part = x[:, s:s + Ln]
+            if Ln < chunk: part = torch.nn.functional.pad(part, (0, chunk - Ln))
+            y = m(part[None].to(dev))[0][:, :, :Ln].float().cpu()
+            res[:, :, s:s + Ln] += y * win[:Ln]; cnt[:, s:s + Ln] += win[:Ln]
+            if s + Ln >= n: break
+    return (res / cnt.clamp(min=1e-10)).numpy()
+
+
+def run_sw(items, out, m, dev):  # same resume/atomic scheme as run, 6 stem files per song
+    out.mkdir(parents=True, exist_ok=True); tsv = out / 'targets.tsv'
+    done = {l.split('\t')[0] for l in tsv.read_text().splitlines()[1:]} if tsv.exists() else set()
+    if not tsv.exists(): tsv.write_text('id\tseconds\tsrc_path\n')
+    comp = audio = 0.0
+    for id_, p in items:
+        d = out / id_
+        if id_ in done and (d / 'mixture.flac').exists() and all((d / f'{k}_teacher.flac').exists() for k in SW_STEMS): print('skip', id_); continue
+        d.mkdir(exist_ok=True); mix = decode(p); t = time.time(); est = demix_sw(m, mix, dev)
+        if dev == 'mps': torch.mps.synchronize()
+        comp += time.time() - t; audio += mix.shape[1] / SR
+        write(d / 'mixture.flac', mix)
+        for k, a in zip(SW_STEMS, est): write(d / f'{k}_teacher.flac', a)
+        with open(tsv, 'a') as f: f.write(f'{id_}\t{mix.shape[1] / SR:.3f}\t{p}\n')
+        print('done', id_, f'{mix.shape[1] / SR:.1f}s', flush=True)
+    return comp, audio
+
+
+def musdb_items(musdb, holdout):  # [(song, mixture.wav)] of MUSDB train, minus VALID14 with holdout; the test split is refused
+    md = pathlib.Path(musdb).resolve(); assert md.name != 'test' and '/test/' not in str(md) + '/', 'MUSDB test songs are never used for training'
+    if holdout:
+        sys.path.insert(0, str(HERE.parent / 'duality_ft')); import ft_common as fc; skip = set(fc.VALID14)
+    else: skip = set()
+    items = [(p.name, p / 'mixture.wav') for p in sorted(md.iterdir()) if p.is_dir() and p.name not in skip and (p / 'mixture.wav').exists()]
+    assert items, f'no MUSDB songs in {md}'
+    return items
+
+
 def write(path, a):  # atomic: tmp then rename
     tmp = path.with_name('.tmp.' + path.name)
     sf.write(tmp, a.T, SR, format='FLAC', subtype='PCM_24'); os.replace(tmp, path)
@@ -93,9 +143,19 @@ def selftest(args, dev, m):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('list', nargs='?'); ap.add_argument('out', nargs='?'); ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--sw', action='store_true', help='6-stem sw teacher, long mode (needs --musdb)'); ap.add_argument('--musdb'); ap.add_argument('--holdout', action='store_true'); ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--model', default=str(MODELS / 'becruily_deux.ckpt')); ap.add_argument('--config', default=str(MODELS / 'deux-config.yaml'))
     ap.add_argument('--device', default='auto', choices=['auto', 'cuda', 'mps', 'cpu']); a = ap.parse_args()
-    dev = pick(a.device); m = load(a.model, a.config, dev)
+    dev = pick(a.device)
+    if a.sw:
+        if not a.musdb: ap.error('--sw needs --musdb')
+        out = a.out or a.list
+        if not out: ap.error('OUT required')
+        items = musdb_items(a.musdb, a.holdout)[:a.limit or None]
+        sys.path.insert(0, str(HERE.parent / 'duality_ft')); import ft_common as fc
+        assert tuple(fc.SW_STEMS) == SW_STEMS; core = fc.load_core('sw', torch.device(dev)); core.eval()
+        c, au = run_sw(items, pathlib.Path(out), core.m, dev); print(f'compute {c:.0f}s for {au:.0f}s audio'); sys.exit(0)
+    m = load(a.model, a.config, dev)
     if a.selftest: selftest(a, dev, m); sys.exit(0)
     if not (a.list and a.out): ap.error('list and out required')
     items = []

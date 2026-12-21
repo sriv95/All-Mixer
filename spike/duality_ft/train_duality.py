@@ -19,7 +19,7 @@ import duality_torch as dt
 import eval_duality as ed
 import ft_common as fc
 from train_kara2_r2 import distill_loss, per_sample_loss, ROOT_MUSDB
-from teacher_data import TeacherCrops
+from teacher_data import TeacherCrops, SwCrops
 
 SR = 44100
 # deux crop sizes = the frame counts the app plans (src/ml/rof-plan.ts planRof, HOP 441, MARGIN 1.3, OVERLAP 8832, deux delay range 3-10 s). 112 = BASE_FRAMES (2 s default geometry);
@@ -70,7 +70,7 @@ def run(a):
         c = torch.load(out / 'last.pt', map_location=dev, weights_only=False); core.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best, el0 = c['step'], c['best_sdr'], c.get('elapsed', 0)
     frames = [int(x) for x in a.frames.split(',')] if a.frames else fc.SW_APP_FRAMES if a.model == 'sw' else APP_FRAMES if a.model == 'deux' else [ed.FR, ed.FR]
     if len(frames) == 2 and a.frames: frames = frames * 2  # TeacherCrops reads a 2-list as a (min, max) range; repeating it makes it a 4-list pick with equal probability
-    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, frames, fc.SW_HOP if a.model == 'sw' else ed.HOP, 2048, a.seed, exclude=fc.VALID14 if a.holdout else ())
+    ds = SwCrops(a.teacher_dir, a.musdb, a.bs, frames, fc.SW_HOP, a.seed, exclude=fc.VALID14 if a.holdout else ()) if a.model == 'sw' else TeacherCrops(a.teacher_dir, a.musdb, a.bs, frames, ed.HOP, 2048, a.seed, exclude=fc.VALID14 if a.holdout else ())
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(ds, range(step * a.accum, (a.steps or 1 << 28) * a.accum)), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None)
     items = []
     if a.eval_clips:

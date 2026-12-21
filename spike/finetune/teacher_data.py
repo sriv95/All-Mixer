@@ -73,3 +73,47 @@ class TeacherCrops(torch.utils.data.Dataset):
             tm.append(float(it['teacher'] is not None)); rm.append(float(it['real'] is not None))
         c = lambda x: torch.from_numpy(np.ascontiguousarray(np.stack(x)))
         return c(M), c(Tt), c(R), torch.tensor(tm), torch.tensor(rm), T
+
+
+SW_STEMS = ('bass', 'drums', 'other', 'vocals', 'guitar', 'piano')  # = ft_common.SW_STEMS (test_sw_teacher.py asserts it)
+
+
+class SwCrops(torch.utils.data.Dataset):
+    """sw 6-stem teacher crops. ds[i] -> (mix[B,2,n], tea[B,6,2,n], real[B,4,2,n], tmask[B], rmask[B], T), n = (T-1)*hop, T picked from `frames` (list, optional `weights`).
+    teacher_dir: <dir>/targets.tsv (id, seconds, src_path) + <id>/mixture.flac + <stem>_teacher.flac for the 6 SW_STEMS (make_targets.py --sw).
+    musdb_dir (MUSDB18-HQ train): real bass, drums, other, vocals (first 4 SW_STEMS) of song <id>; rmask 0 and zeros when absent. Same +-6 dB gain and 50% channel swap on mix, teacher and real.
+    exclude = song folder names kept out (hold-out); MUSDB 'test' is refused."""
+    def __init__(self, teacher_dir, musdb_dir=None, bs=2, frames=(143, 230), hop=512, seed=0, exclude=(), weights=None):
+        self.bs, self.frames, self.hop, self.seed = bs, list(frames), hop, seed
+        self.weights = None if weights is None else np.asarray(weights, float) / np.sum(weights)
+        exclude = set(exclude); md = pathlib.Path(musdb_dir) if musdb_dir else None
+        assert md is None or md.name != 'test', 'MUSDB test songs are never used for training'
+        self.items = []
+        for td in map(pathlib.Path, [teacher_dir] if isinstance(teacher_dir, (str, pathlib.PurePath)) else list(teacher_dir)):
+            for line in open(td / 'targets.tsv'):
+                f = line.rstrip('\n').split('\t')
+                if len(f) < 3 or f[0] == 'id': continue
+                id_, src = f[0], f[2]; assert '/test/' not in src.replace('\\', '/'), f'test song in teacher targets: {src}'
+                if id_ in exclude: continue
+                d = td / id_; tea = [d / f'{k}_teacher.flac' for k in SW_STEMS]
+                if not (d / 'mixture.flac').exists() or not all(t.exists() for t in tea): continue
+                real = [md / id_ / f'{k}.wav' for k in SW_STEMS[:4]] if md else None
+                if real and not all(r.exists() for r in real): real = None
+                self.items.append(dict(mix=d / 'mixture.flac', teacher=tea, real=real, len=sf.info(d / 'mixture.flac').frames))
+        assert self.items, 'no usable sw teacher items'
+
+    def __len__(self): return 1 << 30
+
+    def __getitem__(self, i):
+        rng = np.random.default_rng((self.seed, i))
+        T = int(rng.choice(self.frames, p=self.weights)); n = (T - 1) * self.hop
+        M, Tt, R, rm = [], [], [], []
+        for _ in range(self.bs):
+            it = self.items[int(rng.integers(len(self.items)))]; st = int(rng.integers(max(1, it['len'] - n)))
+            m = _read(it['mix'], st, n); t = np.stack([_read(p, st, n) for p in it['teacher']])
+            r = np.stack([_read(p, st, n) for p in it['real']]) if it['real'] else np.zeros((4, 2, n), np.float32)
+            g = 10 ** (rng.uniform(-6, 6) / 20); sw = rng.random() < 0.5
+            M.append((m[::-1] if sw else m) * g); Tt.append((t[:, ::-1] if sw else t) * g); R.append((r[:, ::-1] if sw else r) * g)
+            rm.append(float(it['real'] is not None))
+        c = lambda x: torch.from_numpy(np.ascontiguousarray(np.stack(x)).astype(np.float32))
+        return c(M), c(Tt), c(R), torch.ones(self.bs), torch.tensor(rm), T
