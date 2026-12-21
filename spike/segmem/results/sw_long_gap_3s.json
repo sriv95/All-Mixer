@@ -1,0 +1,400 @@
+{
+ "mode": "3s",
+ "device": "mps",
+ "model": "sw",
+ "memory": "off",
+ "per_song": {
+  "AM Contra - Heart Peripheral": {
+   "vocals": 13.42435359954834,
+   "drums": 11.261117935180664,
+   "bass": 0.21060866117477417,
+   "instrumental": 17.755081176757812,
+   "nonfinite": 0,
+   "wall_s": 26.285264015197754
+  },
+  "Al James - Schoolboy Facination": {
+   "vocals": 9.598355293273926,
+   "drums": 7.177351951599121,
+   "bass": 8.95076847076416,
+   "instrumental": 11.502931594848633,
+   "nonfinite": 0,
+   "wall_s": 25.089514017105103
+  },
+  "Angels In Amplifiers - I'm Alright": {
+   "vocals": 13.590763092041016,
+   "drums": 8.426614761352539,
+   "bass": 9.832061767578125,
+   "instrumental": 15.988592147827148,
+   "nonfinite": 0,
+   "wall_s": 25.734858751296997
+  },
+  "Arise - Run Run Run": {
+   "vocals": 15.934847831726074,
+   "drums": 4.353925704956055,
+   "bass": 1.0308128595352173,
+   "instrumental": 23.39280128479004,
+   "nonfinite": 0,
+   "wall_s": 26.258373022079468
+  },
+  "BKS - Bulldozer": {
+   "vocals": 16.78265380859375,
+   "drums": 16.06071662902832,
+   "bass": 13.908080101013184,
+   "instrumental": 21.072872161865234,
+   "nonfinite": 0,
+   "wall_s": 25.669158935546875
+  },
+  "BKS - Too Much": {
+   "vocals": 14.789194107055664,
+   "drums": 10.541828155517578,
+   "bass": 12.814168930053711,
+   "instrumental": 17.345741271972656,
+   "nonfinite": 0,
+   "wall_s": 27.78597402572632
+  },
+  "Ben Carrigan - We'll Talk About It All Tonight": {
+   "vocals": 10.04340934753418,
+   "drums": 9.84256362915039,
+   "bass": 12.38751220703125,
+   "instrumental": 17.305845260620117,
+   "nonfinite": 0,
+   "wall_s": 25.923500061035156
+  },
+  "Bobby Nobody - Stitch Up": {
+   "vocals": 13.492140769958496,
+   "drums": 8.912001609802246,
+   "bass": 9.950254440307617,
+   "instrumental": 16.98358726501465,
+   "nonfinite": 0,
+   "wall_s": 25.693167209625244
+  },
+  "Buitraker - Revo X": {
+   "vocals": 11.672309875488281,
+   "drums": 18.44690704345703,
+   "bass": 13.496261596679688,
+   "instrumental": 26.260976791381836,
+   "nonfinite": 0,
+   "wall_s": 24.155067920684814
+  },
+  "Carlos Gonzalez - A Place For Us": {
+   "vocals": 12.988134384155273,
+   "drums": 11.211809158325195,
+   "bass": 10.025304794311523,
+   "instrumental": 15.255326271057129,
+   "nonfinite": 0,
+   "wall_s": 24.00378918647766
+  },
+  "Cristina Vane - So Easy": {
+   "vocals": 20.213916778564453,
+   "drums": 16.485767364501953,
+   "bass": 9.450292587280273,
+   "instrumental": 25.035263061523438,
+   "nonfinite": 0,
+   "wall_s": 24.679481029510498
+  },
+  "Detsky Sad - Walkie Talkie": {
+   "vocals": 9.475362777709961,
+   "drums": 10.186771392822266,
+   "bass": 5.3974175453186035,
+   "instrumental": 14.932900428771973,
+   "nonfinite": 0,
+   "wall_s": 24.85188889503479
+  },
+  "Enda Reilly - Cur An Long Ag Seol": {
+   "vocals": 17.329105377197266,
+   "drums": 15.790515899658203,
+   "bass": 13.390668869018555,
+   "instrumental": 20.262210845947266,
+   "nonfinite": 0,
+   "wall_s": 24.802520990371704
+  },
+  "Forkupines - Semantics": {
+   "vocals": 12.208080291748047,
+   "drums": 11.319160461425781,
+   "bass": 2.6423048973083496,
+   "instrumental": 20.18709945678711,
+   "nonfinite": 0,
+   "wall_s": 24.898555040359497
+  },
+  "Georgia Wonder - Siren": {
+   "vocals": 11.709561347961426,
+   "drums": 11.972962379455566,
+   "bass": 12.139159202575684,
+   "instrumental": 18.129169464111328,
+   "nonfinite": 0,
+   "wall_s": 24.887392044067383
+  },
+  "Girls Under Glass - We Feel Alright": {
+   "vocals": 10.079751968383789,
+   "drums": 10.234746932983398,
+   "bass": 5.239241123199463,
+   "instrumental": 26.361791610717773,
+   "nonfinite": 0,
+   "wall_s": 24.903690099716187
+  },
+  "Hollow Ground - Ill Fate": {
+   "vocals": 7.958898067474365,
+   "drums": 6.945004463195801,
+   "bass": 0.45701685547828674,
+   "instrumental": 18.230121612548828,
+   "nonfinite": 0,
+   "wall_s": 24.978617906570435
+  },
+  "James Elder & Mark M Thompson - The English Actor": {
+   "vocals": 11.50140380859375,
+   "drums": 14.266623497009277,
+   "bass": 1.339877963066101,
+   "instrumental": 10.541172981262207,
+   "nonfinite": 0,
+   "wall_s": 25.01729989051819
+  },
+  "Juliet's Rescue - Heartbeats": {
+   "vocals": 13.076605796813965,
+   "drums": 19.914600372314453,
+   "bass": 2.879939079284668,
+   "instrumental": 19.854469299316406,
+   "nonfinite": 0,
+   "wall_s": 24.969161987304688
+  },
+  "Little Chicago's Finest - My Own": {
+   "vocals": 17.32854461669922,
+   "drums": 21.354093551635742,
+   "bass": 18.597885131835938,
+   "instrumental": 24.886682510375977,
+   "nonfinite": 0,
+   "wall_s": 25.03465723991394
+  },
+  "Louis Cressy Band - Good Time": {
+   "vocals": 13.69792366027832,
+   "drums": 12.076171875,
+   "bass": 10.891883850097656,
+   "instrumental": 20.246952056884766,
+   "nonfinite": 0,
+   "wall_s": 24.97430396080017
+  },
+  "Lyndsey Ollard - Catching Up": {
+   "vocals": 19.049373626708984,
+   "drums": 1.939374327659607,
+   "bass": 4.910943508148193,
+   "instrumental": 14.36318302154541,
+   "nonfinite": 0,
+   "wall_s": 25.025398015975952
+  },
+  "M.E.R.C. Music - Knockout": {
+   "vocals": 12.714158058166504,
+   "drums": 10.919466972351074,
+   "bass": 8.714903831481934,
+   "instrumental": 14.248756408691406,
+   "nonfinite": 0,
+   "wall_s": 24.974241018295288
+  },
+  "Moosmusic - Big Dummy Shake": {
+   "vocals": 13.624262809753418,
+   "drums": 10.526773452758789,
+   "bass": 8.50141429901123,
+   "instrumental": 18.598636627197266,
+   "nonfinite": 0,
+   "wall_s": 25.007884979248047
+  },
+  "Motor Tapes - Shore": {
+   "vocals": 15.596314430236816,
+   "drums": 9.509405136108398,
+   "bass": 13.164644241333008,
+   "instrumental": 17.893062591552734,
+   "nonfinite": 0,
+   "wall_s": 25.011085033416748
+  },
+  "Mu - Too Bright": {
+   "vocals": 17.59137535095215,
+   "drums": 18.27301788330078,
+   "bass": 9.359947204589844,
+   "instrumental": 21.551422119140625,
+   "nonfinite": 0,
+   "wall_s": 24.949692010879517
+  },
+  "Nerve 9 - Pray For The Rain": {
+   "vocals": 9.938587188720703,
+   "drums": 15.547452926635742,
+   "bass": 9.751338958740234,
+   "instrumental": 10.870261192321777,
+   "nonfinite": 0,
+   "wall_s": 24.931843042373657
+  },
+  "PR - Happy Daze": {
+   "vocals": 4.095308303833008,
+   "drums": 7.198860168457031,
+   "bass": 4.504134994931519e-05,
+   "instrumental": 30.533435821533203,
+   "nonfinite": 0,
+   "wall_s": 24.91757106781006
+  },
+  "PR - Oh No": {
+   "vocals": 3.155520439147949,
+   "drums": 6.536253929138184,
+   "bass": 2.0137457847595215,
+   "instrumental": 19.862075805664062,
+   "nonfinite": 0,
+   "wall_s": 24.937585830688477
+  },
+  "Punkdisco - Oral Hygiene": {
+   "vocals": 13.303215026855469,
+   "drums": 5.017809867858887,
+   "bass": 4.557531356811523,
+   "instrumental": 24.874267578125,
+   "nonfinite": 0,
+   "wall_s": 24.899553775787354
+  },
+  "Raft Monk - Tiring": {
+   "vocals": 6.703434944152832,
+   "drums": 8.611658096313477,
+   "bass": 8.485753059387207,
+   "instrumental": 13.428560256958008,
+   "nonfinite": 0,
+   "wall_s": 24.86406421661377
+  },
+  "Sambasevam Shanmugam - Kaathaadi": {
+   "vocals": 15.604839324951172,
+   "drums": 5.822257041931152,
+   "bass": 11.10846996307373,
+   "instrumental": 18.340944290161133,
+   "nonfinite": 0,
+   "wall_s": 24.92314624786377
+  },
+  "Secretariat - Borderline": {
+   "vocals": 9.007806777954102,
+   "drums": 6.295531272888184,
+   "bass": 5.464044570922852,
+   "instrumental": 14.356389045715332,
+   "nonfinite": 0,
+   "wall_s": 24.941025018692017
+  },
+  "Secretariat - Over The Top": {
+   "vocals": 10.453853607177734,
+   "drums": 8.519550323486328,
+   "bass": 11.757006645202637,
+   "instrumental": 17.22435188293457,
+   "nonfinite": 0,
+   "wall_s": 24.889549016952515
+  },
+  "Side Effects Project - Sing With Me": {
+   "vocals": 13.670904159545898,
+   "drums": 14.993141174316406,
+   "bass": 12.73127555847168,
+   "instrumental": 15.476179122924805,
+   "nonfinite": 0,
+   "wall_s": 24.90359902381897
+  },
+  "Signe Jakobsen - What Have You Done To Me": {
+   "vocals": 13.728229522705078,
+   "drums": 6.815270900726318,
+   "bass": 6.095190525054932,
+   "instrumental": 16.758691787719727,
+   "nonfinite": 0,
+   "wall_s": 24.90724015235901
+  },
+  "Speak Softly - Broken Man": {
+   "vocals": 9.606950759887695,
+   "drums": 13.579272270202637,
+   "bass": 19.583528518676758,
+   "instrumental": 19.668256759643555,
+   "nonfinite": 0,
+   "wall_s": 25.519665718078613
+  },
+  "Speak Softly - Like Horses": {
+   "vocals": 9.439530372619629,
+   "drums": 9.556148529052734,
+   "bass": -Infinity,
+   "instrumental": 11.47087574005127,
+   "nonfinite": 0,
+   "wall_s": 25.22547698020935
+  },
+  "The Doppler Shift - Atrophy": {
+   "vocals": 14.560684204101562,
+   "drums": 15.662206649780273,
+   "bass": 8.087869644165039,
+   "instrumental": 22.35133934020996,
+   "nonfinite": 0,
+   "wall_s": 25.245081663131714
+  },
+  "The Easton Ellises (Baumi) - SDRNR": {
+   "vocals": 11.914628982543945,
+   "drums": 11.212944030761719,
+   "bass": 4.244826793670654,
+   "instrumental": 17.83519744873047,
+   "nonfinite": 0,
+   "wall_s": 25.241740942001343
+  },
+  "The Easton Ellises - Falcon 69": {
+   "vocals": 7.0611467361450195,
+   "drums": 11.003763198852539,
+   "bass": 9.3262300491333,
+   "instrumental": 12.944560050964355,
+   "nonfinite": 0,
+   "wall_s": 25.21527671813965
+  },
+  "The Long Wait - Dark Horses": {
+   "vocals": 10.426107406616211,
+   "drums": 9.748517990112305,
+   "bass": 8.307820320129395,
+   "instrumental": 18.688003540039062,
+   "nonfinite": 0,
+   "wall_s": 25.24467706680298
+  },
+  "The Mountaineering Club - Mallory": {
+   "vocals": 15.433280944824219,
+   "drums": 17.855897903442383,
+   "bass": 10.901598930358887,
+   "instrumental": 21.40774917602539,
+   "nonfinite": 0,
+   "wall_s": 25.190850019454956
+  },
+  "The Sunshine Garcia Band - For I Am The Moon": {
+   "vocals": 15.03709602355957,
+   "drums": 9.318957328796387,
+   "bass": 8.799717903137207,
+   "instrumental": 19.365989685058594,
+   "nonfinite": 0,
+   "wall_s": 25.2067449092865
+  },
+  "Timboz - Pony": {
+   "vocals": 4.56614875793457,
+   "drums": 5.545378684997559,
+   "bass": 4.028285026550293,
+   "instrumental": 15.882081985473633,
+   "nonfinite": 0,
+   "wall_s": 25.139689922332764
+  },
+  "Tom McKenzie - Directions": {
+   "vocals": 20.71415138244629,
+   "drums": 19.847118377685547,
+   "bass": -Infinity,
+   "instrumental": 25.001371383666992,
+   "nonfinite": 0,
+   "wall_s": 25.1828830242157
+  },
+  "Triviul feat. The Fiend - Widow": {
+   "vocals": 11.943659782409668,
+   "drums": 8.050250053405762,
+   "bass": 15.678947448730469,
+   "instrumental": 13.717765808105469,
+   "nonfinite": 0,
+   "wall_s": 25.18849802017212
+  },
+  "We Fell From The Sky - Not You": {
+   "vocals": 8.764606475830078,
+   "drums": 11.397866249084473,
+   "bass": 4.52132511138916,
+   "instrumental": 15.646541595458984,
+   "nonfinite": 0,
+   "wall_s": 25.180886030197144
+  },
+  "Zeno - Signs": {
+   "vocals": 12.299991607666016,
+   "drums": 12.666024208068848,
+   "bass": 4.88847541809082,
+   "instrumental": 18.600452423095703,
+   "nonfinite": 0,
+   "wall_s": 25.18463110923767
+  }
+ }
+}

@@ -621,3 +621,19 @@ Web and torch agree per song within about 0.1 dB, except a few off-runs (e.g. sw
 Time per pass (14 songs, song 0 scored earlier): deux off 7.1 min, deux on 8.0, sw off 7.4, sw on 8.0. Median wall per song: deux 29.3 s off, 33.0 s on; sw 27.0 s off, 29.7 s on.
 
 Run (repo root, scratch dir `$SD`): `.venv/bin/python -I spike/segmem/web_sdr.py run --model deux|sw --mem off|on --out $SD`, then `web_sdr.py summary --model deux|sw --out $SD --torch spike/segmem/results/<m>_app_3s.json`.
+
+## sw long vs short chunk gap (memory off)
+
+Device mps (this Mac, 8 GB), base commit 94baecd, 49 MUSDB test songs. Skelpolu - Resurrection skipped (silent vocal reference, `eval_sw_long.py:51`). Bass n=47 (Speak Softly - Like Horses has bass -inf in long mode).
+Geometry: 3 s 143 frames / 63488 samples, 5 s 230 frames / 108032, long chunk 588800, step 294400, Hamming OLA. Long mode uses `chunk_attend` (batch sliced by 8 for mps memory): same math, not bit-identical.
+
+| stem | mean dB: long / 3 s / 5 s | long minus 3 s | long minus 5 s |
+|---|---|---|---|
+| instrumental | 20.137 / 18.418 / 18.902 | +1.719 [+1.447, +1.990], W/L 48/1 | +1.235 [+1.035, +1.452], 49/0 |
+| vocals | 14.104 / 12.386 / 12.869 | +1.719 [+1.447, +1.990], 48/1 | +1.235 [+1.035, +1.452], 49/0 |
+| drums | 14.111 / 11.199 / 12.152 | +2.912 [+2.512, +3.334], 48/1 | +1.959 [+1.671, +2.262], 48/1 |
+| bass (n=47) | 11.637 / 8.298 / 9.535 | +3.339 [+2.782, +3.935], 45/2 | +2.103 [+1.754, +2.484], 47/0 |
+
+Delta: mean dB, paired bootstrap 95% CI in brackets (10k, seed 0), W/L = songs won/lost.
+GO rule (long-3s instrumental >= +0.5 dB and CI lower > 0) passes: GO. Deux long-short gap for comparison: +2.626.
+Wall, one run each: 3 s ~1232 s, 5 s 1224 s, long 4714 s. The 3 s run shared the GPU with other smoke tests, so times are indicative only.
