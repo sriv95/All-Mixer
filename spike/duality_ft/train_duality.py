@@ -18,21 +18,28 @@ sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / 'finetune'))
 import duality_torch as dt
 import eval_duality as ed
 import ft_common as fc
-from train_kara2_r2 import distill_loss, ROOT_MUSDB
+from train_kara2_r2 import distill_loss, per_sample_loss, ROOT_MUSDB
 from teacher_data import TeacherCrops
 
 SR = 44100
 # deux crop sizes = the frame counts the app plans (src/ml/rof-plan.ts planRof, HOP 441, MARGIN 1.3, OVERLAP 8832, deux delay range 3-10 s). 112 = BASE_FRAMES (2 s default geometry);
 # 166 / 276 = planRof(3 s / 5 s, baseMs 702) = the M1 plans (bun-run; spike/segmem/models.py DEUX_GEOMS); 206 / 343 = planRof(3 s / 5 s, baseMs 400), baseMs 400 = the fast-GPU value used by src/ml/rof-plan.test.ts:58.
 APP_FRAMES = [112, 166, 206, 276, 343]
+SW_STEPS = 5400  # sw default --steps: deux's optimizer-step count (user pick). deux ran 4.5 h at ~3.01 s/step (1144 steps in 3448 s, progress/All-Mixer/deux-short-ft.md:260) = ~5380; its final step count is not recorded (snapshots seen up to snap_2699), so 5400 is that estimate rounded
+
+
+def sw_distill_loss(est, tea, real, tm, rm, w_real=0.25):  # est/tea [B,6,2,n]: teacher on all 6 stems; real (MUSDB) only on the first fc.SW_REAL_STEMS (bass, drums, other, vocals), same form as distill_loss
+    assert est.shape[1] == len(fc.SW_STEMS) and tea.shape == est.shape, f'sw needs 6-stem teacher targets [B,6,2,n], got est {tuple(est.shape)} teacher {tuple(tea.shape)}'
+    k = fc.SW_REAL_STEMS
+    return (per_sample_loss(est, tea) * tm + w_real * per_sample_loss(est[:, :k], real[:, :k]) * rm).mean()
 
 
 def train_step(core, batch, dev, accum, amp):
     mix, tea, real, tm, rm, T = batch
-    mix = mix.to(dev); x, st = dt.core_features(core, mix)
+    mix = mix.to(dev); sw = isinstance(core, fc.SwCore); x, st = (fc.sw_features if sw else dt.core_features)(core, mix)
     with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp): masks = core(x)
-    est = dt.apply_masks(core, st, masks.float())
-    loss = distill_loss(est, tea.to(dev), real.to(dev), tm.to(dev), rm.to(dev))
+    est = (fc.sw_apply_masks if sw else dt.apply_masks)(core, st, masks.float())
+    loss = (sw_distill_loss if sw else distill_loss)(est, tea.to(dev), real.to(dev), tm.to(dev), rm.to(dev))
     (loss / accum).backward()
     return loss.detach()
 
@@ -51,6 +58,7 @@ def eval_sdr(core, items, dev, amp):
 def run(a):
     dev = torch.device(('cuda' if torch.cuda.is_available() else 'cpu') if a.device == 'auto' else a.device); amp = dev.type == 'cuda' or os.environ.get('DUALITY_AMP') == '1'  # env: force bf16 autocast on CPU for selftests
     torch.manual_seed(a.seed)
+    assert a.model != 'sw' or not a.eval_clips, 'sw: in-training eval (ed.stream) is vocals-only for Duality/deux; pass --eval-clips 0 and pick with the sw pick script'
     core = fc.load_core(a.model, dev, a.models_dir)
     if a.init: ed.load_ckpt(core, a.init)
     if a.grad_ckpt:
@@ -60,9 +68,9 @@ def run(a):
     out = pathlib.Path(a.out or dt.ROOT / '.cache/finetune/dual'); out.mkdir(parents=True, exist_ok=True); step, best, el0 = 0, -float('inf'), 0
     if a.resume:
         c = torch.load(out / 'last.pt', map_location=dev, weights_only=False); core.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best, el0 = c['step'], c['best_sdr'], c.get('elapsed', 0)
-    frames = [int(x) for x in a.frames.split(',')] if a.frames else APP_FRAMES if a.model == 'deux' else [ed.FR, ed.FR]
+    frames = [int(x) for x in a.frames.split(',')] if a.frames else fc.SW_APP_FRAMES if a.model == 'sw' else APP_FRAMES if a.model == 'deux' else [ed.FR, ed.FR]
     if len(frames) == 2 and a.frames: frames = frames * 2  # TeacherCrops reads a 2-list as a (min, max) range; repeating it makes it a 4-list pick with equal probability
-    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, frames, ed.HOP, 2048, a.seed, exclude=fc.VALID14 if a.holdout else ())
+    ds = TeacherCrops(a.teacher_dir, a.musdb, a.bs, frames, fc.SW_HOP if a.model == 'sw' else ed.HOP, 2048, a.seed, exclude=fc.VALID14 if a.holdout else ())
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(ds, range(step * a.accum, (a.steps or 1 << 28) * a.accum)), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None)
     items = []
     if a.eval_clips:
@@ -120,12 +128,15 @@ if __name__ == '__main__':
     p.add_argument('--max-hours', type=float, default=None); p.add_argument('--snap-min', type=float, default=15); p.add_argument('--snap-every', type=int, default=0)
     p.add_argument('--eval-clips', type=int, default=4); p.add_argument('--eval-sec', type=float, default=12); p.add_argument('--eval-root'); p.add_argument('--eval-set', default=str(HERE.parent / 'finetune/eval_set.json'))
     p.add_argument('--grad-ckpt', action='store_true'); p.add_argument('--workers', type=int, default=2); p.add_argument('--seed', type=int, default=0)
-    p.add_argument('--model', choices=['duality', 'deux'], default='duality'); p.add_argument('--models-dir', help='deux: dir with deux-config.yaml + becruily_deux.ckpt (default: .cache/models of the main checkout)')
+    p.add_argument('--model', choices=['duality', 'deux', 'sw'], default='duality'); p.add_argument('--models-dir', help='deux: dir with deux-config.yaml + becruily_deux.ckpt (default: .cache/models of the main checkout); sw: .cache-like dir with sw/sw.ckpt + models/sw-BS-Rofo-SW-Fixed.yaml')
     p.add_argument('--frames', help='comma list of crop frame counts, one picked per micro-batch (default: duality 175; deux APP_FRAMES)'); p.add_argument('--holdout', action='store_true', help='keep the 14 MUSDB validation songs (ft_common.VALID14) out of the sampler')
     p.add_argument('--snap0', action='store_true', default=None, help='snapshot at step 0 (default on for deux)'); p.add_argument('--snap-first', type=float, default=None, help='first periodic snapshot after this many minutes, then --snap-min (default 5 for deux)')
     p.add_argument('--device', default='auto'); p.add_argument('--resume', action='store_true'); p.add_argument('--selftest', action='store_true')
     a = p.parse_args()
-    if a.model == 'deux':
+    if a.model == 'sw':  # step-bounded like deux, no time cap unless --max-hours is given
+        assert not a.selftest, 'sw has no selftest (the selftest teacher is vocals-only)'
+        a.steps = a.steps or SW_STEPS; a.max_hours = 0 if a.max_hours is None else a.max_hours
+    if a.model in ('deux', 'sw'):
         if a.snap0 is None: a.snap0 = True
         if a.snap_first is None: a.snap_first = 5
     if a.max_hours is None: a.max_hours = 0 if a.selftest else 4.5
