@@ -67,7 +67,7 @@ def run(a):
     core.train(); opt = torch.optim.AdamW(core.parameters(), lr=a.lr, fused=dev.type == 'cuda')
     out = pathlib.Path(a.out or dt.ROOT / '.cache/finetune/dual'); out.mkdir(parents=True, exist_ok=True); step, best, el0 = 0, -float('inf'), 0
     if a.resume:
-        c = torch.load(out / 'last.pt', map_location=dev, weights_only=False); core.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best, el0 = c['step'], c['best_sdr'], c.get('elapsed', 0)
+        c = torch.load(out / 'last.pt', map_location='cpu', weights_only=False); core.load_state_dict(c['model']); opt.load_state_dict(c['opt']); step, best, el0 = c['step'], c['best_sdr'], c.get('elapsed', 0); del c  # cpu + del: a checkpoint held on the GPU costs ~0.65 GiB of the 8 GB and spills into shared memory
     frames = [int(x) for x in a.frames.split(',')] if a.frames else fc.SW_APP_FRAMES if a.model == 'sw' else APP_FRAMES if a.model == 'deux' else [ed.FR, ed.FR]
     if len(frames) == 2 and a.frames: frames = frames * 2  # TeacherCrops reads a 2-list as a (min, max) range; repeating it makes it a 4-list pick with equal probability
     ds = SwCrops(a.teacher_dir, a.musdb, a.bs, frames, fc.SW_HOP, a.seed, exclude=fc.VALID14 if a.holdout else ()) if a.model == 'sw' else TeacherCrops(a.teacher_dir, a.musdb, a.bs, frames, ed.HOP, 2048, a.seed, exclude=fc.VALID14 if a.holdout else ())
