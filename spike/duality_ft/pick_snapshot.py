@@ -10,7 +10,7 @@ import numpy as np, soundfile as sf, torch
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / 'segmem'))
-import ft_common as fc, models as M  # M.DEUX_GEOMS = the one app plan definition (also gate_deux.py)
+import ft_common as fc, job_util as ju, models as M  # M.DEUX_GEOMS = the one app plan definition (also gate_deux.py)
 MODES = (('off3', 'A', *M.DEUX_GEOMS['3s'][:2]), ('off5', 'A', *M.DEUX_GEOMS['5s'][:2]), ('off2', 'A', 112, 39680))
 
 
@@ -39,6 +39,7 @@ def score_ckpt(core, musdb, songs, dev, limit_sec, store, save, modes=MODES, sw=
     for song in songs:
         todo = [m for m in modes if song not in store.setdefault(m[0], {})]
         if not todo: continue
+        if ju.past_deadline(): print('deadline reached before', song, flush=True); sys.exit(ju.DEADLINE_EXIT)
         d = pathlib.Path(musdb) / song; sr = sf.info(d / 'mixture.wav').samplerate; n = int(limit_sec * sr) if limit_sec else -1
         mix = sf.read(d / 'mixture.wav', frames=n, dtype='float32')[0].T.copy(); voc = sf.read(d / 'vocals.wav', frames=n, dtype='float32')[0].T.copy(); assert sr == 44100, d
         for name, mode, fr, block in todo:
@@ -62,7 +63,7 @@ def main():
     a = ap.parse_args(); dev = torch.device(a.device); import eval_duality as ed, segmem as S
     songs = [x.strip() for x in a.songs.split(',')] if a.songs else list(fc.VALID14); out = pathlib.Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     res = json.load(open(out)) if out.exists() else dict(songs=songs, base_ckpt=a.base, base={}, snaps={}, deltas={})
-    save = lambda: json.dump(res, open(out, 'w'), indent=1)
+    save = lambda: ju.write_json(out, res)
     sw = a.model == 'sw'; modes = sw_modes(a.geoms) if sw else MODES
     if sw: import gate_sw as GS
     def load(p):

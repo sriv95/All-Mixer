@@ -13,6 +13,8 @@ import numpy as np, torch, yaml, soundfile as sf
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'duality'))
 import mel_band_roformer as mbr
+sys.path.insert(0, str(HERE.parent / 'duality_ft'))
+import job_util as ju
 SR, CHUNK = 44100, 573300  # config chunk_size (13 s)
 MODELS = pathlib.Path(subprocess.run(['git', '-C', str(HERE), 'rev-parse', '--git-common-dir'], capture_output=True, text=True).stdout.strip() or '.').resolve().parent / '.cache' / 'models'
 
@@ -82,6 +84,7 @@ def run_sw(items, out, m, dev):  # same resume/atomic scheme as run, 6 stem file
     for id_, p in items:
         d = out / id_
         if id_ in done and (d / 'mixture.flac').exists() and all((d / f'{k}_teacher.flac').exists() for k in SW_STEMS): print('skip', id_); continue
+        if ju.past_deadline(): print('deadline reached before', id_, flush=True); sys.exit(ju.DEADLINE_EXIT)
         d.mkdir(exist_ok=True); mix = decode(p); t = time.time(); est = demix_sw(m, mix, dev)
         if dev == 'mps': torch.mps.synchronize()
         comp += time.time() - t; audio += mix.shape[1] / SR

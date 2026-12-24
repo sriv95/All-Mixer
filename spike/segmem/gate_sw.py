@@ -13,7 +13,8 @@ import numpy as np, torch
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import segmem as S, models as M, gate_verdict as G
+sys.path.insert(0, str(HERE.parent / 'duality_ft'))
+import segmem as S, models as M, gate_verdict as G, job_util as ju
 
 CELLS = {'off': 'A', 'on': 'D'}  # Stepper modes: A plain forward, D memory
 TARGETS = ('instrumental', 'vocals', 'drums', 'bass')
@@ -52,13 +53,14 @@ def score(a, dev, mm=None):
             if (ref['vocals'] ** 2).sum() < 1e-6: print('skip silent', name); continue
             r = res['per_song'].setdefault(name, {})
             if all(f'{c}{g}' in r for c in modes): continue
+            if ju.past_deadline(): print('deadline reached before', g, name, flush=True); sys.exit(ju.DEADLINE_EXIT)
             line = []
             for c, st in steps.items():
                 st.reset(); st.times = []; t0 = time.time(); est = S.stream(st, mix, 0)
                 r[f'{c}{g}'] = dict(target_sdrs(mix, ref, est), nonfinite=int((~np.isfinite(est)).sum()), wall_s=time.time() - t0); line.append(f'{c} inst {r[f"{c}{g}"]["instrumental"]:7.3f}')
             print(f'{g} {name:44s} ' + ' '.join(line), flush=True)
-            json.dump(res, open(out, 'w'), indent=1)
-    json.dump(res, open(out, 'w'), indent=1); return res
+            ju.write_json(out, res)
+    ju.write_json(out, res); return res
 
 
 def fin(v): return v if v is not None and np.isfinite(v) else None

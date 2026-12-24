@@ -16,6 +16,7 @@ from torch.utils.checkpoint import checkpoint
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / 'finetune'))
 import duality_torch as dt
+import job_util as ju
 import eval_duality as ed
 import ft_common as fc
 from train_kara2_r2 import distill_loss, per_sample_loss, ROOT_MUSDB
@@ -82,7 +83,7 @@ def run(a):
 
     def snapshot(why):
         nonlocal best, last_snap
-        torch.save(core.state_dict(), out / f'snap_{step}.pt')
+        torch.save(core.state_dict(), out / f'snap_{step}.pt.tmp'); (out / f'snap_{step}.pt.tmp').replace(out / f'snap_{step}.pt')  # tmp + rename: a killed job never leaves a half-written snapshot
         torch.save(dict(model=core.state_dict(), opt=opt.state_dict(), step=step, best_sdr=best, elapsed=time.time() - t0), out / 'last.pt.tmp'); (out / 'last.pt.tmp').replace(out / 'last.pt')
         if items:
             s = eval_sdr(core, items, dev, amp); print(f'eval step {step} sdr {s:.4f} best {max(best, s):.4f} ({why})', flush=True)
@@ -97,9 +98,11 @@ def run(a):
         ls = [train_step(core, next(it), dev, a.accum, amp).item() for _ in range(a.accum)]
         torch.nn.utils.clip_grad_norm_(core.parameters(), 1.0); opt.step(); opt.zero_grad(set_to_none=True); step += 1
         l = float(np.mean(ls)); assert math.isfinite(l), l
-        print(f'step {step} loss {l:.6f} {time.time() - t0:.0f}s', flush=True)
-        stop = bool(a.max_hours) and time.time() - t0 > a.max_hours * 3600
+        print(f'step {step} loss {l:.6f} {time.time() - t0:.0f}s lr {opt.param_groups[0]["lr"]:.4e}', flush=True)
+        late = ju.past_deadline()  # env SW_DEADLINE (unix seconds): stop, save last.pt, exit ju.DEADLINE_EXIT
+        stop = late or (bool(a.max_hours) and time.time() - t0 > a.max_hours * 3600)
         if step == a.steps or stop or (a.snap_min and time.time() - last_snap > (first_due[0] or a.snap_min) * 60) or (a.snap_every and step % a.snap_every == 0): snapshot('final' if step == a.steps or stop else 'snap')
+        if late and step != a.steps: print(f'deadline reached at step {step}, state saved', flush=True); sys.exit(ju.DEADLINE_EXIT)
         if stop: print('max-hours reached'); break
     if dev.type == 'cuda': print(f'peak_alloc_GiB {torch.cuda.max_memory_allocated() / 2**30:.3f}', flush=True)
 
