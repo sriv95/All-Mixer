@@ -77,6 +77,7 @@ def load_core(model, dev, models_dir=None):  # -> dt.Core (duality, deux) or SwC
     if model == 'sw':  # loader pattern of spike/segmem/export_segmem.py load_shipped / scripts/export-roformer.py export()
         from audio_separator.separator.uvr_lib_v5.roformer import bs_roformer as bsr
         ck, y = sw_ckpt(models_dir); cfg = yaml.unsafe_load(open(y)); cfg['model']['flash_attn'] = False
+        cfg['model']['attn_dropout'] = cfg['model']['ff_dropout'] = 0.0  # yaml says 0.1; training with it lost 1.1 dB against shipped in a 100-step A/B
         if not cfg['model'].get('linear_transformer_depth'): cfg['model'].pop('linear_transformer_depth', None)  # not an argument of audio-separator's model
         m = bsr.BSRoformer(**cfg['model']); sd = torch.load(ck, map_location='cpu', weights_only=True)  # third-party file: tensors only
         m.load_state_dict(sd.get('state_dict', sd), strict=True); return SwCore(m).to(dev)

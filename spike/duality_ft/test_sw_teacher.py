@@ -1,6 +1,6 @@
 """sw teacher targets + dataset checks (plain asserts, also pytest): .venv/bin/python -I spike/duality_ft/test_sw_teacher.py
 Synthetic 3-song MUSDB-like tree; the 2-step CPU train smoke loads the 700 MB sw checkpoint (skipped when missing)."""
-import pathlib, subprocess, sys, tempfile
+import contextlib, io, pathlib, subprocess, sys, tempfile
 import numpy as np, soundfile as sf, torch
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -89,6 +89,30 @@ def test_dataset_shapes_holdout_and_augmentation():
                 assert r[b].abs().max() > 0
         assert seen == {fc.SW_APP_FRAMES[0], 20}
         a, b_ = ds[5], ds[5]; assert all(torch.equal(x, y) for x, y in zip(a[:5], b_[:5]))  # deterministic per item
+
+
+def test_short_real_stem_raises():  # 96-byte stub stems were zero-padded into silent real targets
+    with tempfile.TemporaryDirectory() as td:
+        td = pathlib.Path(td); tr = _musdb(td); tea = _targets(td, tr)
+        def refused(make, name):
+            try: make()
+            except ValueError as e: assert name in str(e), e; return
+            raise AssertionError(f'short {name} accepted')
+        sf.write(tr / 'Song C' / 'drums.wav', _noise(1, 0), SR, subtype='FLOAT')
+        refused(lambda: tdat.SwCrops(tea, tr), str(tr / 'Song C' / 'drums.wav'))
+        (tr / 'Song C' / 'bass.wav').unlink()  # a missing stem must not hide a short one
+        refused(lambda: tdat.SwCrops(tea, tr), str(tr / 'Song C' / 'drums.wav'))
+        sf.write(tr / 'Song A' / 'vocals.wav', _noise(1, 0), SR, subtype='FLOAT')
+        refused(lambda: tdat.TeacherCrops(musdb_dir=tr), str(tr / 'Song A' / 'vocals.wav'))
+
+
+def test_real_loss_count_printed():  # a missing stem file turns that song's real loss off, and the loader says how many
+    with tempfile.TemporaryDirectory() as td:
+        td = pathlib.Path(td); tr = _musdb(td); tea = _targets(td, tr); (tr / 'Song C' / 'other.wav').unlink()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out): ds = tdat.SwCrops(tea, tr)
+        assert sum(it['real'] is None for it in ds.items) == 1
+        assert out.getvalue().splitlines() == ['sw real loss: on for 2 songs, off for 1'], out.getvalue()
 
 
 def test_swap_consistency_exact():  # channel 0 of mix is ramp, channel 1 is -ramp: after a swap every stem carries the same sign pattern as the mix

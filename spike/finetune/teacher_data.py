@@ -17,6 +17,11 @@ def _read(path, start, n):
     return np.pad(x, ((0, 0), (0, n - x.shape[1])))
 
 
+def _check_len(real, n):  # _read zero-pads short files, so a stub stem would train as silence (header read only)
+    frames = sf.info(real).frames
+    if frames < n: raise ValueError(f'real stem {real} has {frames} frames, its mixture {n}')
+
+
 class TeacherCrops(torch.utils.data.Dataset):
     def __init__(self, teacher_dir=None, musdb_dir=None, bs=2, frames=(228, 718), hop=441, n_fft=2048, seed=0, sr=44100, weights=None, exclude=(), by_duration=False):
         assert teacher_dir or musdb_dir, 'need teacher_dir and/or musdb_dir'
@@ -52,6 +57,8 @@ class TeacherCrops(torch.utils.data.Dataset):
         for k, p in musdb.items():
             if k not in merged: self.items.append(dict(mix=p / 'mixture.wav', teacher=None, real=p / 'vocals.wav', len=sf.info(p / 'mixture.wav').frames))
         assert self.items, 'no usable items'
+        for it in self.items:
+            if it['real']: _check_len(it['real'], it['len'])
         L = np.array([max(1, it['len']) for it in self.items], float); self.p_item = L / L.sum() if by_duration else None
 
     def __len__(self): return 1 << 30
@@ -97,10 +104,14 @@ class SwCrops(torch.utils.data.Dataset):
                 if id_ in exclude: continue
                 d = td / id_; tea = [d / f'{k}_teacher.flac' for k in SW_STEMS]
                 if not (d / 'mixture.flac').exists() or not all(t.exists() for t in tea): continue
-                real = [md / id_ / f'{k}.wav' for k in SW_STEMS[:4]] if md else None
-                if real and not all(r.exists() for r in real): real = None
-                self.items.append(dict(mix=d / 'mixture.flac', teacher=tea, real=real, len=sf.info(d / 'mixture.flac').frames))
+                real = [md / id_ / f'{k}.wav' for k in SW_STEMS[:4]] if md else []
+                n = sf.info(d / 'mixture.flac').frames
+                for r in real:
+                    if r.exists(): _check_len(r, n)
+                if not real or not all(r.exists() for r in real): real = None
+                self.items.append(dict(mix=d / 'mixture.flac', teacher=tea, real=real, len=n))
         assert self.items, 'no usable sw teacher items'
+        on = sum(it['real'] is not None for it in self.items); print(f'sw real loss: on for {on} songs, off for {len(self.items) - on}', flush=True)
 
     def __len__(self): return 1 << 30
 

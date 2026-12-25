@@ -1,11 +1,12 @@
 # Shared by the sw fine-tune job chain 80..85 (dot-sourced; never put this file in the queue).
-# Real run: no SWFT_* env is set. The dry run overrides them.
+# First run: no SWFT_* env is set. Later runs (9x-sw2-*.ps1) set SWFT_TAG (output dir and marker prefix) and SWFT_MUSDB. The dry run overrides them.
+# The teacher targets of the first run (sw_ft\teacher) are shared and only read by later runs.
 # Exit codes: 0 ok, 1 failed or not verified, 2 marker of an earlier job missing, 3 deadline (resumable), 4 killed at the hard deadline, 10 checkpoint STOP.
 $ErrorActionPreference = 'Stop'
 function Env1($n, $d) { $v = [Environment]::GetEnvironmentVariable($n); if ($v) { $v } else { $d } }
 $td = 'D:\All-Mixer-Train-model\td'; Set-Location $td
 $py = 'C:\Users\srivi\AppData\Local\Python\pythoncore-3.12-64\python.exe'
-$base = Env1 'SWFT_BASE' $td; $run = "$base\sw_ft"; $mk = "$base\markers"
+$base = Env1 'SWFT_BASE' $td; $tag = Env1 'SWFT_TAG' 'sw_ft'; $run = "$base\$tag"; $mk = "$base\markers"; $teacher = "$base\sw_ft\teacher"
 $musdb = Env1 'SWFT_MUSDB' "$td\.cache\musdb18hq"
 $steps = [int](Env1 'SWFT_STEPS' 5400)
 # PC lent until 2026-12-25 23:00 +07. soft: scripts save and exit by themselves. hard: the process tree is killed.
@@ -52,5 +53,5 @@ function Last-Snap($dir) {
 function Train-Args($extra) {
   $f = Env1 'SWFT_FRAMES' '97,143,153,186,230,254,280'
   $s = ''; if ($env:SWFT_SNAPMIN) { $s = "--snap-min $env:SWFT_SNAPMIN --snap-first $env:SWFT_SNAPMIN" }
-  "-u spike\duality_ft\train_duality.py --model sw --teacher-dir $run\teacher --musdb $musdb\train --holdout --out $run\run --eval-clips 0 --bs 1 --accum 4 --lr 1e-5 --grad-ckpt --workers 2 --frames $f --steps $steps $s $extra"
+  "-u spike\duality_ft\train_duality.py --model sw --teacher-dir $teacher --musdb $musdb\train --holdout --out $run\run --eval-clips 0 --bs 1 --accum 4 --lr 1e-5 --grad-ckpt --workers 2 --frames $f --steps $steps $s $extra"
 }

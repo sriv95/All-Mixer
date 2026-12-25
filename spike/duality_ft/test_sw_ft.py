@@ -25,6 +25,17 @@ def test_sw_frames():  # exact sw geometry: 3 s / 5 s eval (models.py GEOMS) and
     assert list(fc.SW_STEMS) == M.SW_STEMS and td.SW_STEPS == 5400
 
 
+def test_sw_train_has_no_dropout():  # yaml says 0.1; in a 100-step A/B that alone lost 1.1 dB against shipped. Needs the sw checkpoint (skipped when missing)
+    try: fc.sw_ckpt()
+    except FileNotFoundError: print('skip: no sw checkpoint'); return
+    core = fc.load_core('sw', torch.device('cpu')); core.train()
+    drops = [(n, m.p) for n, m in core.named_modules() if isinstance(m, torch.nn.Dropout)]
+    att = [(n, m.dropout) for n, m in core.named_modules() if type(m).__name__ == 'Attend']  # .dropout = dropout_p of the flash path
+    assert drops and att, 'no dropout / attention modules found'
+    bad = [(n, p) for n, p in drops + att if p != 0]
+    assert not bad, f'{len(bad)} active dropout sites, first {bad[0]}'
+
+
 def test_sw_step_6_stems():  # every stem gets a gradient; shapes [B,6,2,n]
     try: fc.sw_ckpt()
     except FileNotFoundError: print('skip: no sw checkpoint'); return
