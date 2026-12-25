@@ -637,3 +637,21 @@ Geometry: 3 s 143 frames / 63488 samples, 5 s 230 frames / 108032, long chunk 58
 Delta: mean dB, paired bootstrap 95% CI in brackets (10k, seed 0), W/L = songs won/lost.
 GO rule (long-3s instrumental >= +0.5 dB and CI lower > 0) passes: GO. Deux long-short gap for comparison: +2.626.
 Wall, one run each: 3 s ~1232 s, 5 s 1224 s, long 4714 s. The 3 s run shared the GPU with other smoke tests, so times are indicative only.
+
+## sw short-chunk fine-tune: gate FAIL, not shipped
+
+Candidate: snap_4283 of a 5400-step run (lr 1e-5, crops of 97 to 280 frames, targets from sw's own long mode), picked on the 14 held-out MUSDB validation songs. Baseline: shipped sw-mem v3. 49 MUSDB test songs, instrumental SDR (mix minus vocals), paired bootstrap 95% CI, both sides on an RTX 3060 Ti.
+
+| cell | delta dB | 95% CI | songs improved | result |
+|---|---|---|---|---|
+| memory on, 3 s | +0.213 | [+0.134, +0.310] | 43/49 | pass |
+| memory on, 5 s | -0.094 | [-0.411, +0.107] | 24/49 | FAIL |
+| memory off, 3 s | +0.661 | [+0.442, +0.866] | 47/49 | pass |
+| memory off, 5 s | +0.443 | [+0.307, +0.603] | 47/49 | pass |
+
+- The rule, fixed before training, needs a CI above 0 for memory on at both 3 s and 5 s. The shipped sw stays.
+- With memory on at 5 s, one song (PR - Happy Daze) lost 6.69 dB; the cause is unknown. The mean of the other 48 songs is +0.043 dB.
+- Validation scores stopped improving after about step 1600.
+- A first run was stopped at step 889, 1.03 dB below shipped. The sw config sets dropout to 0.1 and training used it. The PC training set also had empty drums and other stems. Both are fixed in `spike/duality_ft/ft_common.py` and `spike/finetune/teacher_data.py`.
+
+Files: `results/sw_ft_gate_base.json`, `results/sw_ft_gate_cand.json`, `results/sw_ft_pick.json`, `results/sw_ft_check_verdict.json`.

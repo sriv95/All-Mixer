@@ -1,0 +1,444 @@
+{
+ "songs": [
+  "Actions - One Minute Smile",
+  "Clara Berry And Wooldog - Waltz For My Victims",
+  "Johnny Lokke - Promises & Lies",
+  "Patrick Talbot - A Reason To Leave",
+  "Triviul - Angelsaint",
+  "Alexander Ross - Goodbye Bolero",
+  "Fergessen - Nos Palpitants",
+  "Leaf - Summerghost",
+  "Skelpolu - Human Mistakes",
+  "Young Griffo - Pennies",
+  "ANiMAL - Rockshow",
+  "James May - On The Line",
+  "Meaxic - Take A Step",
+  "Traffic Experiment - Sirens"
+ ],
+ "base_ckpt": null,
+ "base": {
+  "off3": {
+   "Actions - One Minute Smile": 13.066408157348633,
+   "Clara Berry And Wooldog - Waltz For My Victims": 23.858779907226562,
+   "Johnny Lokke - Promises & Lies": 17.190738677978516,
+   "Patrick Talbot - A Reason To Leave": 19.394559860229492,
+   "Triviul - Angelsaint": 13.242663383483887,
+   "Alexander Ross - Goodbye Bolero": 19.20901870727539,
+   "Fergessen - Nos Palpitants": 17.465145111083984,
+   "Leaf - Summerghost": 18.572359085083008,
+   "Skelpolu - Human Mistakes": 18.676279067993164,
+   "Young Griffo - Pennies": 17.94774055480957,
+   "ANiMAL - Rockshow": 11.896223068237305,
+   "James May - On The Line": 22.534168243408203,
+   "Meaxic - Take A Step": 18.2999267578125,
+   "Traffic Experiment - Sirens": 14.59737777709961
+  },
+  "off5": {
+   "Actions - One Minute Smile": 13.419304847717285,
+   "Clara Berry And Wooldog - Waltz For My Victims": 24.44464111328125,
+   "Johnny Lokke - Promises & Lies": 17.404943466186523,
+   "Patrick Talbot - A Reason To Leave": 19.84366226196289,
+   "Triviul - Angelsaint": 14.873573303222656,
+   "Alexander Ross - Goodbye Bolero": 20.116138458251953,
+   "Fergessen - Nos Palpitants": 18.067052841186523,
+   "Leaf - Summerghost": 19.659019470214844,
+   "Skelpolu - Human Mistakes": 20.054157257080078,
+   "Young Griffo - Pennies": 18.577856063842773,
+   "ANiMAL - Rockshow": 11.831884384155273,
+   "James May - On The Line": 23.28882598876953,
+   "Meaxic - Take A Step": 18.785017013549805,
+   "Traffic Experiment - Sirens": 15.514921188354492
+  }
+ },
+ "snaps": {
+  "snap_466.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.55908203125,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.049264907836914,
+    "Johnny Lokke - Promises & Lies": 17.39250373840332,
+    "Patrick Talbot - A Reason To Leave": 19.7363338470459,
+    "Triviul - Angelsaint": 14.152969360351562,
+    "Alexander Ross - Goodbye Bolero": 18.206069946289062,
+    "Fergessen - Nos Palpitants": 14.692171096801758,
+    "Leaf - Summerghost": 19.762798309326172,
+    "Skelpolu - Human Mistakes": 20.01430892944336,
+    "Young Griffo - Pennies": 18.236835479736328,
+    "ANiMAL - Rockshow": 11.620245933532715,
+    "James May - On The Line": 22.18647003173828,
+    "Meaxic - Take A Step": 18.7467041015625,
+    "Traffic Experiment - Sirens": 15.386439323425293
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.707103729248047,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.67223358154297,
+    "Johnny Lokke - Promises & Lies": 17.466251373291016,
+    "Patrick Talbot - A Reason To Leave": 19.95393943786621,
+    "Triviul - Angelsaint": 15.220137596130371,
+    "Alexander Ross - Goodbye Bolero": 18.791671752929688,
+    "Fergessen - Nos Palpitants": 15.24548053741455,
+    "Leaf - Summerghost": 19.96452522277832,
+    "Skelpolu - Human Mistakes": 20.45360565185547,
+    "Young Griffo - Pennies": 18.578306198120117,
+    "ANiMAL - Rockshow": 11.686454772949219,
+    "James May - On The Line": 23.395488739013672,
+    "Meaxic - Take A Step": 18.840038299560547,
+    "Traffic Experiment - Sirens": 15.687209129333496
+   }
+  },
+  "snap_1154.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.593668937683105,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.217926025390625,
+    "Johnny Lokke - Promises & Lies": 17.436325073242188,
+    "Patrick Talbot - A Reason To Leave": 19.771617889404297,
+    "Triviul - Angelsaint": 13.901132583618164,
+    "Alexander Ross - Goodbye Bolero": 19.613998413085938,
+    "Fergessen - Nos Palpitants": 18.298490524291992,
+    "Leaf - Summerghost": 19.02157974243164,
+    "Skelpolu - Human Mistakes": 19.69109535217285,
+    "Young Griffo - Pennies": 18.24966049194336,
+    "ANiMAL - Rockshow": 11.560869216918945,
+    "James May - On The Line": 23.163753509521484,
+    "Meaxic - Take A Step": 18.777029037475586,
+    "Traffic Experiment - Sirens": 15.347594261169434
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.743778228759766,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.711074829101562,
+    "Johnny Lokke - Promises & Lies": 17.50907325744629,
+    "Patrick Talbot - A Reason To Leave": 19.971132278442383,
+    "Triviul - Angelsaint": 15.355731010437012,
+    "Alexander Ross - Goodbye Bolero": 19.903484344482422,
+    "Fergessen - Nos Palpitants": 18.420621871948242,
+    "Leaf - Summerghost": 19.778966903686523,
+    "Skelpolu - Human Mistakes": 20.380203247070312,
+    "Young Griffo - Pennies": 18.552820205688477,
+    "ANiMAL - Rockshow": 11.38796329498291,
+    "James May - On The Line": 23.404481887817383,
+    "Meaxic - Take A Step": 18.86239242553711,
+    "Traffic Experiment - Sirens": 15.570059776306152
+   }
+  },
+  "snap_1610.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.479028701782227,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.159147262573242,
+    "Johnny Lokke - Promises & Lies": 17.43698501586914,
+    "Patrick Talbot - A Reason To Leave": 19.7957706451416,
+    "Triviul - Angelsaint": 14.363103866577148,
+    "Alexander Ross - Goodbye Bolero": 19.650714874267578,
+    "Fergessen - Nos Palpitants": 17.87413787841797,
+    "Leaf - Summerghost": 19.443851470947266,
+    "Skelpolu - Human Mistakes": 19.661853790283203,
+    "Young Griffo - Pennies": 18.3092098236084,
+    "ANiMAL - Rockshow": 12.248296737670898,
+    "James May - On The Line": 23.118371963500977,
+    "Meaxic - Take A Step": 18.78731918334961,
+    "Traffic Experiment - Sirens": 15.42808723449707
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.741750717163086,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.747882843017578,
+    "Johnny Lokke - Promises & Lies": 17.517412185668945,
+    "Patrick Talbot - A Reason To Leave": 20.021867752075195,
+    "Triviul - Angelsaint": 15.490234375,
+    "Alexander Ross - Goodbye Bolero": 20.04335594177246,
+    "Fergessen - Nos Palpitants": 17.45496940612793,
+    "Leaf - Summerghost": 19.844324111938477,
+    "Skelpolu - Human Mistakes": 20.41243553161621,
+    "Young Griffo - Pennies": 18.61469268798828,
+    "ANiMAL - Rockshow": 11.996480941772461,
+    "James May - On The Line": 23.414138793945312,
+    "Meaxic - Take A Step": 18.879566192626953,
+    "Traffic Experiment - Sirens": 15.634424209594727
+   }
+  },
+  "snap_2071.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.553267478942871,
+    "Clara Berry And Wooldog - Waltz For My Victims": 23.929370880126953,
+    "Johnny Lokke - Promises & Lies": 17.423473358154297,
+    "Patrick Talbot - A Reason To Leave": 19.868274688720703,
+    "Triviul - Angelsaint": 14.71869945526123,
+    "Alexander Ross - Goodbye Bolero": 19.265716552734375,
+    "Fergessen - Nos Palpitants": 17.88011932373047,
+    "Leaf - Summerghost": 19.612333297729492,
+    "Skelpolu - Human Mistakes": 19.662776947021484,
+    "Young Griffo - Pennies": 18.292354583740234,
+    "ANiMAL - Rockshow": 12.125672340393066,
+    "James May - On The Line": 22.360183715820312,
+    "Meaxic - Take A Step": 18.767026901245117,
+    "Traffic Experiment - Sirens": 15.424352645874023
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.729246139526367,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.61827850341797,
+    "Johnny Lokke - Promises & Lies": 17.504528045654297,
+    "Patrick Talbot - A Reason To Leave": 20.024778366088867,
+    "Triviul - Angelsaint": 15.508487701416016,
+    "Alexander Ross - Goodbye Bolero": 19.908132553100586,
+    "Fergessen - Nos Palpitants": 17.417797088623047,
+    "Leaf - Summerghost": 19.83470344543457,
+    "Skelpolu - Human Mistakes": 20.406009674072266,
+    "Young Griffo - Pennies": 18.607145309448242,
+    "ANiMAL - Rockshow": 12.018533706665039,
+    "James May - On The Line": 23.45780372619629,
+    "Meaxic - Take A Step": 18.868906021118164,
+    "Traffic Experiment - Sirens": 15.559310913085938
+   }
+  },
+  "snap_2756.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.567352294921875,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.089662551879883,
+    "Johnny Lokke - Promises & Lies": 17.43536376953125,
+    "Patrick Talbot - A Reason To Leave": 19.82969856262207,
+    "Triviul - Angelsaint": 14.316472053527832,
+    "Alexander Ross - Goodbye Bolero": 19.322919845581055,
+    "Fergessen - Nos Palpitants": 16.335960388183594,
+    "Leaf - Summerghost": 19.637596130371094,
+    "Skelpolu - Human Mistakes": 19.85652732849121,
+    "Young Griffo - Pennies": 18.288124084472656,
+    "ANiMAL - Rockshow": 12.095488548278809,
+    "James May - On The Line": 23.160152435302734,
+    "Meaxic - Take A Step": 18.806636810302734,
+    "Traffic Experiment - Sirens": 15.383056640625
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.751859664916992,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.704553604125977,
+    "Johnny Lokke - Promises & Lies": 17.51197624206543,
+    "Patrick Talbot - A Reason To Leave": 20.018043518066406,
+    "Triviul - Angelsaint": 15.602856636047363,
+    "Alexander Ross - Goodbye Bolero": 19.955785751342773,
+    "Fergessen - Nos Palpitants": 16.093416213989258,
+    "Leaf - Summerghost": 19.891904830932617,
+    "Skelpolu - Human Mistakes": 20.404861450195312,
+    "Young Griffo - Pennies": 18.588132858276367,
+    "ANiMAL - Rockshow": 11.881799697875977,
+    "James May - On The Line": 23.415843963623047,
+    "Meaxic - Take A Step": 18.8747615814209,
+    "Traffic Experiment - Sirens": 15.566566467285156
+   }
+  },
+  "snap_3214.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.587125778198242,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.158123016357422,
+    "Johnny Lokke - Promises & Lies": 17.44872283935547,
+    "Patrick Talbot - A Reason To Leave": 19.847490310668945,
+    "Triviul - Angelsaint": 14.255687713623047,
+    "Alexander Ross - Goodbye Bolero": 19.09649658203125,
+    "Fergessen - Nos Palpitants": 17.546232223510742,
+    "Leaf - Summerghost": 19.842031478881836,
+    "Skelpolu - Human Mistakes": 19.79335594177246,
+    "Young Griffo - Pennies": 18.333890914916992,
+    "ANiMAL - Rockshow": 11.924375534057617,
+    "James May - On The Line": 22.492876052856445,
+    "Meaxic - Take A Step": 18.814151763916016,
+    "Traffic Experiment - Sirens": 15.509611129760742
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.754663467407227,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.74801254272461,
+    "Johnny Lokke - Promises & Lies": 17.525474548339844,
+    "Patrick Talbot - A Reason To Leave": 20.044261932373047,
+    "Triviul - Angelsaint": 15.500334739685059,
+    "Alexander Ross - Goodbye Bolero": 19.975557327270508,
+    "Fergessen - Nos Palpitants": 16.98003578186035,
+    "Leaf - Summerghost": 19.935653686523438,
+    "Skelpolu - Human Mistakes": 20.39951515197754,
+    "Young Griffo - Pennies": 18.640392303466797,
+    "ANiMAL - Rockshow": 11.790021896362305,
+    "James May - On The Line": 23.479917526245117,
+    "Meaxic - Take A Step": 18.88922691345215,
+    "Traffic Experiment - Sirens": 15.649828910827637
+   }
+  },
+  "snap_3773.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.597200393676758,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.104482650756836,
+    "Johnny Lokke - Promises & Lies": 17.442026138305664,
+    "Patrick Talbot - A Reason To Leave": 19.856718063354492,
+    "Triviul - Angelsaint": 14.430269241333008,
+    "Alexander Ross - Goodbye Bolero": 18.821552276611328,
+    "Fergessen - Nos Palpitants": 17.683456420898438,
+    "Leaf - Summerghost": 19.691774368286133,
+    "Skelpolu - Human Mistakes": 19.86675262451172,
+    "Young Griffo - Pennies": 18.343547821044922,
+    "ANiMAL - Rockshow": 11.933432579040527,
+    "James May - On The Line": 22.302684783935547,
+    "Meaxic - Take A Step": 18.808557510375977,
+    "Traffic Experiment - Sirens": 15.455780029296875
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.754901885986328,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.749956130981445,
+    "Johnny Lokke - Promises & Lies": 17.516563415527344,
+    "Patrick Talbot - A Reason To Leave": 20.051956176757812,
+    "Triviul - Angelsaint": 15.672147750854492,
+    "Alexander Ross - Goodbye Bolero": 19.820600509643555,
+    "Fergessen - Nos Palpitants": 17.075435638427734,
+    "Leaf - Summerghost": 19.94441032409668,
+    "Skelpolu - Human Mistakes": 20.37824249267578,
+    "Young Griffo - Pennies": 18.639286041259766,
+    "ANiMAL - Rockshow": 11.787041664123535,
+    "James May - On The Line": 23.47235679626465,
+    "Meaxic - Take A Step": 18.8895320892334,
+    "Traffic Experiment - Sirens": 15.641531944274902
+   }
+  },
+  "snap_4283.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.5941743850708,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.167890548706055,
+    "Johnny Lokke - Promises & Lies": 17.452421188354492,
+    "Patrick Talbot - A Reason To Leave": 19.859386444091797,
+    "Triviul - Angelsaint": 14.225099563598633,
+    "Alexander Ross - Goodbye Bolero": 19.08544158935547,
+    "Fergessen - Nos Palpitants": 18.0736141204834,
+    "Leaf - Summerghost": 19.722843170166016,
+    "Skelpolu - Human Mistakes": 19.816726684570312,
+    "Young Griffo - Pennies": 18.338035583496094,
+    "ANiMAL - Rockshow": 12.014562606811523,
+    "James May - On The Line": 23.11994743347168,
+    "Meaxic - Take A Step": 18.81822967529297,
+    "Traffic Experiment - Sirens": 15.402426719665527
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.762838363647461,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.761886596679688,
+    "Johnny Lokke - Promises & Lies": 17.529977798461914,
+    "Patrick Talbot - A Reason To Leave": 20.034465789794922,
+    "Triviul - Angelsaint": 15.500287055969238,
+    "Alexander Ross - Goodbye Bolero": 19.976961135864258,
+    "Fergessen - Nos Palpitants": 17.729719161987305,
+    "Leaf - Summerghost": 19.93923568725586,
+    "Skelpolu - Human Mistakes": 20.416545867919922,
+    "Young Griffo - Pennies": 18.63895606994629,
+    "ANiMAL - Rockshow": 11.835536003112793,
+    "James May - On The Line": 23.48546028137207,
+    "Meaxic - Take A Step": 18.896018981933594,
+    "Traffic Experiment - Sirens": 15.610727310180664
+   }
+  },
+  "snap_4830.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.617040634155273,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.175540924072266,
+    "Johnny Lokke - Promises & Lies": 17.455358505249023,
+    "Patrick Talbot - A Reason To Leave": 19.872352600097656,
+    "Triviul - Angelsaint": 14.186321258544922,
+    "Alexander Ross - Goodbye Bolero": 18.93457794189453,
+    "Fergessen - Nos Palpitants": 18.289215087890625,
+    "Leaf - Summerghost": 19.800886154174805,
+    "Skelpolu - Human Mistakes": 19.82181739807129,
+    "Young Griffo - Pennies": 18.348098754882812,
+    "ANiMAL - Rockshow": 11.900045394897461,
+    "James May - On The Line": 22.97795295715332,
+    "Meaxic - Take A Step": 18.823148727416992,
+    "Traffic Experiment - Sirens": 15.407261848449707
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.768349647521973,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.762771606445312,
+    "Johnny Lokke - Promises & Lies": 17.532312393188477,
+    "Patrick Talbot - A Reason To Leave": 20.047809600830078,
+    "Triviul - Angelsaint": 15.493696212768555,
+    "Alexander Ross - Goodbye Bolero": 19.906982421875,
+    "Fergessen - Nos Palpitants": 17.731916427612305,
+    "Leaf - Summerghost": 19.934486389160156,
+    "Skelpolu - Human Mistakes": 20.41734504699707,
+    "Young Griffo - Pennies": 18.651836395263672,
+    "ANiMAL - Rockshow": 11.759604454040527,
+    "James May - On The Line": 23.5090274810791,
+    "Meaxic - Take A Step": 18.899627685546875,
+    "Traffic Experiment - Sirens": 15.618844985961914
+   }
+  },
+  "snap_5400.pt": {
+   "off3": {
+    "Actions - One Minute Smile": 13.616904258728027,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.17466926574707,
+    "Johnny Lokke - Promises & Lies": 17.455856323242188,
+    "Patrick Talbot - A Reason To Leave": 19.87094497680664,
+    "Triviul - Angelsaint": 14.201635360717773,
+    "Alexander Ross - Goodbye Bolero": 18.913938522338867,
+    "Fergessen - Nos Palpitants": 18.169475555419922,
+    "Leaf - Summerghost": 19.796855926513672,
+    "Skelpolu - Human Mistakes": 19.84520721435547,
+    "Young Griffo - Pennies": 18.348793029785156,
+    "ANiMAL - Rockshow": 11.87508487701416,
+    "James May - On The Line": 22.842876434326172,
+    "Meaxic - Take A Step": 18.82400131225586,
+    "Traffic Experiment - Sirens": 15.421385765075684
+   },
+   "off5": {
+    "Actions - One Minute Smile": 13.768863677978516,
+    "Clara Berry And Wooldog - Waltz For My Victims": 24.76087188720703,
+    "Johnny Lokke - Promises & Lies": 17.532922744750977,
+    "Patrick Talbot - A Reason To Leave": 20.045053482055664,
+    "Triviul - Angelsaint": 15.50865650177002,
+    "Alexander Ross - Goodbye Bolero": 19.87396240234375,
+    "Fergessen - Nos Palpitants": 17.561742782592773,
+    "Leaf - Summerghost": 19.936813354492188,
+    "Skelpolu - Human Mistakes": 20.413930892944336,
+    "Young Griffo - Pennies": 18.64996337890625,
+    "ANiMAL - Rockshow": 11.743488311767578,
+    "James May - On The Line": 23.509008407592773,
+    "Meaxic - Take A Step": 18.900846481323242,
+    "Traffic Experiment - Sirens": 15.62492561340332
+   }
+  }
+ },
+ "deltas": {
+  "snap_466.pt": {
+   "off3": 0.1279149055480957,
+   "off5": -0.15846797398158483
+  },
+  "snap_1154.pt": {
+   "off3": 0.4780966213771275,
+   "off5": 0.11934185028076172
+  },
+  "snap_1610.pt": {
+   "off3": 0.5574635778154645,
+   "off5": 0.13803843089512416
+  },
+  "snap_2071.pt": {
+   "off3": 0.49515955788748606,
+   "off5": 0.11304739543369838
+  },
+  "snap_2756.pt": {
+   "off3": 0.4409730775015695,
+   "off5": 0.02724034445626395
+  },
+  "snap_3214.pt": {
+   "off3": 0.47848449434552875,
+   "off5": 0.102278505052839
+  },
+  "snap_3773.pt": {
+   "off3": 0.45620332445417133,
+   "off5": 0.10806894302368164
+  },
+  "snap_4283.pt": {
+   "off3": 0.5528150967189244,
+   "off5": 0.15982988902500697
+  },
+  "snap_4830.pt": {
+   "off3": 0.5470164162772042,
+   "off5": 0.15382950646536692
+  },
+  "snap_5400.pt": {
+   "off3": 0.5290171759469169,
+   "off5": 0.13928944723946707
+  },
+  "base": {
+   "off3": 0.0,
+   "off5": 0.0
+  }
+ },
+ "picked": "snap_4283.pt",
+ "picked_path": "D:\\All-Mixer-Train-model\\td\\sw_ft2\\pick10\\snap_4283.pt",
+ "picked_score": 0.35632249287196566
+}
