@@ -658,7 +658,7 @@ Files: `results/sw_ft_gate_base.json`, `results/sw_ft_gate_cand.json`, `results/
 
 ## Guitar split chunk gap: rules, fixed before the full run
 
-Question: how much does becruily's Mel-Band RoFormer guitar model lose at the app's chunk compared with a long chunk? It only decides whether a short-chunk fine-tune is worth planning. Full-run results are not here yet.
+Question: how much does becruily's Mel-Band RoFormer guitar model lose at the app's chunk compared with a long chunk? It only decides whether a short-chunk fine-tune is worth planning. Results are in "Guitar split chunk gap: full run" below.
 
 Setup: MUSDB18-HQ test, `spike/finetune/eval_set.json` windows (30 s from 30 s; silent-vocal song left out, 49 songs), this Mac (mps). Input is mixture minus true vocals. All conditions use the app's streaming scheme (`src/ml/roformer.ts`) with the same 22016 overlap; only the block changes. The model also gets the history the app gives it (chunk minus block): the app's chunk is 6.0 s, a 5.5 s block plus 0.5 s history.
 
@@ -707,3 +707,52 @@ Run (repo root; `$D` = absolute path of `musdb18hq/test`, only read; resumable):
 .venv/bin/python -I spike/segmem/eval_guitar_gap.py --data $D --cache .cache/guitar-gap/sw --out spike/segmem/results/guitar_gap.json
 .venv/bin/python -I spike/segmem/stats_guitar_gap.py spike/segmem/results/guitar_gap.json spike/segmem/results/guitar_gap_stats.json
 ```
+
+## Guitar split chunk gap: full run
+
+Verdict: **NO-GO**. The 11.0 s chunk shows no gain over the app's 6.0 s chunk on P1 or P2, so this run gives no reason to plan a short-chunk fine-tune of the guitar model.
+
+The GO rule, as committed in 2687e9a before the run (section above, "GO rule"; code in `stats_guitar_gap.py`, `verdict()`), applies to long minus app with the 97.5% CI:
+
+> - GO: the lower bound is above 0 on P1 or P2, and the other one is not significantly against long.
+> - NO-GO: not GO, and the upper bound is below 0.5 dB on P1 and below 0.3 dB on P2.
+> - INCONCLUSIVE: anything else, including P1 and P2 significantly disagreeing.
+
+Neither lower bound is above 0 (P1 -0.28, P2 -0.16 dB). Both upper bounds are under their limits (P1 0.39 < 0.5, P2 0.22 < 0.3 dB).
+
+Setup is the one above: torch fp32 on mps, one run per song and condition. 49 songs ran, 38 are used. 11 were skipped because the sw guitar stem is more than 30 dB below the accompaniment (all 11 are between -76 and -101 dB): AM Contra - Heart Peripheral, Little Chicago's Finest - My Own, M.E.R.C. Music - Knockout, PR - Happy Daze, PR - Oh No, Punkdisco - Oral Hygiene, Sambasevam Shanmugam - Kaathaadi, Side Effects Project - Sing With Me, Speak Softly - Broken Man, Speak Softly - Like Horses, The Easton Ellises (Baumi) - SDRNR. No output had a non-finite sample and no window needed zero padding.
+
+Per condition, mean / median over the 38 songs, in dB:
+
+| chunk | P1 drums+bass leak (lower is better) | P2 SDR vs sw (higher is better) | mean output level vs accompaniment |
+|---|---|---|---|
+| 3.5 s (short) | -23.83 / -23.57 | 6.64 / 7.17 | -8.62 |
+| 6.0 s (app) | -24.08 / -23.89 | 6.99 / 7.41 | -8.70 |
+| 11.0 s (long) | -24.09 / -23.89 | 7.00 / 7.20 | -8.69 |
+
+Paired differences per song, in dB. Positive means the longer chunk, named first, is better. For P1 that is less leak (shorter minus longer), for P2 more SDR (longer minus shorter). The CI is a percentile bootstrap of the mean, resampling songs (10000 resamples, seed 0).
+
+| difference | measure | mean | median | 95% CI | 97.5% CI | better / worse / tie | n |
+|---|---|---|---|---|---|---|---|
+| 11.0 minus 6.0 s (decides) | P1 | +0.02 | +0.01 | [-0.24, +0.33] | [-0.28, +0.39] | 20 / 16 / 2 | 38 |
+| 11.0 minus 6.0 s (decides) | P2 | +0.01 | -0.04 | [-0.14, +0.19] | [-0.16, +0.22] | 17 / 21 / 0 | 38 |
+| 11.0 minus 3.5 s | P1 | +0.26 | 0.00 | [-0.05, +0.61] | [-0.09, +0.68] | 18 / 18 / 2 | 38 |
+| 11.0 minus 3.5 s | P2 | +0.36 | +0.20 | [+0.10, +0.66] | [+0.07, +0.71] | 27 / 11 / 0 | 38 |
+| 6.0 minus 3.5 s | P1 | +0.25 | +0.03 | [-0.04, +0.60] | [-0.08, +0.66] | 20 / 16 / 2 | 38 |
+| 6.0 minus 3.5 s | P2 | +0.35 | +0.21 | [+0.18, +0.53] | [+0.16, +0.55] | 33 / 5 / 0 | 38 |
+
+The 11.0 minus 6.0 s and 11.0 minus 3.5 s means, CIs and counts are in `results/guitar_gap_stats.json`. The medians and the 6.0 minus 3.5 s rows were computed afterwards from `results/guitar_gap.json` with the same bootstrap; they are not part of the rule. The two P1 ties are songs at the -40 dB floor.
+
+Outliers:
+
+- 11.0 minus 6.0 s: the mean stays near zero without the largest song. P1 goes from +0.02 to -0.10 dB without Carlos Gonzalez - A Place For Us (+4.29), P2 from +0.01 to -0.06 dB without Triviul feat. The Fiend - Widow (+2.51).
+- Against 3.5 s: a few songs raise the means above the medians. P1's mean falls to about 0.01 dB without the three largest absolute differences of each row (Mu - Too Bright and Buitraker - Revo X in both, plus Carlos Gonzalez for 11.0 minus 3.5 s and The Doppler Shift - Atrophy for 6.0 minus 3.5 s). P2 stays positive without them (+0.17 dB for 11.0 minus 3.5 s, +0.23 dB for 6.0 minus 3.5 s). The largest P2 song, Widow, has an sw guitar stem at -27.8 dB, close to the skip limit.
+
+S, which never decides: SDR against becruily's own long output is 16.26 dB for app and 14.05 dB for short.
+
+Limits:
+
+- MUSDB has no real guitar stem, so neither measure is guitar quality.
+- P1 cannot show missing guitar, or keys and other content kept as guitar.
+- P2 can reward mistakes that becruily and sw share, and sw itself uses long context.
+- The run is torch fp32, not the app's WebGPU fp16 (see the chunker check above: 20.0 to 35.0 dB SDR between the two on two 16 s windows).

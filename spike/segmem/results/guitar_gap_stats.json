@@ -1,0 +1,129 @@
+{
+ "n_songs": 38,
+ "skipped": {
+  "AM Contra - Heart Peripheral": -89.5901963331599,
+  "Little Chicago's Finest - My Own": -84.46840976563112,
+  "M.E.R.C. Music - Knockout": -85.19084577588822,
+  "PR - Happy Daze": -101.21495410791184,
+  "PR - Oh No": -87.56869509378402,
+  "Punkdisco - Oral Hygiene": -92.6690152447678,
+  "Sambasevam Shanmugam - Kaathaadi": -75.84657683863496,
+  "Side Effects Project - Sing With Me": -80.62607127116608,
+  "Speak Softly - Broken Man": -80.74258065763638,
+  "Speak Softly - Like Horses": -83.18828065479383,
+  "The Easton Ellises (Baumi) - SDRNR": -92.69735102270702
+ },
+ "settings": {
+  "blocks": {
+   "short": 132352,
+   "app": 242432,
+   "long": 462592
+  },
+  "chunks": {
+   "short": 155232,
+   "app": 265041,
+   "long": 485100
+  },
+  "overlap": 22016,
+  "pad": 242550,
+  "leak_floor": 0.0001,
+  "skip_db": -30.0,
+  "device": "mps"
+ },
+ "means": {
+  "short": {
+   "leak_db": -23.829764502176623,
+   "leak": 0.011223703941295148,
+   "vocals": 6.0272178535906e-06,
+   "other": 0.685186138097155,
+   "resid": 0.30380618575256063,
+   "level_db": -8.616336894881847,
+   "sdr_vs_sw": 6.637701073126013,
+   "nonfinite": 0.0
+  },
+  "app": {
+   "leak_db": -24.07802229222212,
+   "leak": 0.011177690025666489,
+   "vocals": 5.661314804469255e-06,
+   "other": 0.6877333046039197,
+   "resid": 0.30132728294208844,
+   "level_db": -8.69613708926791,
+   "sdr_vs_sw": 6.986993006049903,
+   "nonfinite": 0.0
+  },
+  "long": {
+   "leak_db": -24.093841161361482,
+   "leak": 0.011221426264203896,
+   "vocals": 5.693456761206044e-06,
+   "other": 0.6857411069138323,
+   "resid": 0.3032711424062749,
+   "level_db": -8.687103899691301,
+   "sdr_vs_sw": 6.995948513830124,
+   "nonfinite": 0.0
+  }
+ },
+ "gaps": {
+  "P1_leak_long_minus_app": {
+   "n": 38,
+   "mean": 0.015818869139363572,
+   "ci95": [
+    -0.24426745959039267,
+    0.3290592622009751
+   ],
+   "ci975": [
+    -0.2788713371763555,
+    0.3859774658538001
+   ],
+   "better": 20,
+   "worse": 16
+  },
+  "P2_sdr_vs_sw_long_minus_app": {
+   "n": 38,
+   "mean": 0.008955507780221484,
+   "ci95": [
+    -0.14210311270899662,
+    0.18868228224763825
+   ],
+   "ci975": [
+    -0.16084971602805892,
+    0.22200478601673643
+   ],
+   "better": 17,
+   "worse": 21
+  },
+  "P1_leak_long_minus_short": {
+   "n": 38,
+   "mean": 0.264076659184859,
+   "ci95": [
+    -0.0461841268419529,
+    0.6139333907909558
+   ],
+   "ci975": [
+    -0.0860851449416704,
+    0.6752807071317888
+   ],
+   "better": 18,
+   "worse": 18
+  },
+  "P2_sdr_vs_sw_long_minus_short": {
+   "n": 38,
+   "mean": 0.35824744070411285,
+   "ci95": [
+    0.10159874337334557,
+    0.6578683959788673
+   ],
+   "ci975": [
+    0.07036825429537237,
+    0.7107298588466985
+   ],
+   "better": 27,
+   "worse": 11
+  }
+ },
+ "self_agreement_sdr_vs_long (agreement, favours long by construction)": {
+  "app": 16.257176108932953,
+  "short": 14.045391021017972
+ },
+ "songs_with_zero_padding": [],
+ "verdict": "NO-GO"
+}
