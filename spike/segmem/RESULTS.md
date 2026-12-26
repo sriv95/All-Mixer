@@ -655,3 +655,55 @@ Candidate: snap_4283 of a 5400-step run (lr 1e-5, crops of 97 to 280 frames, tar
 - A first run was stopped at step 889, 1.03 dB below shipped. The sw config sets dropout to 0.1 and training used it. The PC training set also had empty drums and other stems. Both are fixed in `spike/duality_ft/ft_common.py` and `spike/finetune/teacher_data.py`.
 
 Files: `results/sw_ft_gate_base.json`, `results/sw_ft_gate_cand.json`, `results/sw_ft_pick.json`, `results/sw_ft_check_verdict.json`.
+
+## Guitar split chunk gap: rules, fixed before the full run
+
+Question: how much does becruily's Mel-Band RoFormer guitar model lose at the app's chunk compared with a long chunk? It only decides whether a short-chunk fine-tune is worth planning. Full-run results are not here yet.
+
+Setup: MUSDB18-HQ test, `spike/finetune/eval_set.json` windows (30 s from 30 s; silent-vocal song left out, 49 songs), this Mac (mps). Input is mixture minus true vocals. All conditions use the app's streaming scheme (`src/ml/roformer.ts`) with the same 22016 overlap; only the block changes. The model also gets the history the app gives it (chunk minus block): the app's chunk is 6.0 s, a 5.5 s block plus 0.5 s history.
+
+| condition | block | model chunk (samples, s) |
+|---|---|---|
+| short | 132352 | 155232, 3.52 |
+| app | 242432 | 265041, 6.01 |
+| long | 462592 | 485100, 11.00 (the yaml's `audio.chunk_size`) |
+
+The stream starts 242550 samples (5.5 s) before the window and reads real song audio until the block that completes the window.
+
+Measures, per song and condition:
+
+- P1, true stems: drums+bass energy share of the guitar output (`shares()` in `spike/bench/guitar_bench.py`), in dB with a floor of -40 dB. Lower is better. Vocals, other and resid shares and the output level are stored too.
+- P2, independent model: SDR of the output against the guitar stem of sw (BS-RoFormer SW, long mode, full mixture).
+- S: SDR of app and short against becruily's own long output. This is agreement, and it favours long by construction.
+
+A song is skipped when the sw guitar stem in the window is more than 30 dB below the accompaniment (RMS). The rule uses sw only.
+
+Statistics (`stats_guitar_gap.py`): per-song gap long minus app (main) and long minus short, signed so positive means long is better; mean, 95% and 97.5% CI by paired bootstrap (10k, seed 0), songs better and worse, n.
+
+GO rule, on long minus app, with the 97.5% CI because there are two main measures:
+
+- GO: the lower bound is above 0 on P1 or P2, and the other one is not significantly against long.
+- NO-GO: not GO, and the upper bound is below 0.5 dB on P1 and below 0.3 dB on P2.
+- INCONCLUSIVE: anything else, including P1 and P2 significantly disagreeing.
+
+S never decides.
+
+What the measures cannot show:
+
+- P1 says nothing about missing guitar, or about keys and other `other` content wrongly kept as guitar. A model that outputs less guitar can also leak less (read it with the level and other shares).
+- P2 can reward mistakes both models share, and sw itself uses long context, which may favour long.
+- S only shows that outputs differ, not which one is right.
+- MUSDB has no guitar stem, and `other` is never guitar quality.
+
+Chunker check (`guitar_gap_parity.py`): an identity model returns its input (max error 2.4e-07, all three conditions). Against the real `GuitarStage` (guitar.onnx fp16, WebGPU in Chrome) over 16.0 s, the torch fp32 app path gets 35.0 dB SDR where guitar plays (Angels In Amplifiers - I'm Alright, output -6.8 dB under the accompaniment; long block 15.7, short 11.0) and 20.0 dB on a window with almost none (AM Contra - Heart Peripheral, -37.9 dB; a song the skip rule drops).
+
+Cause of the difference (`guitar_gap_identity.py`): WebGPU fp16 arithmetic, not chunking. The app's model input matches torch's STFT of the torch chunks at 136 dB, and its masks stitched in torch match `GuitarStage` at 122 dB or more. On that same input, against torch fp32 (quiet / guitar window): WebGPU fp16 19.5 / 35.0 dB, ONNX fp16 on CPU 38.9 / 49.0, torch fp16 on mps 46.9 / 60.5, torch fp32 with the export's RMSNorm rewrite 57.8 / 103.3.
+
+Run (repo root; `$D` = absolute path of `musdb18hq/test`, only read; resumable):
+
+```
+.venv/bin/python -I spike/segmem/guitar_gap_parity.py --data $D --dir <scratch> --song <name>
+.venv/bin/python -I spike/segmem/guitar_gap_identity.py --data $D --dir <scratch> --song <name>
+.venv/bin/python -I spike/segmem/eval_guitar_gap.py --data $D --cache .cache/guitar-gap/sw --out spike/segmem/results/guitar_gap.json
+.venv/bin/python -I spike/segmem/stats_guitar_gap.py spike/segmem/results/guitar_gap.json spike/segmem/results/guitar_gap_stats.json
+```
