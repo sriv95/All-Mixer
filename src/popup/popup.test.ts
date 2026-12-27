@@ -72,7 +72,7 @@ async function load(o: Opts = {}) {
       ),
     },
     runtime: { sendMessage },
-    storage: { local: { get: vi.fn().mockResolvedValue(o.local ?? {}) }, onChanged: { addListener: vi.fn() } },
+    storage: { local: { get: vi.fn().mockResolvedValue(o.local ?? {}), set: vi.fn().mockResolvedValue(undefined) }, onChanged: { addListener: vi.fn() } },
   });
   // Animations finish at once, so panels that leave are gone after one settle.
   (await import('motion/react')).MotionGlobalConfig.skipAnimations = true;
@@ -857,6 +857,15 @@ describe('popup', () => {
       expect(banner()!.textContent).toMatch(/Separating live.*0\.3 s audio delay/);
     });
 
+    // A finished download (first, update, supported models) makes the tab probe again while the popup stays open.
+    it.each(['unavailable', 'stopped'] as const)('%s: keeps polling, so a probe that starts later shows', async (state) => {
+      const o: Opts = { stored: { mode: 'separate', mlModel: 'duality' }, status: sep('on', { choice: { state, cause: 'the High quality model is not downloaded' } }, 'bypass', 0) };
+      await load(o);
+      expect(kind()).toBe(state);
+      o.status = sep('on', { choice: { state: 'on' } }, 'ml', 2000);
+      await vi.waitFor(() => expect(kind()).toBe('live'), { timeout: 4000 });
+    });
+
     it('unavailable shows the cause and that the original plays, with no retry buttons', async () => {
       await load({ stored: { mode: 'separate' }, status: sep('on', { choice: { state: 'unavailable', cause: 'no webgpu' } }, 'bypass', 0) });
       expect(kind()).toBe('unavailable');
@@ -1091,5 +1100,40 @@ describe('popup', () => {
         expect(box()).toBeNull();
       });
     });
+  });
+});
+
+describe('popup High quality notice', () => {
+  const notice = () => document.getElementById('hq-notice');
+  const local = { hqNotice: true };
+
+  it.each([
+    ['mdx', 'You are on Fast (Default) for now. Choose High quality again to download it (about 440 MB).'],
+    ['deux', 'Choose High quality again to download it (about 440 MB).'],
+    ['duality', 'Download it under Advanced to use it (about 440 MB).'],
+  ])('with %s selected says only what is true', async (mlModel, text) => {
+    await load({ stored: { mlModel }, local });
+    expect(notice()!.querySelector('h2')!.textContent).toBe('High quality has a new model');
+    expect(notice()!.querySelector('p')!.textContent).toBe(text);
+  });
+
+  it('goes away on Dismiss and stores that', async () => {
+    await load({ local });
+    el('hq-notice-dismiss').click();
+    await settle();
+    expect(notice()).toBeNull();
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ hqNotice: false });
+  });
+
+  it('goes away when the flag is cleared while the popup is open', async () => {
+    await load({ local });
+    const listeners = vi.mocked(chrome.storage.onChanged.addListener).mock.calls.map((c) => c[0]);
+    await act(async () => listeners.forEach((l) => l({ hqNotice: { newValue: false } }, 'local')));
+    expect(notice()).toBeNull();
+  });
+
+  it.each([['fresh install', {}], ['dismissed or downloaded', { hqNotice: false }]])('is not shown: %s', async (_name, stored) => {
+    await load({ local: stored });
+    expect(notice()).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { DELAY_RANGE } from '../ml/rof-plan';
 import type { MlModel } from '../worklet/protocol';
 import { gpuOptions, gpuSelected, hasShaderF16, probeGpuNames, type GpuNames } from '../shared/gpu';
 import { useModels } from './models';
+import { HqNotice } from './HqNotice';
 import { MODEL_CHOICES, ModelRow } from './model-row';
 import { ExportSection, type ExportApi } from './ExportSection';
 import { PreloadBanner, ProcessingRow, SegmemRow, type PreloadApi } from './PreloadUi';
@@ -134,11 +135,11 @@ export function App() {
   // The delay the ML engine applies now (it snaps to a segment size); only while it runs.
   const sepLatency = loaded?.s?.separation?.latency;
   const usingS = view.kind === 'live' && sepLatency?.engine === 'ml' ? (sepLatency.processingMs / 1000).toFixed(2) : null;
-  // While the separator starts or ML warms up, poll so the banner moves on by itself; while live, slowly, to catch a stop.
+  // While the separator starts or ML warms up, poll so the banner moves on by itself. Otherwise in Separate mode, slowly:
+  // the tab changes state without the popup (a stop; a model download ends and the engine probes again).
   const exporting = loaded?.s?.export?.state === 'running' || loaded?.s?.preload?.state === 'loading';
-  // Preload mode: the state of the cache can change under the popup (an ad, another video).
   const preloadMode = settings.mode === 'separate' && settings.preload;
-  const pollMs = exporting ? EXPORT_POLL_MS : view.kind === 'warming' ? LOADING_POLL_MS : view.kind === 'live' || preloadMode ? LIVE_POLL_MS : null;
+  const pollMs = exporting ? EXPORT_POLL_MS : view.kind === 'warming' ? LOADING_POLL_MS : settings.mode === 'separate' ? LIVE_POLL_MS : null;
   useEffect(() => {
     if (pollMs === null) return;
     const t = setTimeout(() => void refresh(), pollMs);
@@ -229,6 +230,7 @@ export function App() {
           </div>
         ) : (
           <>
+        {!blocked && <HqNotice model={settings.mlModel} />}
         {!noContent && <Tabs mode={separate ? 'separate' : 'default'} onMode={(mode) => update({ mode })} />}
         <AnimatePresence mode="wait" custom={separate ? 1 : -1}>
         {separate ? (

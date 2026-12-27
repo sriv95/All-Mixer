@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelFiles } from '../shared/model-files';
-import { migrateModels } from './migrate';
+import { endHqNotice, migrateModels } from './migrate';
 
 function setup(names: string[], d: Record<string, unknown>) {
   const m = new Set(names);
@@ -35,7 +35,7 @@ describe('migrateModels', () => {
     };
     const s = setup(chunks, d);
     await migrateModels(s.area, s.files);
-    expect(Object.keys(d).sort()).toEqual(['mlSpeeds', 'modelInstalled.deux']);
+    expect(Object.keys(d).sort()).toEqual(['hqNotice', 'mlSpeeds', 'modelInstalled.deux']);
     expect(Object.keys(d.mlSpeeds as object)).toEqual([]);
     expect([...s.m].some((n) => /kara2|kim2|roformer/.test(n))).toBe(false);
   });
@@ -88,5 +88,58 @@ describe('migrateModels', () => {
       expect([...s.m].sort()).toEqual([...legacy, mem[0]].sort());
       expect(d['modelInstalled.duality']).toBeDefined();
     });
+  });
+});
+
+describe('High quality notice flag', () => {
+  const kim2 = { 'modelInstalled.kim2': { version: 1, files: {} } };
+  const tabs = (mlModel: string) => Promise.resolve({ 'tab:1': { mlModel }, 'tabhost:1': 'www.youtube.com' });
+
+  it.each([
+    ['downloaded', { ...kim2 }, tabs('deux')],
+    ['run on this GPU', { mlSpeeds: { 'kim2|1|0.3|gpu': { baseMs: 1, at: 1 } } }, tabs('mdx')],
+    ['selected in a tab', {}, tabs('kim2')],
+  ])('turns on when Kim Vocal 2 was %s', async (_name, d: Record<string, unknown>, session) => {
+    const s = setup([], d);
+    await migrateModels(s.area, s.files, session);
+    expect(d.hqNotice).toBe(true);
+    await migrateModels(s.area, s.files); // a second run, evidence gone
+    expect(d.hqNotice).toBe(true);
+  });
+
+  it('stays off on a fresh install and for someone who never had it', async () => {
+    const d: Record<string, unknown> = { 'modelInstalled.deux': { version: 1, files: {} } };
+    const s = setup([], d);
+    await migrateModels(s.area, s.files, tabs('deux'));
+    await migrateModels(s.area, s.files);
+    expect(d.hqNotice).toBeUndefined();
+  });
+
+  it('never comes back after it was dismissed', async () => {
+    const d: Record<string, unknown> = { ...kim2, hqNotice: false };
+    const s = setup([], d);
+    await migrateModels(s.area, s.files, tabs('kim2'));
+    expect(d.hqNotice).toBe(false);
+  });
+
+  it('is set before anything is dropped, so a worker stopped partway keeps it', async () => {
+    const d: Record<string, unknown> = { ...kim2 };
+    const s = setup(['v1-kim2.onnx.0000'], d);
+    s.files.remove = () => Promise.reject(new Error('stopped'));
+    await expect(migrateModels(s.area, s.files)).rejects.toThrow('stopped');
+    expect(d.hqNotice).toBe(true);
+  });
+
+  it.each(['duality', 'duality-mem'])('ends for good once %s is downloaded', async (id) => {
+    const d: Record<string, unknown> = { hqNotice: true };
+    const s = setup([], d);
+    await endHqNotice(s.area);
+    expect(d.hqNotice).toBe(true);
+    d[`modelInstalled.${id}`] = { version: 3, files: {} };
+    await endHqNotice(s.area);
+    expect(d.hqNotice).toBe(false);
+    delete d[`modelInstalled.${id}`]; // uninstalled later
+    await migrateModels(s.area, s.files);
+    expect(d.hqNotice).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { LyricsCache } from './lyrics-cache';
 import { findLrcmuxLyrics } from '../lyrics/lrcmux';
 import { findLyrics, searchLyrics } from '../lyrics/lrclib';
 import { ModelManager } from './model-manager';
-import { migrateModels } from './migrate';
+import { endHqNotice, migrateModels } from './migrate';
 import { opfsFiles } from '../shared/model-files';
 import { Badges } from './badge';
 import type { FoundLyrics } from '../lyrics/lrclib-types';
@@ -23,7 +23,10 @@ function install(id: ModelId): Promise<void> {
 }
 
 // Removed models (RoFormer, Kim Vocal 2, kara2): clean up their files and records (migrate.ts). Idempotent.
-const migrate = () => void migrateModels(chrome.storage.local, opfsFiles()).catch((e) => console.error('[All Mixer!] model migration', e));
+const migrate = () => void migrateModels(chrome.storage.local, opfsFiles(), chrome.storage.session.get(null)).catch((e) => console.error('[All Mixer!] model migration', e));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('modelInstalled.'))) void endHqNotice(chrome.storage.local);
+});
 chrome.runtime.onInstalled.addListener(migrate);
 chrome.runtime.onStartup.addListener(migrate);
 

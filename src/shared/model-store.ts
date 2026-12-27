@@ -64,6 +64,9 @@ export interface RemoteModel {
   files: ModelFileSizes;
 }
 
+/** chrome.storage.local: true while the popup tells a former Kim Vocal 2 user about the new High quality model; false once that is over. */
+export const HQ_NOTICE_KEY = 'hqNotice';
+
 /** chrome.storage.local keys, one set per model. */
 export const keyInstalled = (id: ModelId): string => `modelInstalled.${id}`;
 export const keyRemote = (id: ModelId): string => `modelRemote.${id}`;

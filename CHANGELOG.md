@@ -18,7 +18,7 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ### Changed
 
-- **High quality now uses the Duality model** in place of Kim Vocal 2. It is a one-time download of about 440 MB (Kim Vocal 2 was about 33 MB). If you used High quality, the update deletes the old model. Choose High quality again and click **Download**.
+- **High quality now uses the Duality model** in place of Kim Vocal 2. It is a one-time download of about 440 MB (Kim Vocal 2 was about 33 MB). If you used High quality, the update deletes the old model and you start on Fast (Default). The popup tells you this until you dismiss it or download the new model. Choose High quality again and click **Download**.
 - **The Default model is now called Fast (Default)** and was retrained to separate more cleanly. It is still built in. On a GPU without fp16 support, the popup offers an update for its downloaded version.
 - **Best Vocal and Best Instrumental offer an update** that adds session memory. Best Vocal also gets retrained weights. Your installed model keeps working until you update.
 - **Separate settings are now remembered for each site**, also after you restart the browser. A new tab, or a tab that moves to another site, starts in Default mode. Turning Separate mode on restores that site's settings.
@@ -26,6 +26,7 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ### Fixed
 
+- A popup left open during a model download now shows when separation starts. Before, it kept saying separation was unavailable until you opened it again.
 - In Separate mode, a change of the player's volume or mute now takes effect in step with the delayed sound.
 - The video now waits behind the spinner until the separated sound is ready, on first load, after a change of the delay limit and when you press play during the wait.
 - When separation stops and the original sound returns, the video goes back so that you do not miss a part.
