@@ -8,15 +8,30 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+### Added
+
+- **Session memory** for High quality, Best Vocal and Best Instrumental. The model reuses what it just heard to separate better. Pick it under **Advanced**: **Auto** (the default) keeps it on while your GPU keeps up, **Always on** stops with an error if your GPU is too slow, and **Always off** uses less GPU. The choice also applies to Preload Audio and Export.
+- **Two more lyrics sources: lrcmux and YouTube Music.** You can pick them in the "Lyrics source" menu. **Auto** asks lrcmux when LRCLIB has no synced lyrics and the video has no manual captions. It shows YouTube Music's plain lyrics when it finds no synced lyrics or captions.
+- The **Delay limit** hint shows the delay in use while Separate mode runs.
+
 ### Changed
 
-- **The Default model is now called Fast (Default).** Nothing else changes: it is still built in and still the one selected at first.
-- **New High quality model (Duality) for clearer vocal removal.** It downloads once when you pick it.
-- **Fast (Default) was retrained on Deux teacher targets** (+3.2 dB SDR at the 3 s gate vs the original), and **High quality (Duality) was fine-tuned on Deux teacher targets.** Both separate vocals more cleanly.
+- **High quality now uses the Duality model** in place of Kim Vocal 2. It is a one-time download of about 440 MB (Kim Vocal 2 was about 33 MB). If you used High quality, the update deletes the old model. Choose High quality again and click **Download**.
+- **The Default model is now called Fast (Default)** and was retrained to separate more cleanly. It is still built in. On a GPU without fp16 support, the popup offers an update for its downloaded version.
+- **Best Vocal and Best Instrumental offer an update** that adds session memory. Best Vocal also gets retrained weights. Your installed model keeps working until you update.
+- **Separate settings are now remembered for each site**, also after you restart the browser. A new tab, or a tab that moves to another site, starts in Default mode. Turning Separate mode on restores that site's settings.
+- High quality, Best Vocal and Best Instrumental now keep more spare time for each processing step, to avoid stopping in the middle of a song. On a GPU near its limit they may use a different delay or refuse to start.
 
-### Removed
+### Fixed
 
-- **Best Karaoke is removed.** It leaked the full mix in some chunks on some GPUs (seen on an RTX 3060 Ti) and its quality was low. If you had it selected, you now get Default. The backing vocal split and the Backing slider are gone with it.
+- In Separate mode, a change of the player's volume or mute now takes effect in step with the delayed sound.
+- The video now waits behind the spinner until the separated sound is ready, on first load, after a change of the delay limit and when you press play during the wait.
+- When separation stops and the original sound returns, the video goes back so that you do not miss a part.
+- The end of a YouTube ad no longer holds the video as if the song were ending.
+- YouTube captions for lyrics now load after your lyrics settings are read, and load again when you turn lyrics back on. A CC button press during loading is no longer undone.
+- If a model returns an invalid block of sound, the extension now drops it instead of playing it.
 
 ## [1.2.0] - 2026-11-18
 

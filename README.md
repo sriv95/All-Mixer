@@ -40,12 +40,12 @@ Click **Add to Chrome**, then reload any open YouTube tabs and click the toolbar
 3. Tick **Separate mode** to mix vocal and instrumental. The first time, the popup offers a one-time model download for the higher quality models. Separate mode needs a computer with a GPU (WebGPU).
 4. Under **Advanced** you can change the model, the delay limit, the GPU and Split instrumental.
 
-Separate mode delays the sound by about 2 seconds (3 seconds with High quality, its minimum); the picture is delayed by the same time so they stay in sync. A longer delay limit gives a cleaner split.
+Separate mode delays the sound by about 2 seconds (at least 3 seconds with High quality, Best Vocal and Best Instrumental); the picture is delayed by the same time so they stay in sync. A longer delay limit gives a cleaner split.
 
 ## Requirements for Separate mode
 
 - Chrome 120 or newer, with WebGPU on a real GPU (software rendering does not work).
-- **Default model:** any such GPU. If it has no fp16 support, the popup offers a one-time **Download supported models**.
+- **Fast (Default) model:** any such GPU. If it has no fp16 support, the popup offers a one-time **Download supported models**.
 - **Other models and Split Instrumental:** the GPU must support **fp16**.
     - Listed as supported (fp16): Apple Silicon, NVIDIA RTX series, AMD Vega and AMD RX 5000 series or newer
 
@@ -53,7 +53,7 @@ To check your GPU, open [webgpureport.org](https://webgpureport.org) and look fo
 
 ## Privacy
 
-Everything runs on your computer. The extension only contacts the lyrics service LRCLIB (for lyrics) and Hugging Face (to download the models you choose). Read the full [Privacy Policy](PRIVACY.md).
+Everything runs on your computer. For lyrics the extension contacts LRCLIB, lrcmux and YouTube Music. For the models you choose it contacts Hugging Face. Read the full [Privacy Policy](PRIVACY.md).
 
 ## Report a bug or request a feature
 
@@ -81,7 +81,7 @@ Not right now. Separating audio on Firefox is 3x slower than Chrome. We'll look 
 ## Credits
 
 - [Spleeter](https://github.com/deezer/spleeter) (Deezer)
-- Default Model: [MDX-Net](https://github.com/Anjok07/ultimatevocalremovergui) 
+- Fast (Default) Model: [MDX-Net](https://github.com/Anjok07/ultimatevocalremovergui) 
 - High-Quality Model: [Mel-Band RoFormer Duality](https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality) by Aname-Tommy (Apache-2.0), fine-tuned on Deux teacher targets
 - Best-Vocal Model: [mel-band-roformer-deux](https://huggingface.co/becruily/mel-band-roformer-deux)
 - Drum Splitting Model: [SCNet](https://github.com/starrytong/SCNet) , ( Tran Small checkpoint from [ZFTurbo](https://github.com/ZFTurbo/Music-Source-Separation-Training) )
