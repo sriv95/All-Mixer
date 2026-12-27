@@ -274,8 +274,10 @@ SOFTWARE.
 4. UVR MDX-Net 9482 (vocal separation weights, UVR_MDXNET_9482.onnx; shipped as fp16 weights, ml/mdx.onnx)
    Ultimate Vocal Remover (UVR) project: Anjok07 and aufr33 (training), TRvlvr (model hosting). MIT licence.
    https://github.com/Anjok07/ultimatevocalremovergui (MIT per the repository's licence metadata)
-   Weights downloaded from https://github.com/TRvlvr/model_repo (release "all_public_uvr_models").
-   Changes: fp32 weights converted to fp16 (inputs and outputs stay fp32) and the time axis made dynamic;
+   Original weights downloaded from https://github.com/TRvlvr/model_repo (release "all_public_uvr_models").
+   Changes: we retrained the weights (fine-tuned on outputs of the deux model below as teacher, with MUSDB18-HQ
+   and Song Describer songs; spike/finetune/train_mdx.py), converted them from fp32 to fp16 (inputs and outputs stay
+   fp32; the download for GPUs without fp16 support stays fp32) and made the time axis dynamic;
    scripts/mdx-to-fp16.py. Model code is not used; the STFT / iSTFT around the model is our own (src/ml/mdx.ts).
    Note: neither repository ships a LICENSE file at the time of writing (checked 2026-10-06); the MIT
    terms below are the standard text, credited to the UVR authors.
@@ -313,6 +315,9 @@ SOFTWARE.
    The ONNX file (fp16, STFT removed, RMSNorm rewritten for fp16) is built by scripts/export-roformer.py and
    downloaded by the user from a Hugging Face repo at run time (src/shared/model-store.ts), not packed in the extension. The licence of the unwa weights was not verified when this was added (a secondary source says MIT):
    read the LICENSE of the upstream repository before publishing the converted model file.
+   Changes (deux): in the current download (deux-mem) we fine-tuned the weights on short chunks, with the original deux
+   as teacher on MUSDB18-HQ songs (spike/duality_ft/train_duality.py --model deux), and added segment memory inputs
+   at export (spike/segmem/export_segmem.py).
 ================================================================
 
 ================================================================
@@ -320,7 +325,9 @@ SOFTWARE.
    Aname-Tommy, "Mel-Band-Roformer_Duality" (duality_v1.ckpt), huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality.
    Licence: Apache License 2.0, as stated on the model card (checked 2026-11-22). The card names no copyright holder.
    The full Apache 2.0 text is in section 2 above.
-   Changes: exported to ONNX (spike/duality/export_teacher.py) and converted to fp16; the original checkpoint is not redistributed.
+   Changes: we fine-tuned the weights (on short chunks, with outputs of the deux model above as teacher plus MUSDB18-HQ
+   vocals; spike/duality_ft/train_duality.py), exported them to ONNX (spike/duality_ft/export_duality.py; with segment
+   memory inputs, spike/segmem/export_segmem.py) and converted them to fp16; the original checkpoint is not redistributed.
 ================================================================
 
 Export section (MP3 / MP4 export, loaded from export/engine.js only when an export starts)
