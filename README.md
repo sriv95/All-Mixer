@@ -80,11 +80,12 @@ Not right now. Separating audio on Firefox is 3x slower than Chrome. We'll look 
 
 ## Credits
 
-- [Spleeter](https://github.com/deezer/spleeter) (Deezer)
-- Fast (Default) Model: [MDX-Net](https://github.com/Anjok07/ultimatevocalremovergui) 
-- High-Quality Model: [Mel-Band RoFormer Duality](https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality) by Aname-Tommy (Apache-2.0), fine-tuned on Deux teacher targets
-- Best-Vocal Model: [mel-band-roformer-deux](https://huggingface.co/becruily/mel-band-roformer-deux)
-- Drum Splitting Model: [SCNet](https://github.com/starrytong/SCNet) , ( Tran Small checkpoint from [ZFTurbo](https://github.com/ZFTurbo/Music-Source-Separation-Training) )
-- Best Instrumental Model: [BS-RoFormer-SW-6stem](https://huggingface.co/FractalSurfer/BS-RoFormer-SW-6stem)
+- [Spleeter](https://github.com/deezer/spleeter) (Deezer, MIT), ONNX conversion by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+- Fast (Default) model: MDX-Net 9482 from [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) and its developers, retrained on Deux teacher targets (no licence stated for the weights)
+- High quality model: [Mel-Band RoFormer Duality](https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality) by Aname-Tommy (Apache-2.0), fine-tuned on Deux teacher targets
+- Best Vocal model: [mel-band-roformer-deux](https://huggingface.co/becruily/mel-band-roformer-deux) by becruily (CC BY-NC 4.0, non-commercial), fine-tuned
+- Drum split model: [SCNet](https://github.com/starrytong/SCNet) Tran Small, checkpoint from [ZFTurbo](https://github.com/ZFTurbo/Music-Source-Separation-Training) (no licence stated for the weights)
+- Guitar split model: [mel-band-roformer-guitar](https://huggingface.co/becruily/mel-band-roformer-guitar) by becruily (non-commercial)
+- Best Instrumental model: [BS-RoFormer-SW-6stem](https://huggingface.co/FractalSurfer/BS-RoFormer-SW-6stem), a mirror (trainer and licence not confirmed)
 
-Licenses of the bundled models are in [THIRD_PARTY_NOTICES.txt](public/ml/THIRD_PARTY_NOTICES.txt).
+Model weights keep their own terms, not the license above. Sources and terms for every model are in [THIRD_PARTY_NOTICES.txt](public/ml/THIRD_PARTY_NOTICES.txt).

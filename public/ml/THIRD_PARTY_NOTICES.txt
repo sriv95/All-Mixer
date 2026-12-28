@@ -1,10 +1,15 @@
 THIRD-PARTY NOTICES — All Mixer! ML separation
 Licence texts below are copied verbatim from the upstream repositories (master/main branches, fetched 2026-10-04).
+The terms of the model weights were checked on 2026-12-28. The extension's own licence does not apply to third-party
+weights. Where a section says that no licence is stated, we do not claim any permission from the author.
 
 ================================================================
 1. Spleeter (vocals/accompaniment 2-stem U-Net weights)
    Copyright (c) 2019-present, Deezer SA. MIT licence.
    https://github.com/deezer/spleeter
+   Files: ml/vocals.onnx (bundled) and compat-vocals.onnx (model id "compat"), both through the conversion in section 2.
+   The Spleeter paper says the source code and pre-trained models are distributed under an MIT licence:
+   https://github.com/deezer/spleeter/blob/master/paper.md
 ================================================================
 
 MIT License
@@ -30,9 +35,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
-2. sherpa-onnx Spleeter ONNX conversion (vocals.fp16.onnx)
-   k2-fsa / sherpa-onnx contributors. Apache License 2.0.
-   https://github.com/k2-fsa/sherpa-onnx (release: source-separation-models)
+2. sherpa-onnx Spleeter ONNX conversion (ml/vocals.onnx, bundled, fp16; compat-vocals.onnx, model id "compat", fp32)
+   k2-fsa / sherpa-onnx contributors. The repository is Apache License 2.0; the model archives state no licence.
+   https://github.com/k2-fsa/sherpa-onnx/releases/tag/source-separation-models
    The model is redistributed with one modification: the time axis (dim 2) of the
    graph inputs/outputs is changed from the fixed value 512 to the symbolic dimension "T".
    The upstream repository ships no NOTICE file.
@@ -271,75 +276,123 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
-4. UVR MDX-Net 9482 (vocal separation weights, UVR_MDXNET_9482.onnx; shipped as fp16 weights, ml/mdx.onnx)
-   Ultimate Vocal Remover (UVR) project: Anjok07 and aufr33 (training), TRvlvr (model hosting). MIT licence.
-   https://github.com/Anjok07/ultimatevocalremovergui (MIT per the repository's licence metadata)
-   Original weights downloaded from https://github.com/TRvlvr/model_repo (release "all_public_uvr_models").
-   Changes: we retrained the weights (fine-tuned on outputs of the deux model below as teacher, with MUSDB18-HQ
-   and Song Describer songs; spike/finetune/train_mdx.py), converted them from fp32 to fp16 (inputs and outputs stay
-   fp32; the download for GPUs without fp16 support stays fp32) and made the time axis dynamic;
-   scripts/mdx-to-fp16.py. Model code is not used; the STFT / iSTFT around the model is our own (src/ml/mdx.ts).
-   Note: neither repository ships a LICENSE file at the time of writing (checked 2026-10-06); the MIT
-   terms below are the standard text, credited to the UVR authors.
+4. UVR MDX-Net 9482, retrained by us (Fast model)
+   Files: ml/mdx.onnx (bundled, fp16) and compat-mdx.onnx (model id "compat", fp32; compat is this retrained 9482 plus
+   the sherpa Spleeter fp32 conversion of section 2, compat-vocals.onnx).
+   Author: the developers of Ultimate Vocal Remover (UVR). An earlier version of their README (commit a5f88453) says "UVR's core developers trained all
+   of the models provided in this package (except for the Demucs v3 and v4 4-stem models)":
+   https://github.com/Anjok07/ultimatevocalremovergui/blob/a5f88453bfb2b38b05a965bcf67727243e0cbf19/README.md
+   We found no page that names who trained 9482. The file was uploaded by TRvlvr.
+   Source: https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models (UVR_MDXNET_9482.onnx)
+   Licence: no licence is stated for these weights. UVR's licence says: "The MIT license covers the UVR code only. It
+   does not cover the libraries, programs, fonts, networks or models that UVR brings together."
+   https://github.com/Anjok07/ultimatevocalremovergui/blob/master/README.md#license
+   The same section asks: "For all third-party application developers who wish to use UVR's code or models, please honor
+   the MIT license by providing credit to UVR and its developers." We credit UVR and its developers. This project is not
+   part of or endorsed by UVR.
+   Changes: we retrained the weights (fine-tuned on outputs of the deux model of section 5 as teacher, with MUSDB18-HQ
+   and Song Describer songs, see section 10; spike/finetune/train_mdx.py), converted ml/mdx.onnx from fp32 to fp16
+   (inputs and outputs stay fp32) and made the time axis dynamic; scripts/mdx-to-fp16.py. Older hosted versions of
+   compat-mdx.onnx are not retrained. Model code is not used; the STFT / iSTFT around the model is our own (src/ml/mdx.ts).
+   Non-commercial: UVR states no such term for the weights. The training material is non-commercial in part (section 10),
+   including the teacher outputs (CC BY-NC 4.0). Whether those terms reach the retrained weights is not settled.
 ================================================================
 
-MIT License
-
-Copyright (c) the Ultimate Vocal Remover authors (Anjok07, aufr33, TRvlvr)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-================================================================
-3. Mel-Band RoFormer vocal model (optional, experimental; downloaded on request, NOT shipped in the extension or the repository)
-   Weights (one Model menu entry each):
-     roformer (legacy, not in the Model menu)  Unwa, "mel_band_roformer_kim_ft_unwa" (a fine-tune of Kimberley Jensen's Mel-Band RoFormer).
-     deux (Best Vocal)        becruily, "mel-band-roformer-deux" (huggingface.co/becruily/mel-band-roformer-deux),
-                              CC BY-NC 4.0: non-commercial use only, with attribution. Only its vocal stem is used.
+5. Mel-Band RoFormer vocal models (downloaded on request, NOT shipped in the extension or the repository)
+   Model ids "deux" and "deux-mem" (Best Vocal). Only the vocal stem is used.
+     Author: becruily, "mel-band-roformer-deux".
+     Source: https://huggingface.co/becruily/mel-band-roformer-deux
+     Licence: CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use only, with attribution.
+     Changes: converted to ONNX (fp16, STFT removed, RMSNorm rewritten for fp16; scripts/export-roformer.py). In
+     deux-mem (current version) we also fine-tuned the weights on short chunks, with the original deux as teacher on
+     MUSDB18-HQ songs (section 10; spike/duality_ft/train_duality.py --model deux), and added segment memory inputs at
+     export (spike/segmem/export_segmem.py).
+   Legacy file "roformer" (not in the Model menu): "mel_band_roformer_kim_ft_unwa", by unwa (pcunwa), a fine-tune of
+   Kimberley Jensen's Mel-Band RoFormer.
+     Source: https://huggingface.co/pcunwa/Kim-Mel-Band-Roformer-FT (no licence stated).
+     Base model: https://huggingface.co/KimberleyJSN/melbandroformer (MIT on its model card). That does not give the
+     fine-tune a licence.
+     Changes: converted to ONNX (fp16). No fine-tune.
    Code: Mel-Band RoFormer architecture (Lucidrains, ZFTurbo / audio-separator implementations).
-   The ONNX file (fp16, STFT removed, RMSNorm rewritten for fp16) is built by scripts/export-roformer.py and
-   downloaded by the user from a Hugging Face repo at run time (src/shared/model-store.ts), not packed in the extension. The licence of the unwa weights was not verified when this was added (a secondary source says MIT):
-   read the LICENSE of the upstream repository before publishing the converted model file.
-   Changes (deux): in the current download (deux-mem) we fine-tuned the weights on short chunks, with the original deux
-   as teacher on MUSDB18-HQ songs (spike/duality_ft/train_duality.py --model deux), and added segment memory inputs
-   at export (spike/segmem/export_segmem.py).
+   The ONNX files are downloaded by the user from a Hugging Face repo at run time (src/shared/model-store.ts).
 ================================================================
 
 ================================================================
-8. Mel-Band RoFormer Duality (High quality model, the vocal teacher; ONNX conversions built by us)
-   Aname-Tommy, "Mel-Band-Roformer_Duality" (duality_v1.ckpt), huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality.
+6. Mel-Band RoFormer Duality (High quality model, ids "duality" and "duality-mem"; ONNX conversions built by us)
+   Aname-Tommy, "Mel-Band-Roformer_Duality" (duality_v1.ckpt), https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality
    Licence: Apache License 2.0, as stated on the model card (checked 2026-11-22). The card names no copyright holder.
    The full Apache 2.0 text is in section 2 above.
    Changes: we fine-tuned the weights (on short chunks, with outputs of the deux model above as teacher plus MUSDB18-HQ
-   vocals; spike/duality_ft/train_duality.py), exported them to ONNX (spike/duality_ft/export_duality.py; with segment
+   vocals, see section 10; spike/duality_ft/train_duality.py), exported them to ONNX (spike/duality_ft/export_duality.py; with segment
    memory inputs, spike/segmem/export_segmem.py) and converted them to fp16; the original checkpoint is not redistributed.
+   Non-commercial: not stated by the author. The teacher outputs are CC BY-NC 4.0 and MUSDB18-HQ is non-commercial
+   (section 10). Whether those terms reach the fine-tuned weights is not settled.
+================================================================
+
+================================================================
+7. BS-RoFormer SW 6-stem (Best Instrumental model, ids "sw" and "sw-mem"; downloaded on request)
+   Author: trainer not confirmed.
+   Source: https://huggingface.co/FractalSurfer/BS-RoFormer-SW-6stem (BS-Rofo-SW-Fixed.ckpt). This is a mirror of
+   https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed, an edited version of the checkpoint.
+   Licence: not confirmed. Both model cards say "license: unknown". Licence tags on other copies are those mirrors'
+   own tags, not the author's statement.
+   Non-commercial: unknown.
+   Changes: converted to ONNX (fp16, STFT removed, RMSNorm rewritten for fp16); sw-mem adds segment memory inputs. We
+   did not fine-tune or retrain the weights.
+================================================================
+
+================================================================
+8. SCNet Tran Small (drum split, id "drums"; downloaded on request)
+   Released by ZFTurbo (Roman Solovyev).
+   Source: https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.14
+   (model_scnet_tran_sdr_8.9272.ckpt)
+   Licence: no licence stated for the weights. The training code is MIT, Copyright (c) 2024 Roman Solovyev
+   (https://github.com/ZFTurbo/Music-Source-Separation-Training); the original SCNet code is MIT, Copyright (c) 2024
+   starrytong (https://github.com/starrytong/SCNet).
+   Training data: the release says the weights were obtained on the MUSDB18 dataset only. MUSDB18 is "provided for
+   educational purposes only" and "should not be used for any commercial purpose without the express permission of the
+   copyright holders" (https://zenodo.org/records/1117372).
+   Changes: exported to ONNX (drums output only, fp32; scripts/export-scnet.py). No fine-tune.
+================================================================
+
+================================================================
+9. Mel-Band RoFormer guitar (guitar split, id "guitar"; downloaded on request)
+   Author: becruily.
+   Source: https://huggingface.co/becruily/mel-band-roformer-guitar (becruily_guitar.ckpt)
+   Licence: the model card states no licence. The author wrote on 2026-07-05: "I can add license if explicitly needed
+   but generally free to use as long as it's non commercial."
+   https://huggingface.co/becruily/mel-band-roformer-guitar/discussions/9
+   Non-commercial: yes. The statement does not mention redistribution or conversion.
+   Changes: converted to ONNX (fp16, guitar stem only). No fine-tune.
+================================================================
+
+================================================================
+10. Training material used for our fine-tuned and retrained weights (no audio is redistributed)
+   Outputs of the deux model (section 5): the model is CC BY-NC 4.0. Its card says nothing about outputs or distillation.
+     Used for: Fast (section 4), deux-mem (section 5), High quality (section 6).
+   MUSDB18-HQ (Rafii, Liutkus, Stoter, Mimilakis, Bittner), https://zenodo.org/records/3338373: "provided for
+     educational purposes only", no commercial use without the express permission of the copyright holders. It includes
+     MedleyDB tracks (CC BY-NC-SA 4.0).
+     Used for: Fast (90 songs), deux-mem (86 songs), High quality (vocals).
+   Song Describer Dataset (Manco et al.), https://zenodo.org/records/10072001: dataset CC BY-SA 4.0; each track has its
+     artist's Creative Commons licence. Of the 210 tracks used: BY 17, BY-SA 80, BY-NC 2, BY-NC-SA 111. The track list is
+     spike/finetune/songs/manifest.tsv in the repository.
+     Used for: Fast.
 ================================================================
 
 Export section (MP3 / MP4 export, loaded from export/engine.js only when an export starts)
 ================================================================
 
-6. Mediabunny (MP4 muxing and WebCodecs encoding)
-   Copyright (c) 2025-present, Vanilagy and contributors. Mozilla Public License 2.0.
+11. Mediabunny (MP4 muxing and WebCodecs encoding)
+   Copyright (c) 2026-present, Vanilagy and contributors (header of the source files in the installed package, for
+   example src/index.ts). Mozilla Public License 2.0.
    https://github.com/Vanilagy/mediabunny
    Used unmodified (npm package "mediabunny"). The MPL 2.0 source form of this file's code is available at the repository above.
 
-7. lamejs (MP3 encoder, "@breezystack/lamejs" fork of zhuker/lamejs)
-   LAME 3.98.2 ported to JavaScript. GNU Lesser General Public License 3.0 (LAME: LGPL 2.0 or later).
-   https://github.com/zhuker/lamejs, https://github.com/breezystack/lamejs, https://lame.sourceforge.io/
+12. lamejs (MP3 encoder, "@breezystack/lamejs" fork of zhuker/lamejs)
+   LAME ported to JavaScript (dist/lamejs.js of the package sets version 3.98.4). The npm package states LGPL-3.0
+   (https://www.npmjs.com/package/@breezystack/lamejs). LAME's source header states GNU Library General Public License
+   version 2 or later (https://sourceforge.net/p/lame/svn/HEAD/tree/trunk/lame/libmp3lame/lame.c).
+   https://github.com/zhuker/lamejs, https://github.com/gideonstele/lamejs, https://lame.sourceforge.io/
    Used unmodified, as a separate ES module chunk in the build (dist/export/engine.js), so it can be replaced with another build of lamejs by
    rebuilding the extension from this repository (bun run build).
