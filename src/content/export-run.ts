@@ -6,7 +6,7 @@ import { needsSeparation, normalizeExportOptions, stemsOf, type ExportOptions, t
 import type { ExportAnswer } from '../shared/messages';
 import type { LyricLine } from '../lyrics/types';
 import { pageTap } from './page-tap';
-import { findPlayer, isAdShowing, type PageSite } from './youtube-dom';
+import { findPlayer, isAdShowing, isPlayerFailed, type PageSite } from './youtube-dom';
 
 /** The export engine is its own module (it carries the encoders): web-accessible, loaded when the first export starts. */
 const ENGINE_PATH = 'export/engine.js';
@@ -46,8 +46,10 @@ export class ExportRunner {
     const options = normalizeExportOptions(raw);
     if (this.abort) return { ok: false, error: 'An export is already running in this tab.' };
     if (!(video instanceof HTMLVideoElement)) return { ok: false, error: 'There is no video to export on this page.' };
-    if (!Number.isFinite(video.duration) || video.duration <= 0) return { ok: false, error: 'This video has no fixed length (a live stream cannot be exported).' };
     const player = site === 'generic' ? null : findPlayer(site);
+    // before the duration: a failed player has none
+    if (isPlayerFailed(player, video)) return { ok: false, error: 'The video player stopped with an error. Reload the page and try again.' };
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return { ok: false, error: 'This video has no fixed length (a live stream cannot be exported).' };
     if (player && isAdShowing(player)) return { ok: false, error: 'An ad is playing. Export when the video itself plays.' };
     // The model runs in the extension frame the live Separate mode uses, which only YouTube pages may host.
     if (site === 'generic' && needsSeparation(options)) return { ok: false, error: 'Separating stems works on YouTube pages. Set the levels to 100 % and pick Single track to export the plain sound.' };
@@ -91,6 +93,7 @@ export class ExportRunner {
         onStems: keepable
           ? (s) => (fresh ??= new StemCache(key, signature, video.duration, stemsOf(options.audio))).add(engine.stemsOfSlice(options.audio, s), s.start)
           : undefined,
+        playerFailed: () => isPlayerFailed(player, video),
         problem: () => (player && isAdShowing(player) ? 'An ad interrupted the recording. Try again when the video plays without ads.' : null),
       });
       save(file.blob, file.name);

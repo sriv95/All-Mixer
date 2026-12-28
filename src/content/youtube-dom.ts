@@ -329,6 +329,14 @@ export function isAdShowing(player: Element): boolean {
   return player.matches(AD_PLAYER_SELECTOR);
 }
 
+/**
+ * The player cannot play: the media element failed, or YouTube's player drew its error screen (`.ytp-error`, which its code creates
+ * in the player's error state and removes when it leaves it). Not the error's text, which is translated.
+ */
+export function isPlayerFailed(player: Element | null, video: HTMLMediaElement): boolean {
+  return !!video.error || !!player?.querySelector('.ytp-error');
+}
+
 export function findControlBar(site: Site, player: ParentNode): HTMLElement | null {
   const selector = PLAYER_SELECTORS.controlBar[site];
   return selector ? player.querySelector<HTMLElement>(selector) : null;

@@ -41,6 +41,8 @@ export interface ExportDeps {
   signal: AbortSignal;
   report(p: ExportProgress): void;
   /** Called while recording: a message when the recording went wrong (an ad, another video). */
+  /** The player cannot play (media element error or its error screen); it replaces the reason of a run that was reading the video. */
+  playerFailed?: () => boolean;
   problem?: () => string | null;
   /** The audio the player already downloaded (src/page/audio-tap.ts): when it holds all of it, MP3 and preload skip the real-time recording. */
   tap?: AudioTap;
@@ -180,6 +182,8 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
   /** An MP4 without sound: only the text is drawn, nothing is recorded or separated. */
   const silent = mp4 && !hasAudio(o);
   const rate = EXPORT_SAMPLE_RATE;
+  const what = onSlice ? 'preload' : 'export';
+  let readsVideo = false; // the sound comes from the player, so a failed player is why the run stopped
   const ac = new AbortController();
   /** Why the run stopped, when it did not finish: a cancel from the popup is an ExportCancelled, anything else an error. */
   let stopped: Error | null = null;
@@ -283,8 +287,9 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
     // ---- 3. the sound (not for a silent MP4)
     let fast: Pcm | null = null;
     let cap: Capture | null = null;
-    onChanged = () => stop(new Error('The video changed during the export'));
+    onChanged = () => stop(new Error(`The video changed during the ${what}`));
     if (!silent && !hit) {
+      readsVideo = true;
       // 3a. the audio the player already downloaded
       if (d.tap) {
         at('fetching');
@@ -513,7 +518,10 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
     sink = null;
     return file;
   } catch (e) {
-    throw stopped ?? e;
+    const why = stopped ?? e;
+    // Asked here, once the run has unwound: a player that gives up drops its source like a video change does.
+    if (readsVideo && !(why instanceof ExportCancelled) && d.playerFailed?.()) throw new Error(`The video player stopped with an error during the ${what}. Reload the page and try again.`, { cause: e });
+    throw why;
   } finally {
     clearInterval(ticker);
     v.removeEventListener('emptied', onChanged);

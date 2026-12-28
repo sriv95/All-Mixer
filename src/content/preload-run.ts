@@ -7,7 +7,7 @@ import type { MixerSettings } from '../shared/settings';
 import { StemCache, persistStems } from './audio/stem-cache';
 import { PreloadPlayer } from './audio/preload-player';
 import { pageTap } from './page-tap';
-import { findPlayer, isAdShowing, type PageSite } from './youtube-dom';
+import { findPlayer, isAdShowing, isPlayerFailed, type PageSite } from './youtube-dom';
 
 /** The export engine carries the recording and the model session; the preload shares it (loaded on first use). */
 const ENGINE_PATH = 'export/engine.js';
@@ -71,10 +71,12 @@ export class PreloadRunner {
     };
     if (this.deps.exporting()) return refuse('An export is running. Preload when it is done.');
     if (!(video instanceof HTMLVideoElement)) return refuse('There is no video to preload on this page.');
+    const player = site === 'generic' ? null : findPlayer(site);
+    // before the duration: a failed player has none
+    if (isPlayerFailed(player, video)) return refuse('The video player stopped with an error. Reload the page and try again.');
     if (!Number.isFinite(video.duration) || video.duration <= 0) return refuse('This video has no fixed length (a live stream cannot be preloaded).');
     // The model runs in the extension frame the live Separate mode uses, which only YouTube pages host.
     if (site === 'generic') return refuse('Preload Audio works on YouTube pages.');
-    const player = findPlayer(site);
     if (player && isAdShowing(player)) return refuse('An ad is playing. Preload when the video itself plays.');
     const bytes = preloadBytes(settings, video.duration);
     if (bytes > PRELOAD_MAX_BYTES) {
@@ -139,6 +141,7 @@ export class PreloadRunner {
           report,
           tap,
           cache: { key: stored, store },
+          playerFailed: () => isPlayerFailed(player, video),
           problem: () => (player && isAdShowing(player) ? 'An ad interrupted the recording. Try again when the video plays without ads.' : null),
         },
         (s) => cache.add(engine.stemsOfSlice(settings, s), s.start),

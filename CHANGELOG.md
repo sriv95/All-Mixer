@@ -8,6 +8,10 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ## [Unreleased]
 
+### Fixed
+
+- When YouTube's video player fails during Preload Audio or Export, the popup now says so and asks you to reload the page. It used to say the video had changed.
+
 ## [1.3.0] - 2026-12-27
 
 ### Added
