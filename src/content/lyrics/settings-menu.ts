@@ -15,7 +15,7 @@ interface MenuOption {
 
 export interface MenuRow {
   id:
-    | 'source' | 'captionLanguage' | 'timing' | 'timingKeys' | 'display' | 'lines' | 'karaokeText' | 'size' | 'preset' | 'color' | 'font' | 'outline' | 'background' | 'animation' | 'position' | 'focus'
+    | 'source' | 'captionLanguage' | 'timing' | 'timingKeys' | 'display' | 'lines' | 'karaokeText' | 'customize' | 'size' | 'preset' | 'color' | 'font' | 'outline' | 'background' | 'animation' | 'position' | 'focus'
     // sections (www groups)
     | 'sourceSection' | 'displaySection' | 'sourceOptions' | 'exportLyrics'
     // actions
@@ -93,39 +93,39 @@ const FALLBACK_NOTES = {
   captions: 'This video has no usable captions, so the automatic order is used.',
 } as const;
 
-/** The "Custom Karaoke Text" group: look presets, color, size, font... (www, karaoke mode). */
+/** The "Styles" group: the look presets, and "Customize" with color, size, font... (www, karaoke mode). */
 function karaokeTextGroup(prefs: LyricsPrefs, actions: MenuActions): MenuRow {
   const presets = stylePresets(prefs);
   const matched = matchedStylePreset(prefs);
-  const group: MenuRow = {
-    id: 'karaokeText',
-    label: 'Custom Karaoke Text',
+  const preset: MenuRow = {
+    id: 'preset',
+    label: 'Style preset',
+    options: [
+      ...presets.map((p) => ({ value: p.id, label: p.label })),
+      ...(matched ? [] : [{ value: 'custom', label: 'Custom', disabled: true }]),
+      { value: 'reset', label: 'Reset style' },
+      { value: 'save', label: prefs.karaokeMyStyle ? 'Replace My style with the current look' : 'Save the current look as My style', disabled: !!matched },
+    ],
+    selected: matched?.id ?? 'custom',
+    select: (v) => {
+      if (v === 'reset') {
+        actions.setPrefs(RESET_STYLE);
+        return;
+      }
+      if (v === 'save') {
+        actions.setPrefs({ karaokeMyStyle: pickStyle(prefs) });
+        return;
+      }
+      const look = presets.find((p) => p.id === v);
+      if (look) actions.setPrefs(look.style);
+    },
+  };
+  const customize: MenuRow = {
+    id: 'customize',
+    label: 'Customize',
     options: [],
     selected: '',
     rows: [
-      {
-        id: 'preset',
-        label: 'Style preset',
-        options: [
-          ...presets.map((p) => ({ value: p.id, label: p.label })),
-          ...(matched ? [] : [{ value: 'custom', label: 'Custom', disabled: true }]),
-          { value: 'reset', label: 'Reset style' },
-          { value: 'save', label: prefs.karaokeMyStyle ? 'Replace My style with the current look' : 'Save the current look as My style', disabled: !!matched },
-        ],
-        selected: matched?.id ?? 'custom',
-        select: (v) => {
-          if (v === 'reset') {
-            actions.setPrefs(RESET_STYLE);
-            return;
-          }
-          if (v === 'save') {
-            actions.setPrefs({ karaokeMyStyle: pickStyle(prefs) });
-            return;
-          }
-          const preset = presets.find((p) => p.id === v);
-          if (preset) actions.setPrefs(preset.style);
-        },
-      },
       {
         id: 'color',
         label: 'Color',
@@ -205,8 +205,8 @@ function karaokeTextGroup(prefs: LyricsPrefs, actions: MenuActions): MenuRow {
     ],
     select: () => {},
   };
-  group.summary = group.rows!.slice(1, 3).map(selectedLabel).join(' · ');
-  return group;
+  customize.summary = customize.rows!.slice(0, 2).map(selectedLabel).join(' · ');
+  return { id: 'karaokeText', label: 'Styles', options: [], selected: '', rows: [preset, customize], summary: selectedLabel(preset), select: () => {} };
 }
 
 /**

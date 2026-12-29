@@ -82,12 +82,22 @@ describe('buildMenuRows', () => {
     expect(a.setPrefs).toHaveBeenLastCalledWith({ lyricsDisplayMode: 'window' });
     rows.lines.select('1');
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeLines: 1 });
-    const inner = Object.fromEntries(rows.karaokeText.rows!.map((r) => [r.id, r]));
+    const inner = Object.fromEntries(find(all, 'customize')!.rows!.map((r) => [r.id, r]));
     inner.size.select('150');
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeFontSize: 150 });
     inner.color.select('#ffeb3b');
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeColor: '#ffeb3b' });
     expect(inner.size.options.map((o) => o.label)).toEqual(['50%', '75%', '100%', '125%', '150%', '200%']);
+  });
+
+  it('Styles: exactly Style preset and Customize, which holds the other settings in order; summaries', () => {
+    const rows = buildMenuRows({ prefs: prefs() }, actions());
+    expect(find(rows, 'karaokeText')!.label).toBe('Styles');
+    expect(ids(rows, 'karaokeText')).toEqual(['preset', 'customize']);
+    expect(ids(rows, 'customize')).toEqual(['color', 'size', 'font', 'outline', 'background', 'animation', 'position', 'focus']);
+    expect(find(rows, 'karaokeText')!.summary).toBe('Default');
+    expect(find(rows, 'customize')!.summary).toBe('White · 100%');
+    expect(find(buildMenuRows({ prefs: prefs({ karaokeColor: '#123456' }) }, actions()), 'karaokeText')!.summary).toBe('Custom');
   });
 
   it('offers Reset position in karaoke mode only', () => {
@@ -114,7 +124,7 @@ describe('buildMenuRows', () => {
 
   it('font, outline and background rows route to their prefs', () => {
     const a = actions();
-    const inner = Object.fromEntries(find(buildMenuRows({ prefs: prefs() }, a), 'karaokeText')!.rows!.map((r) => [r.id, r]));
+    const inner = Object.fromEntries(find(buildMenuRows({ prefs: prefs() }, a), 'customize')!.rows!.map((r) => [r.id, r]));
     expect([inner.font.selected, inner.outline.selected, inner.background.selected]).toEqual(['default', 'normal', '0']);
     inner.font.select('serif');
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeFont: 'serif' });
@@ -216,7 +226,7 @@ describe('buildMenuRows', () => {
 
   it('Position presets and Lyrics-only view rows', () => {
     const a = actions();
-    const inner = (p = prefs()) => Object.fromEntries(find(buildMenuRows({ prefs: p }, a), 'karaokeText')!.rows!.map((r) => [r.id, r]));
+    const inner = (p = prefs()) => Object.fromEntries(find(buildMenuRows({ prefs: p }, a), 'customize')!.rows!.map((r) => [r.id, r]));
     expect(inner().position.selected).toBe('bottom');
     expect(inner().position.options.map((o) => o.label)).toEqual(['Top', 'Middle', 'Bottom']);
     inner().position.select('top');
@@ -377,8 +387,8 @@ describe('YtSettingsMenu', () => {
     sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
     settingEl('displaySection').click();
     expect(titles()).toEqual(['Lyrics display']);
-    expect(labels()).toEqual(['Display', 'Karaoke lines', 'Custom Karaoke Text', 'Reset position']);
-    expect(content(2)).toBe('White · 100%');
+    expect(labels()).toEqual(['Display', 'Karaoke lines', 'Styles', 'Reset position']);
+    expect(content(2)).toBe('Default');
     sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
     sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
     expect(document.querySelector('[data-am-panel]')).toBeNull();
@@ -426,13 +436,23 @@ describe('YtSettingsMenu', () => {
     expect(sub().querySelectorAll('[aria-checked="true"]')).toHaveLength(1);
   });
 
-  it('Custom Karaoke Text: opens Color and Size, picks a preset and a custom color', () => {
+  it('Styles > Customize > Color: picks a preset and a color, and goes back level by level', () => {
     const a = actions();
     const m = new YtSettingsMenu();
     setAll(m, a);
     go('displaySection', 'karaokeText');
-    expect(titles()).toEqual(['Custom Karaoke Text']);
-    expect([...sub().querySelectorAll('[data-am-row-setting]')].map((e) => e.getAttribute('data-am-row-setting'))).toEqual(['preset', 'color', 'size', 'font', 'outline', 'background', 'animation', 'position', 'focus']);
+    const settings = () => [...sub().querySelectorAll('[data-am-row-setting]')].map((e) => e.getAttribute('data-am-row-setting'));
+    const back = () => sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
+    expect(titles()).toEqual(['Styles']);
+    expect(settings()).toEqual(['preset', 'customize']);
+    settingEl('preset').click();
+    expect(titles()).toEqual(['Style preset']);
+    sub().querySelectorAll<HTMLElement>('.ytp-menuitem')[1].click();
+    expect(a.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ karaokeColor: '#ffeb3b', karaokeFontSize: 150 }));
+    expect(titles()).toEqual(['Styles']);
+    settingEl('customize').click();
+    expect(titles()).toEqual(['Customize']);
+    expect(settings()).toEqual(['color', 'size', 'font', 'outline', 'background', 'animation', 'position', 'focus']);
     settingEl('color').click();
     expect(titles()).toEqual(['Color']);
     const checked = [...sub().querySelectorAll('.ytp-menuitem')].map((i) => i.getAttribute('aria-checked'));
@@ -444,9 +464,15 @@ describe('YtSettingsMenu', () => {
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeColor: '#112233' });
     sub().querySelectorAll<HTMLElement>('.ytp-menuitem')[1].click();
     expect(a.setPrefs).toHaveBeenLastCalledWith({ karaokeColor: '#ffeb3b' });
-    // A choice returns to the group panel; back leaves it for the display section.
-    expect(titles()).toEqual(['Custom Karaoke Text']);
-    sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
+    // A choice returns to the parent panel; back then climbs one level at a time.
+    expect(titles()).toEqual(['Customize']);
+    settingEl('color').click();
+    expect(titles()).toEqual(['Color']);
+    back();
+    expect(titles()).toEqual(['Customize']);
+    back();
+    expect(titles()).toEqual(['Styles']);
+    back();
     expect(titles()).toEqual(['Lyrics display']);
   });
 
@@ -507,11 +533,13 @@ describe('YtSettingsMenu', () => {
       setAll(m, a, p);
     });
     setAll(m, a, p);
-    go('displaySection', 'karaokeText', 'size');
+    go('displaySection', 'karaokeText', 'customize', 'size');
     sub().querySelectorAll<HTMLElement>('.ytp-menuitem')[4].click();
     expect(settingEl('size').querySelector('.ytp-menuitem-content')!.textContent).toBe('150%');
     sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
-    expect(settingEl('karaokeText').querySelector('.ytp-menuitem-content')!.textContent).toBe('White · 150%');
+    expect(settingEl('customize').querySelector('.ytp-menuitem-content')!.textContent).toBe('White · 150%');
+    sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
+    expect(settingEl('karaokeText').querySelector('.ytp-menuitem-content')!.textContent).toBe('Custom');
     sub().querySelector<HTMLElement>('.ytp-panel-back-button')!.click();
     // Disabled source option: no callback, choices stay.
     settingEl('sourceSection').click();
@@ -562,7 +590,7 @@ describe('YtSettingsMenu', () => {
     let p = prefs();
     const m = new YtSettingsMenu();
     setAll(m, a, p);
-    go('displaySection', 'karaokeText', 'size');
+    go('displaySection', 'karaokeText', 'customize', 'size');
     const panel = sub();
     p = { ...p, karaokeFontSize: 150 };
     setAll(m, a, p);
