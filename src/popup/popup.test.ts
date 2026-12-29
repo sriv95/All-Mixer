@@ -876,7 +876,8 @@ describe('popup', () => {
     describe('model not downloaded', () => {
       const missing = (cause: string) => sep('on', { choice: { state: 'unavailable', cause } }, 'bypass', 0);
       const notDownloaded = (label: string) => missing(`the ${label} model is not downloaded`);
-      const progress = { phase: 'downloading', version: 1, done: 1, total: 2, at: Date.now() };
+      // `at` is read when the record is used: a download older than STALL_MS counts as stopped, and on a slow run that much time passes before these tests start.
+      const progress = () => ({ phase: 'downloading', version: 1, done: 1, total: 2, at: Date.now() });
       const installs = () => sendMessage.mock.calls.map((c) => c[0]).filter((m: { type: string }) => m.type === 'model-install');
       /** The elements scrolled into view. */
       let scrolled: Element[];
@@ -915,14 +916,14 @@ describe('popup', () => {
         expect(installs()).toEqual([{ type: 'model-install', id: 'duality' }]);
         expect(isOpen('advanced')).toBe(true);
         expect(scrolled).toEqual([]);
-        await storageSays({ 'modelProgress.duality-mem': progress });
+        await storageSays({ 'modelProgress.duality-mem': progress() });
         await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
         expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
       });
 
       it('scrolls instantly with reduced motion', async () => {
         vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }) as unknown as MediaQueryList);
-        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress } });
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress() } });
         await click();
         await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'center' }));
       });
@@ -932,6 +933,8 @@ describe('popup', () => {
         expect(el('wanted-row').dataset.model).toBe('sw');
         await click();
         expect(installs()).toEqual([{ type: 'model-install', id: 'sw' }]);
+        await storageSays({ 'modelProgress.sw-mem': progress() });
+        expect(el('wanted-text').textContent).toMatch(/^Best Instrumental: Downloading… 50%/);
       });
 
       it.each([['Drum split', 'drums', 'splitInstrumental'], ['Guitar split', 'guitar', 'splitGuitar']])('%s: opens Split instrumental too', async (label, id, setting) => {
@@ -943,12 +946,12 @@ describe('popup', () => {
         await click();
         expect(installs()).toEqual([{ type: 'model-install', id }]);
         expect(isOpen('advanced') && isOpen('split')).toBe(true);
-        await storageSays({ [`modelProgress.${id}`]: progress });
+        await storageSays({ [`modelProgress.${id}`]: progress() });
         await vi.waitFor(() => expect(scrolled).toEqual([barIn(`${id}-row`)]));
       });
 
       it('while the download runs, only scrolls', async () => {
-        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress } });
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress() } });
         expect(el('act-download-model').textContent).toBe('Show progress');
         await click();
         await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
@@ -972,7 +975,7 @@ describe('popup', () => {
         await click();
         expect(installs()).toEqual([{ type: 'model-install', id: 'compat' }]);
         expect(isOpen('advanced')).toBe(true);
-        await storageSays({ 'modelProgress.compat': progress });
+        await storageSays({ 'modelProgress.compat': progress() });
         await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
       });
 

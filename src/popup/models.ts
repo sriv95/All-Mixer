@@ -113,7 +113,11 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
   }
   // The split rows are not drawn while the all-stems model is selected.
   const shown = [out.model?.id, ...(selected === 'sw' ? [] : [out.drums?.id, out.guitar?.id])];
-  if (wanted && !shown.includes(wanted)) out.wanted = lineOf(wanted);
+  if (wanted && !shown.includes(wanted)) {
+    const line = lineOf(wanted);
+    // This row is not the selected model's: its progress text has to say which model it is.
+    out.wanted = line.progress === undefined ? line : { ...line, text: `${MODEL_LABEL[wanted]}: ${line.text}` };
+  }
   return out;
 }
 
