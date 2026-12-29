@@ -20,6 +20,17 @@ export interface ModelLine {
   uninstall?: boolean;
   /** 0 to 100 while a download runs. */
   progress?: number;
+  /** The last download failed. */
+  error?: boolean;
+}
+
+export interface Models {
+  model?: ModelLine;
+  drums?: ModelLine;
+  guitar?: ModelLine;
+  /** The `wanted` model, when none of the rows above shows it. */
+  wanted?: ModelLine;
+  lineOf: (id: ModelId) => ModelLine;
 }
 
 function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
@@ -31,7 +42,7 @@ function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
     case 'downloading':
       return { text: `Downloading… ${Math.floor((100 * s.done) / s.total)}% (${mb(s.done)} of ${mb(s.total)})`, progress: (100 * s.done) / s.total };
     case 'error':
-      return { text: `Download failed: ${s.message}`, button: 'Try again' };
+      return { text: `Download failed: ${s.message}`, button: 'Try again', error: true };
     case 'update':
       return { text: `Update available: ${label} model v${s.version} (${mb(s.size)}).`, button: 'Update' };
     case 'incompatible':
@@ -42,8 +53,8 @@ function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
 }
 
 /** The state of the downloadable models, kept live from chrome.storage.local. */
-/** `split`: which split stages are on. */
-export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false): { model?: ModelLine; drums?: ModelLine; guitar?: ModelLine } {
+/** `split`: which split stages are on. `wanted`: a model that needs a row whatever is selected. */
+export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false, wanted?: ModelId): Models {
   const [records, setRecords] = useState<AllRecords>({ duality: {}, 'duality-mem': {}, deux: {}, 'deux-mem': {}, sw: {}, 'sw-mem': {}, drums: {}, guitar: {}, compat: {} });
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
@@ -87,7 +98,8 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
     return () => clearTimeout(t);
   });
 
-  const out: { model?: ModelLine; drums?: ModelLine; guitar?: ModelLine } = {};
+  const lineOf = (m: ModelId): ModelLine => ({ id: m, ...modelLine(m, states[m]) });
+  const out: Models = { lineOf };
   // Shown for the selected downloadable model, and for any model with an update on offer or a download running.
   // A GPU without shader-f16 runs only the fp32 Default model ('compat', its own download); the other models are not supported there.
   const id = noF16 ? undefined : isModelId(selected) ? selected : VOCAL_MODEL_IDS.find((m) => states[m].kind === 'update' || states[m].kind === 'downloading');
@@ -99,6 +111,9 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
     const s = states[sid];
     if (split[sid] || s.kind === 'update' || s.kind === 'downloading') out[sid] = { id: sid, ...modelLine(sid, s) };
   }
+  // The split rows are not drawn while the all-stems model is selected.
+  const shown = [out.model?.id, ...(selected === 'sw' ? [] : [out.drums?.id, out.guitar?.id])];
+  if (wanted && !shown.includes(wanted)) out.wanted = lineOf(wanted);
   return out;
 }
 

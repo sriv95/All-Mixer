@@ -13,7 +13,7 @@ export const MODEL_CHOICES: readonly Choice<MlModel>[] = [
 
 export function ModelRow({ idPrefix, line }: { idPrefix: string; line: ModelLine }) {
   return (
-    <div id={`${idPrefix}-row`} className="flex flex-col gap-2">
+    <div id={`${idPrefix}-row`} data-model={line.id} data-error={line.error || undefined} className="flex flex-col gap-2">
       <p className="m-0 flex items-center justify-between gap-3 text-xs leading-snug text-muted">
         <span id={`${idPrefix}-text`}>{line.text}</span>
         {line.button && (

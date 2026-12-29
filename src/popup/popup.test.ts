@@ -873,6 +873,125 @@ describe('popup', () => {
       expect(has('act-retry')).toBe(false);
     });
 
+    describe('model not downloaded', () => {
+      const missing = (cause: string) => sep('on', { choice: { state: 'unavailable', cause } }, 'bypass', 0);
+      const notDownloaded = (label: string) => missing(`the ${label} model is not downloaded`);
+      const progress = { phase: 'downloading', version: 1, done: 1, total: 2, at: Date.now() };
+      const installs = () => sendMessage.mock.calls.map((c) => c[0]).filter((m: { type: string }) => m.type === 'model-install');
+      /** The elements scrolled into view. */
+      let scrolled: Element[];
+      beforeEach(() => {
+        scrolled = [];
+        vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { scrolled.push(this); });
+      });
+      afterEach(() => vi.restoreAllMocks());
+      const click = async () => {
+        el('act-download-model').click();
+        await settle();
+      };
+      /** What the background writes once the download runs. */
+      const storageSays = async (changes: Record<string, unknown>) => {
+        const onChanged = vi.mocked(chrome.storage.onChanged.addListener).mock.calls;
+        await act(async () => onChanged.forEach(([fn]) => fn(Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { newValue: v }])), 'local')));
+      };
+      const barIn = (row: string) => el(row).querySelector('[role=progressbar]');
+
+      it('has no button for another cause', async () => {
+        for (const cause of ['no webgpu', 'Best Vocal is not supported on this GPU (no fp16)', 'the High quality model is out of date: download it again']) {
+          await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: missing(cause) });
+          expect(banner()).not.toBeNull();
+          expect(has('act-download-model')).toBe(false);
+          await unmountRoots();
+        }
+      });
+
+      it('downloads the model, opens Advanced and scrolls to the progress bar once it appears', async () => {
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality') });
+        el('advanced-toggle').click(); // a chosen model opens Advanced by itself: close it first
+        await settle();
+        expect(banner()!.contains(el('act-download-model'))).toBe(true);
+        expect(el('act-download-model').textContent).toBe('Download');
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id: 'duality' }]);
+        expect(isOpen('advanced')).toBe(true);
+        expect(scrolled).toEqual([]);
+        await storageSays({ 'modelProgress.duality-mem': progress });
+        await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+      });
+
+      it('scrolls instantly with reduced motion', async () => {
+        vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }) as unknown as MediaQueryList);
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress } });
+        await click();
+        await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'center' }));
+      });
+
+      it('acts on the model in the cause, not the selected one', async () => {
+        await load({ stored: { mode: 'separate', mlModel: 'deux' }, status: notDownloaded('Best Instrumental') });
+        expect(el('wanted-row').dataset.model).toBe('sw');
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id: 'sw' }]);
+      });
+
+      it.each([['Drum split', 'drums', 'splitInstrumental'], ['Guitar split', 'guitar', 'splitGuitar']])('%s: opens Split instrumental too', async (label, id, setting) => {
+        await load({ stored: { mode: 'separate', [setting]: true }, status: notDownloaded(label) });
+        el('split-toggle').click();
+        el('advanced-toggle').click();
+        await settle();
+        expect(isOpen('split')).toBe(false);
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id }]);
+        expect(isOpen('advanced') && isOpen('split')).toBe(true);
+        await storageSays({ [`modelProgress.${id}`]: progress });
+        await vi.waitFor(() => expect(scrolled).toEqual([barIn(`${id}-row`)]));
+      });
+
+      it('while the download runs, only scrolls', async () => {
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': progress } });
+        expect(el('act-download-model').textContent).toBe('Show progress');
+        await click();
+        await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
+        expect(installs()).toEqual([]);
+      });
+
+      it('after a failed download tries again, and scrolls to the row if no bar ever appears', async () => {
+        const failed = { phase: 'error', version: 1, done: 0, total: 2, at: Date.now(), error: 'offline' };
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelProgress.duality-mem': failed } });
+        expect(el('act-download-model').textContent).toBe('Try again');
+        const stop = vi.spyOn(window, 'clearInterval');
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id: 'duality' }]);
+        await vi.waitFor(() => expect(scrolled).toEqual([el('model-row')]), { timeout: 3000 });
+        expect(stop).toHaveBeenCalled();
+      });
+
+      it('on a GPU without fp16 downloads the supported models', async () => {
+        vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: { requestAdapter: async () => ({ features: new Set() }) } }));
+        await load({ stored: { mode: 'separate' }, status: missing('this GPU has no fp16 support: download the Default model for this GPU') });
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id: 'compat' }]);
+        expect(isOpen('advanced')).toBe(true);
+        await storageSays({ 'modelProgress.compat': progress });
+        await vi.waitFor(() => expect(scrolled).toEqual([barIn('model-row')]));
+      });
+
+      it('keeps the button in compact view', async () => {
+        localStorage.setItem('compact', '1');
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality') });
+        expect(el('compact-toggle').getAttribute('aria-pressed')).toBe('true');
+        expect(has('act-download-model')).toBe(true);
+      });
+
+      it('the Preload banner has the same button', async () => {
+        const error = 'Separation is not available: the High quality model is not downloaded';
+        await load({ stored: { mode: 'separate', preload: true, mlModel: 'duality' }, status: { ...okStatus, preload: { state: 'error', progress: { state: 'error', stage: 'preparing', chunk: 0, chunks: 0, percent: 0, detail: 'Preloading stopped.', error } } } });
+        expect(el('preload-banner').contains(el('act-download-model'))).toBe(true);
+        await click();
+        expect(installs()).toEqual([{ type: 'model-install', id: 'duality' }]);
+      });
+    });
+
     describe('stopped (device too slow)', () => {
       const stopped = sep('on', { choice: { state: 'stopped', cause: 'ML missed its deadline' } }, 'bypass', 0);
 

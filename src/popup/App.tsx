@@ -8,7 +8,8 @@ import { separationView, type SepView } from '../shared/separation-view';
 import { DELAY_RANGE } from '../ml/rof-plan';
 import type { MlModel } from '../worklet/protocol';
 import { gpuOptions, gpuSelected, hasShaderF16, probeGpuNames, type GpuNames } from '../shared/gpu';
-import { useModels } from './models';
+import { useModels, type Models } from './models';
+import { BannerDownload, missingModelOf, showDownload } from './ModelDownload';
 import { HqNotice } from './HqNotice';
 import { MODEL_CHOICES, ModelRow } from './model-row';
 import { ExportSection, type ExportApi } from './ExportSection';
@@ -132,6 +133,8 @@ export function App() {
   }, [refresh]);
 
   const view = separationView(settings.mode, loaded?.s);
+  const [noF16, setNoF16] = useState(false);
+  useEffect(() => { void hasShaderF16(settings.gpu).then((ok) => setNoF16(!ok)); }, [settings.gpu]);
   // The delay the ML engine applies now (it snaps to a segment size); only while it runs.
   const sepLatency = loaded?.s?.separation?.latency;
   const usingS = view.kind === 'live' && sepLatency?.engine === 'ml' ? (sepLatency.processingMs / 1000).toFixed(2) : null;
@@ -196,6 +199,20 @@ export function App() {
   const separate = settings.mode === 'separate' && !noContent;
   const note = noteText(blocked, settings, loaded);
 
+  // The model a banner says is not downloaded: the separation banner, or the Preload banner after a failed preload.
+  const preload = loaded?.s?.preload;
+  const wanted = missingModelOf(preloadMode ? (preload?.state === 'error' ? preload.progress?.error : undefined) : 'cause' in view ? view.cause : undefined);
+  // The all-stems model splits the drums, guitar, bass and piano itself: the split switches (and their models) are not available then.
+  const all = settings.mlModel === 'sw';
+  const models = useModels(settings.mlModel, { drums: settings.splitInstrumental && !all, guitar: settings.splitGuitar && !all }, ready && separate, noF16, wanted);
+  const download = wanted && (
+    <BannerDownload line={models.lineOf(wanted)} onShow={() => {
+      persistAdvanced(true, setAdvancedOpen);
+      if (wanted === 'drums' || wanted === 'guitar') setSplitOpen(true);
+      showDownload(wanted);
+    }} />
+  );
+
   return (
     <MotionConfig reducedMotion="user">
     <Blocked.Provider value={blocked}>
@@ -236,9 +253,9 @@ export function App() {
         {separate ? (
           <motion.div key="separate" id="panel-separate" custom={1} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} className="flex flex-col gap-3.5">
             <AnimatePresence mode="wait" initial={false}>
-              {preloadMode ? <PreloadBanner key="preload-banner" api={preloadApi} settings={settings} update={update} compact={compact} /> : view.kind !== 'off' && <Banner key="banner" compact={compact} view={view} settings={settings} update={update} retry={retry} />}
+              {preloadMode ? <PreloadBanner key="preload-banner" api={preloadApi} settings={settings} update={update} compact={compact} action={download} /> : view.kind !== 'off' && <Banner key="banner" compact={compact} view={view} settings={settings} update={update} retry={retry} action={download} />}
             </AnimatePresence>
-            <SeparateControls settings={settings} update={update} ready={ready} compact={compact} advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen} splitOpen={splitOpen} setSplitOpen={setSplitOpen} exportApi={exportApi} usingS={usingS} />
+            <SeparateControls settings={settings} update={update} models={models} compact={compact} advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen} splitOpen={splitOpen} setSplitOpen={setSplitOpen} exportApi={exportApi} usingS={usingS} />
           </motion.div>
         ) : (
           <motion.div key="default" custom={-1} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} className="flex flex-col gap-3.5">
@@ -368,7 +385,7 @@ function WaveBars() {
 
 const bannerIcon = 'grid size-9 shrink-0 place-items-center rounded-full';
 
-function Banner({ view, settings, update, retry, compact }: { compact: boolean; view: SepView; settings: MixerSettings; update: Update; retry: () => Promise<void> }) {
+function Banner({ view, settings, update, retry, compact, action }: { action?: ReactNode; compact: boolean; view: SepView; settings: MixerSettings; update: Update; retry: () => Promise<void> }) {
   const [gpuNames, setGpuNames] = useState<GpuNames>({});
   useEffect(() => { void probeGpuNames().then(setGpuNames); }, []);
   if (view.kind === 'off') return null;
@@ -413,6 +430,7 @@ function Banner({ view, settings, update, retry, compact }: { compact: boolean; 
         <motion.div key={`text-${view.kind}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0 flex-1">
           <h2 className="m-0 text-sm font-extrabold">{title}</h2>
           <Collapse show={!compact}><p className={`m-0 mt-0.5 text-[12.5px] leading-snug ${stopped ? 'text-[#ddd0d2]' : 'text-banner'}`}>{text}</p></Collapse>
+          {action}
           {/* No progress to report during the 10 to 40 s warm-up: a bar that sweeps shows it is alive. */}
           {view.kind === 'warming' && (
             <span aria-hidden className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-surface">
@@ -448,11 +466,11 @@ const PRESETS = [
   { id: 'preset-reset', label: 'Reset', tip: 'Vocal, instrumental and the split levels back to 100%', vocal: 100, instrumental: 100, icon: <RotateCcw size={15} aria-hidden /> },
 ];
 
-function SeparateControls({ settings, update, ready, compact, advancedOpen, setAdvancedOpen, splitOpen, setSplitOpen, exportApi, usingS }: {
+function SeparateControls({ settings, update, models, compact, advancedOpen, setAdvancedOpen, splitOpen, setSplitOpen, exportApi, usingS }: {
   usingS: string | null;
   settings: MixerSettings;
   update: Update;
-  ready: boolean;
+  models: Models;
   compact: boolean;
   advancedOpen: boolean;
   setAdvancedOpen: (open: boolean) => void;
@@ -460,11 +478,7 @@ function SeparateControls({ settings, update, ready, compact, advancedOpen, setA
   setSplitOpen: (open: boolean) => void;
   exportApi: ExportApi;
 }) {
-  // The all-stems model splits the drums, guitar, bass and piano itself: the split switches (and their models) are not available then.
   const all = settings.mlModel === 'sw';
-  const [noF16, setNoF16] = useState(false);
-  useEffect(() => { void hasShaderF16(settings.gpu).then((ok) => setNoF16(!ok)); }, [settings.gpu]);
-  const models = useModels(settings.mlModel, { drums: settings.splitInstrumental && !all, guitar: settings.splitGuitar && !all }, ready, noF16);
   const [gpuNames, setGpuNames] = useState<GpuNames>({});
   useEffect(() => { void probeGpuNames().then(setGpuNames); }, []);
   const [delayDraft, setDelayDraft] = useState(effectiveDelayS(settings));
@@ -553,6 +567,8 @@ function SeparateControls({ settings, update, ready, compact, advancedOpen, setA
             <Select id="ml-model" value={settings.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => update({ mlModel })} />
           </div>
           <Collapse show={!!models.model}>{models.model && <ModelRow idPrefix="model" line={models.model} />}</Collapse>
+          {/* The model the banner names, when no other row shows it. */}
+          <Collapse show={!!models.wanted}>{models.wanted && <ModelRow idPrefix="wanted" line={models.wanted} />}</Collapse>
           <SegmemRow settings={settings} update={update} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="ml-gpu" className="text-[13px] font-bold">GPU</label>

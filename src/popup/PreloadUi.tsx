@@ -23,7 +23,7 @@ const showExport = (): void => {
 const mb = (n: number): string => `${Math.round(n / 1e6)} MB`;
 
 /** Under the Separate tab while Preload Audio is the mode: the progress of the preload, then what plays. */
-export function PreloadBanner({ api, settings, update, compact }: { api: PreloadApi; settings: MixerSettings; update: (patch: Partial<MixerSettings>) => void; compact: boolean }) {
+export function PreloadBanner({ api, settings, update, compact, action }: { action?: ReactNode; api: PreloadApi; settings: MixerSettings; update: (patch: Partial<MixerSettings>) => void; compact: boolean }) {
   const s = api.status ?? { state: 'idle' as const };
   const p = s.progress;
   const live = (
@@ -91,6 +91,7 @@ export function PreloadBanner({ api, settings, update, compact }: { api: Preload
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-sm font-extrabold">{title}</h2>
           <Collapse show={!compact || s.state === 'error'}><p id="preload-text" className={`m-0 mt-0.5 text-[12.5px] leading-snug ${tone === 'stop' ? 'text-[#ddd0d2]' : 'text-banner'}`}>{text}</p></Collapse>
+          {action}
           {s.state === 'loading' && p && (
             <div className="mt-2.5 flex flex-col gap-2">
               <div id="preload-progress" role="progressbar" aria-label="Preload" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(p.percent)} className="h-1.5 overflow-hidden rounded-full bg-surface">
