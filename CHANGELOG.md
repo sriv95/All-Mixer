@@ -12,6 +12,10 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 - When Separate mode cannot start because a model is not downloaded, the banner now has a **Download** button. It starts the download and scrolls to its progress bar.
 
+### Changed
+
+- The model download button (**Download**, **Try again**, **Update**) is now red and full width, below its text.
+
 ### Fixed
 
 - When YouTube's video player fails during Preload Audio or Export, the popup now says so and asks you to reload the page. It used to say the video had changed.
