@@ -11,6 +11,7 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 ### Added
 
 - When Separate mode cannot start because a model is not downloaded, the banner now has a **Download** button. It starts the download and scrolls to its progress bar.
+- Separate mode now works when Chrome finds no GPU it can use. It runs the **Fast (Default)** model on the CPU after a one-time download. If your CPU is too slow for live, **Preload Audio** still works: it separates the whole video first. The other models and the drum and guitar split still need a GPU.
 
 ### Changed
 

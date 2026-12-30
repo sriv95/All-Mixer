@@ -1372,3 +1372,132 @@ describe('popup High quality notice', () => {
     expect(notice()).toBeNull();
   });
 });
+
+describe('popup without a usable GPU (CPU)', () => {
+  const MISSING = 'no usable GPU: download the Default model to run it on the CPU';
+  const remote = { format: MODEL_FORMAT, version: 3, files: { 'x.onnx': 66 * 2 ** 20 }, checkedAt: Date.now() };
+  const offered = { 'modelRemote.compat': remote };
+  const installed = { ...offered, 'modelInstalled.compat': remote };
+  const sep = (state: string, choice: object, processingMs = 4000): ContentStatus => ({ ...okStatus, separation: { state, latency: { engine: 'ml', processingMs }, choice } }) as ContentStatus;
+  const stored = { mode: 'separate', mlModel: 'duality', splitInstrumental: true, splitGuitar: true, mlDelayS: 8 };
+  const cpuLoad = async (o: Opts = {}) => {
+    stubAdapter(null);
+    localStorage.setItem('advancedOpen', '1');
+    await load({ stored, local: installed, ...o });
+  };
+  const text = () => document.body.textContent!;
+  const title = () => banner()!.querySelector('h2')!.textContent;
+  const body = () => banner()!.querySelector('p')!.textContent;
+  const buttons = () => [...document.querySelectorAll('[id^=act-]')].map((b) => b.textContent);
+  /** Nothing on the CPU talks about a GPU, apart from the three texts that say there is none or that one is needed. */
+  const noGpuAdvice = () => expect(text().replace(/No usable GPU found|Chrome found no GPU it can use\.|need a GPU\.|no usable GPU: download/g, '')).not.toMatch(/GPU|fp16/);
+
+  it('A1 offers the download with its size', async () => {
+    await cpuLoad({ local: offered, status: sep('on', { state: 'unavailable', cause: MISSING }) });
+    expect(title()).toBe('Separate on your CPU');
+    expect(body()).toBe('Chrome found no GPU it can use. Your CPU can run the Fast (Default) model after a one-time download.');
+    expect(el('act-download-model').textContent).toBe('Download (66 MB)');
+    expect(banner()!.className).toContain('bg-brand-tint');
+    expect(el('model-text').textContent).toBe('Fast (Default) for your CPU is a one-time download.');
+    noGpuAdvice();
+    el('act-download-model').click();
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'compat' });
+    expect(sent()).toEqual([]);
+  });
+
+  it('keeps the error view when the download failed', async () => {
+    const failed = { ...offered, 'modelProgress.compat': { phase: 'error', version: 3, done: 0, total: 1, at: Date.now(), error: 'the connection was lost' } };
+    await cpuLoad({ local: failed, status: sep('on', { state: 'unavailable', cause: MISSING }) });
+    expect(title()).toBe('Separation unavailable');
+    expect(el('act-download-model').textContent).toBe('Try again');
+    expect(has('act-preload')).toBe(false);
+    noGpuAdvice();
+  });
+
+  it('A2 tests the CPU speed', async () => {
+    await cpuLoad({ status: sep('loading', { state: 'warming' }) });
+    expect(title()).toBe('Warming up');
+    expect(body()).toBe('Testing your CPU speed. The original mix keeps playing until it is ready.');
+    noGpuAdvice();
+  });
+
+  it('A3 says it separates live on the CPU', async () => {
+    await cpuLoad({ status: sep('on', { state: 'live', device: 'cpu' }, 3000) });
+    expect(title()).toBe('Separating live on your CPU');
+    expect(body()).toBe('3.0 s audio delay.');
+    noGpuAdvice();
+  });
+
+  it.each(['unavailable', 'stopped'])('A4 too slow (%s): Preload or try again, no GPU advice', async (state) => {
+    await cpuLoad({ status: sep('on', { state, device: 'cpu', tooSlow: true, cause: 'too slow on this CPU for live' }) });
+    expect(title()).toBe('Your CPU is too slow for live');
+    expect(body()).toBe('Preload Audio still works: it separates the whole video first. The original mix is playing.');
+    expect(buttons()).toEqual(['Switch to Preload Audio', 'Try again']);
+    noGpuAdvice();
+    el('act-preload').click();
+    await settle();
+    expect(sent().at(-1).settings).toMatchObject({ preload: true, mlModel: 'duality', splitInstrumental: true, splitGuitar: true, mlDelayS: 8 });
+  });
+
+  it('A5 preloads on the CPU', async () => {
+    const status = { ...okStatus, preload: { state: 'loading', progress: { state: 'running', stage: 'recording', percent: 34, detail: '' } } } as unknown as ContentStatus;
+    await cpuLoad({ stored: { ...stored, preload: true }, status });
+    expect(el('preload-banner').querySelector('h2')!.textContent).toBe('Preloading audio on your CPU');
+    expect(el('preload-text').textContent).toBe('Separating the whole video first. This can take longer than the video itself. Keep this tab open.');
+    expect(has('preload-progress')).toBe(true);
+    expect(el('preload-cancel').textContent).toBe('Cancel');
+  });
+
+  it('A6 has no choice of model, GPU or splits, and keeps the stored ones', async () => {
+    await cpuLoad({ status: sep('on', { state: 'live', device: 'cpu' }, 2500) });
+    expect(el('ml-model').textContent).toBe('Fast (Default)The only model that runs on the CPU');
+    expect(el('ml-runs-on').textContent).toBe('CPUNo usable GPU found');
+    expect(el('split-gpu').textContent).toBe('Drum and guitar split need a GPU.');
+    for (const id of ['ml-gpu', 'split-on', 'split-guitar', 'split-toggle', 'split-focus-model', 'segmem-row', 'drums', 'guitar', 'drums-row', 'guitar-row']) expect(has(id), id).toBe(false);
+    expect(el('ml-delay-hint').textContent).toBe('Now using 2.50 s. More audio delay gives more quality but uses more CPU.');
+    expect(el('model-text').textContent).toBe('Fast (Default) model v3 installed.');
+    expect(has('model-uninstall')).toBe(true);
+    el('export-toggle').click();
+    el('export-audio-toggle').click();
+    await settle();
+    expect(el('export-model').textContent).toBe('Fast (Default)The only model that runs on the CPU');
+    expect(has('export-split-drums')).toBe(false);
+    expect(el('export-split-gpu').textContent).toBe('Drum and guitar split need a GPU.');
+    noGpuAdvice();
+    expect(sent()).toEqual([]);
+  });
+
+  it('the delay shows the CPU range and stores a value only when the user applies one', async () => {
+    await cpuLoad();
+    const slider = el<HTMLInputElement>('ml-delay');
+    expect([slider.min, slider.max, slider.value]).toEqual(['3', '4', '4']); // stored 8
+    expect(el<HTMLButtonElement>('ml-delay-apply').disabled).toBe(true);
+    input('ml-delay', '3');
+    await settle();
+    input('ml-delay', '4');
+    await settle();
+    expect(el<HTMLButtonElement>('ml-delay-apply').disabled).toBe(true);
+    expect(sent()).toEqual([]);
+    input('ml-delay', '3');
+    await settle();
+    el('ml-delay-apply').click();
+    await settle();
+    expect(sent().at(-1).settings).toMatchObject({ mlDelayS: 3, mlModel: 'duality' });
+  });
+
+  it('shows 3 s for the stored GPU default of 2 s', async () => {
+    await cpuLoad({ stored: { mode: 'separate' } });
+    expect(el<HTMLInputElement>('ml-delay').value).toBe('3');
+    expect(el<HTMLButtonElement>('ml-delay-apply').disabled).toBe(true);
+  });
+
+  it('a GPU keeps its menus, switches and texts', async () => {
+    localStorage.setItem('advancedOpen', '1');
+    await load({ stored: { ...stored, mlModel: 'mdx' }, local: installed, status: sep('on', { state: 'warming' }) });
+    expect(body()).toBe('Testing your GPU speed. The original mix keeps playing until it is ready.');
+    for (const id of ['ml-gpu', 'split-on', 'split-guitar', 'drums', 'guitar']) expect(has(id), id).toBe(true);
+    for (const id of ['ml-runs-on', 'split-gpu']) expect(has(id), id).toBe(false);
+    expect(el('ml-delay-hint').textContent).toContain('uses more GPU.');
+    expect(text()).not.toContain('CPU');
+  });
+});

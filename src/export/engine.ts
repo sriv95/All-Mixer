@@ -17,6 +17,7 @@ import {
   type ExportStage,
   type Part,
 } from '../shared/export';
+import { detectDevice } from '../shared/device';
 import type { StemCache } from '../shared/stem-cache';
 import type { StemSet } from '../shared/stem-store';
 import { openCapture, planar, type Capture } from './capture';
@@ -268,9 +269,11 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
     hitOf.set(d, hit !== null);
     if (hit) restored = true; // the video is not touched
     if (!silent && !hit && needsSeparation(o)) {
+      const on = (await detectDevice()) === 'cpu' ? 'CPU' : 'GPU';
+      check();
       const t0 = performance.now();
-      const warm = setInterval(() => at('model', `Starting the model on your GPU… ${Math.round((performance.now() - t0) / 1000)} s (10 to 40 s the first time)`), 1000);
-      at('model', 'Starting the model on your GPU…');
+      const warm = setInterval(() => at('model', `Starting the model on your ${on}… ${Math.round((performance.now() - t0) / 1000)} s (10 to 40 s the first time)`), 1000);
+      at('model', `Starting the model on your ${on}…`);
       try {
         session = await (d.openSession ?? openMlSession)(o.audio, ac.signal);
       } finally {

@@ -6,7 +6,7 @@ import { Btn } from './ui';
 /** The model a cause of the ML worker (src/ml/ml-worker.ts) says must be downloaded first; undefined for any other cause. */
 export function missingModelOf(cause: string | undefined): ModelId | undefined {
   if (!cause) return undefined;
-  if (cause.includes('no fp16 support: download the Default model')) return 'compat';
+  if (cause.includes('no fp16 support: download the Default model') || cause.includes('no usable GPU: download the Default model')) return 'compat';
   return ([...VOCAL_MODEL_IDS, 'drums', 'guitar'] as ModelId[]).find((id) => cause.includes(`the ${MODEL_LABEL[id]} model is not downloaded`));
 }
 

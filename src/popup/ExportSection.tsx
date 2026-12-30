@@ -10,7 +10,7 @@ import type { KaraokeSlot } from '../lyrics/karaoke-lines';
 import { hasShaderF16 } from '../shared/gpu';
 import { useDevice, useModels } from './models';
 import { effectiveAudio } from '../shared/device';
-import { MODEL_CHOICES, ModelRow } from './model-row';
+import { CpuModel, MODEL_CHOICES, ModelRow } from './model-row';
 import { Btn, Collapse, Disclosure, Select, SliderRow, Slider, Switch, type Choice } from './ui';
 
 const EXPORT_KEY = 'exportOpen';
@@ -136,15 +136,16 @@ export function ExportSection({ api, reveal = false }: { api: ExportApi; reveal?
   };
 
   const a = options.audio;
-  const all = a.mlModel === 'sw';
-  const parts = partsOf(a);
   // A GPU without shader-f16 runs only the fp32 Default model (its own download): the model row says so, as in Advanced.
   const [noF16, setNoF16] = useState(false);
   useEffect(() => {
     void hasShaderF16(a.gpu).then((ok) => setNoF16(!ok));
   }, [a.gpu]);
   const device = useDevice();
+  const cpu = device === 'cpu';
   const used = effectiveAudio(a, device);
+  const all = used.mlModel === 'sw';
+  const parts = partsOf(used);
   const models = useModels(used.mlModel, { drums: used.splitInstrumental && !all, guitar: used.splitGuitar && !all }, api.ready && open, noF16 || device === 'cpu');
   const mp4 = options.format === 'mp4';
   const sound = hasAudio(options);
@@ -203,10 +204,11 @@ export function ExportSection({ api, reveal = false }: { api: ExportApi; reveal?
           <div className="flex flex-col gap-3 px-3 pb-3">
             <Btn id="export-match" tone="small" className="self-end whitespace-nowrap" onClick={match}>Match live</Btn>
             <Field id="export-model" label="Model">
-              <Select id="export-model" value={a.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => audio({ mlModel })} />
+              {cpu ? <CpuModel id="export-model" /> : <Select id="export-model" value={a.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => audio({ mlModel })} />}
             </Field>
             <Collapse show={!!models.model}>{models.model && <ModelRow idPrefix="export-model" line={models.model} />}</Collapse>
-            <Collapse show={!all}>
+            {cpu && <p id="export-split-gpu" className="m-0 text-xs leading-snug text-muted">Drum and guitar split need a GPU.</p>}
+            <Collapse show={!all && !cpu}>
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="export-split-drums" className="flex items-center gap-1.5 text-[13px] font-bold"><Drum size={14} className="text-brand" aria-hidden />Split drums</label>

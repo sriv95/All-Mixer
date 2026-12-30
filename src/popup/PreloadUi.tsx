@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { PreloadStatus } from '../shared/preload';
 import { segmemModeMatters, type SegmemMode } from '../shared/segmem-mode';
 import type { MixerSettings } from '../shared/settings';
+import { useDevice } from './models';
 import { Btn, Collapse, fade } from './ui';
 
 export interface PreloadApi {
@@ -24,6 +25,7 @@ const mb = (n: number): string => `${Math.round(n / 1e6)} MB`;
 
 /** Under the Separate tab while Preload Audio is the mode: the progress of the preload, then what plays. */
 export function PreloadBanner({ api, settings, update, compact, action }: { action?: ReactNode; api: PreloadApi; settings: MixerSettings; update: (patch: Partial<MixerSettings>) => void; compact: boolean }) {
+  const cpu = useDevice() === 'cpu';
   const s = api.status ?? { state: 'idle' as const };
   const p = s.progress;
   const live = (
@@ -40,8 +42,8 @@ export function PreloadBanner({ api, settings, update, compact, action }: { acti
   switch (s.state) {
     case 'loading':
       head = <span className={`${icon} bg-white text-brand`}><motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, ease: 'linear', duration: 1 }} className="grid"><LoaderCircle size={20} aria-hidden /></motion.span></span>;
-      title = 'Preloading audio';
-      text = 'Separating the whole video first. Keep this tab open.';
+      title = cpu ? 'Preloading audio on your CPU' : 'Preloading audio';
+      text = cpu ? 'Separating the whole video first. This can take longer than the video itself. Keep this tab open.' : 'Separating the whole video first. Keep this tab open.';
       break;
     case 'ready':
       head = <span className={`${icon} bg-brand text-white`}><CircleCheck size={20} aria-hidden /></span>;

@@ -61,7 +61,11 @@ async function load(o: { stored?: unknown; status?: ContentStatus; local?: Recor
   await settle();
 }
 
-beforeEach(() => vi.useRealTimers());
+beforeEach(() => {
+  vi.useRealTimers();
+  // A machine with a GPU: happy-dom has none, which would mean the CPU.
+  Object.defineProperty(navigator, 'gpu', { configurable: true, writable: true, value: { requestAdapter: async () => ({ features: new Set(['shader-f16']) }) } });
+});
 afterEach(async () => {
   await act(async () => { roots.splice(0).forEach((r) => r.unmount()); });
   await (window as unknown as { happyDOM: { waitUntilComplete(): Promise<void> } }).happyDOM.waitUntilComplete(); // drain pending popup work while the chrome mock still exists

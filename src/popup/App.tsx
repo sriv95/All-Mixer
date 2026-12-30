@@ -5,14 +5,14 @@ import type { ExportOptions } from '../shared/export';
 import { EQ_MAX_DB } from '../shared/effects';
 import { clampDelayS, clampEq, effectiveDelayS, clampOthersPct, clampPct, clampPitch, masterPctAt, masterPosOf, MASTER_POS_MAX, normalizeSettings, PITCH_MAX, type MixerSettings, type Mode } from '../shared/settings';
 import { separationView, type SepView } from '../shared/separation-view';
-import { DELAY_RANGE } from '../ml/rof-plan';
+import { CPU_DELAY_RANGE, DELAY_RANGE } from '../ml/rof-plan';
 import type { MlModel } from '../worklet/protocol';
 import { gpuOptions, gpuSelected, hasShaderF16, probeGpuNames, type GpuNames } from '../shared/gpu';
-import { useDevice, useModels, type Models } from './models';
+import { DeviceContext, useDetectedDevice, useDevice, useModels, type ModelLine, type Models } from './models';
 import { effectiveAudio } from '../shared/device';
 import { BannerDownload, missingModelOf, showDownload } from './ModelDownload';
 import { HqNotice } from './HqNotice';
-import { MODEL_CHOICES, ModelRow } from './model-row';
+import { CpuModel, Fixed, MODEL_CHOICES, ModelRow } from './model-row';
 import { ExportSection, type ExportApi } from './ExportSection';
 import { PreloadBanner, ProcessingRow, SegmemRow, type PreloadApi } from './PreloadUi';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -133,6 +133,9 @@ export function App() {
     })();
   }, [refresh]);
 
+  const detected = useDetectedDevice();
+  const device = detected ?? 'gpu'; // nothing is drawn before the probe answers (`loading`)
+  const cpu = device === 'cpu';
   const view = separationView(settings.mode, loaded?.s);
   const [noF16, setNoF16] = useState(false);
   useEffect(() => { void hasShaderF16(settings.gpu).then((ok) => setNoF16(!ok)); }, [settings.gpu]);
@@ -195,7 +198,7 @@ export function App() {
   };
 
   // Until the tab's settings are read the popup would show the defaults, then jump to the real ones.
-  const loading = !blocked && !ready;
+  const loading = !blocked && (!ready || !detected);
   const noContent = loaded !== null && !loaded.s;
   const separate = settings.mode === 'separate' && !noContent;
   const note = noteText(blocked, settings, loaded);
@@ -205,9 +208,8 @@ export function App() {
   const wanted = missingModelOf(preloadMode ? (preload?.state === 'error' ? preload.progress?.error : undefined) : 'cause' in view ? view.cause : undefined);
   // The all-stems model splits the drums, guitar, bass and piano itself: the split switches (and their models) are not available then.
   const all = settings.mlModel === 'sw';
-  const device = useDevice();
   const used = effectiveAudio(settings, device); // on the CPU the download on offer is the fp32 Default, like on a GPU without fp16
-  const models = useModels(used.mlModel, { drums: used.splitInstrumental && !all, guitar: used.splitGuitar && !all }, ready && separate, noF16 || device === 'cpu', wanted);
+  const models = useModels(used.mlModel, { drums: used.splitInstrumental && !all, guitar: used.splitGuitar && !all }, ready && separate, noF16 || cpu, wanted, cpu);
   const download = wanted && (
     <BannerDownload line={models.lineOf(wanted)} onShow={() => {
       persistAdvanced(true, setAdvancedOpen);
@@ -218,6 +220,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+    <DeviceContext.Provider value={device}>
     <Blocked.Provider value={blocked}>
       <main className="flex flex-col gap-3.5">
         <header className="flex items-center justify-between gap-2.5">
@@ -250,13 +253,13 @@ export function App() {
           </div>
         ) : (
           <>
-        {!blocked && <HqNotice model={settings.mlModel} />}
+        {!blocked && !cpu && <HqNotice model={settings.mlModel} />}
         {!noContent && <Tabs mode={separate ? 'separate' : 'default'} onMode={(mode) => update({ mode })} />}
         <AnimatePresence mode="wait" custom={separate ? 1 : -1}>
         {separate ? (
           <motion.div key="separate" id="panel-separate" custom={1} variants={slide} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} className="flex flex-col gap-3.5">
             <AnimatePresence mode="wait" initial={false}>
-              {preloadMode ? <PreloadBanner key="preload-banner" api={preloadApi} settings={settings} update={update} compact={compact} action={download} /> : view.kind !== 'off' && <Banner key="banner" compact={compact} view={view} settings={settings} update={update} retry={retry} action={download} />}
+              {preloadMode ? <PreloadBanner key="preload-banner" api={preloadApi} settings={settings} update={update} compact={compact} action={download} /> : view.kind !== 'off' && <Banner key="banner" compact={compact} view={view} settings={settings} update={update} retry={retry} action={download} offer={wanted === 'compat' && offers(models.lineOf('compat'))} />}
             </AnimatePresence>
             <SeparateControls settings={settings} update={update} models={models} compact={compact} advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen} splitOpen={splitOpen} setSplitOpen={setSplitOpen} exportApi={exportApi} usingS={usingS} />
           </motion.div>
@@ -287,6 +290,7 @@ export function App() {
         </a>
       </main>
     </Blocked.Provider>
+    </DeviceContext.Provider>
     </MotionConfig>
   );
 }
@@ -388,12 +392,20 @@ function WaveBars() {
 
 const bannerIcon = 'grid size-9 shrink-0 place-items-center rounded-full';
 
-function Banner({ view, settings, update, retry, compact, action }: { action?: ReactNode; compact: boolean; view: SepView; settings: MixerSettings; update: Update; retry: () => Promise<void> }) {
+/** The model is still to be downloaded (or is downloading): not installed, and no failed download to report. */
+const offers = (line: ModelLine): boolean => !line.error && (line.button !== undefined || line.progress !== undefined);
+
+function Banner({ view, settings, update, retry, compact, action, offer }: { offer: boolean; action?: ReactNode; compact: boolean; view: SepView; settings: MixerSettings; update: Update; retry: () => Promise<void> }) {
   const [gpuNames, setGpuNames] = useState<GpuNames>({});
   useEffect(() => { void probeGpuNames().then(setGpuNames); }, []);
+  const cpu = useDevice() === 'cpu';
   if (view.kind === 'off') return null;
-  const stopped = view.kind === 'stopped' || view.kind === 'error' || view.kind === 'unavailable';
-  const tooSlow = view.kind === 'stopped' || (view.kind === 'unavailable' && /too slow/.test(view.cause));
+  // On the CPU a missing model is an offer, not an error.
+  const cpuOffer = cpu && offer && view.kind === 'unavailable' && !view.tooSlow;
+  const stopped = !cpuOffer && (view.kind === 'stopped' || view.kind === 'error' || view.kind === 'unavailable');
+  const tooSlow = cpu
+    ? (view.kind === 'stopped' || view.kind === 'unavailable') && !!view.tooSlow
+    : view.kind === 'stopped' || (view.kind === 'unavailable' && /too slow/.test(view.cause));
   const maxDelay = DELAY_RANGE[settings.mlModel].max;
   const nextDelay = Math.min(maxDelay, effectiveDelayS(settings) + DELAY_STEP_S);
   let icon: ReactNode;
@@ -403,7 +415,7 @@ function Banner({ view, settings, update, retry, compact, action }: { action?: R
     case 'warming':
       icon = <span className={`${bannerIcon} bg-white text-brand`}><motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, ease: 'linear', duration: 1 }} className="grid"><LoaderCircle size={20} aria-hidden /></motion.span></span>;
       title = 'Warming up';
-      text = 'Testing your GPU speed. The original mix keeps playing until it is ready.';
+      text = `Testing your ${cpu ? 'CPU' : 'GPU'} speed. The original mix keeps playing until it is ready.`;
       break;
     case 'live':
       icon = (
@@ -411,7 +423,7 @@ function Banner({ view, settings, update, retry, compact, action }: { action?: R
           <WaveBars />
         </motion.span>
       );
-      title = 'Separating live';
+      title = cpu ? 'Separating live on your CPU' : 'Separating live';
       text = `${view.delayS} s audio delay.`;
       break;
     case 'stopped':
@@ -424,6 +436,15 @@ function Banner({ view, settings, update, retry, compact, action }: { action?: R
       title = 'Separation unavailable';
       // Always on: the cause already carries "raise the delay limit or set Session memory to Auto"; drop the worker's shorter hint so it is said once.
       text = `${view.cause.includes('(Session memory is Always on') ? view.cause.replace(': try a longer delay limit (', ' (') : view.cause}. The original mix is playing.`;
+  }
+  if (cpuOffer) {
+    icon = <span className={`${bannerIcon} bg-brand text-white`}><Cpu size={20} aria-hidden /></span>;
+    title = 'Separate on your CPU';
+    text = 'Chrome found no GPU it can use. Your CPU can run the Fast (Default) model after a one-time download.';
+  } else if (cpu && tooSlow) {
+    icon = <span className={`${bannerIcon} bg-brand text-white`}><TriangleAlert size={20} aria-hidden /></span>;
+    title = 'Your CPU is too slow for live';
+    text = 'Preload Audio still works: it separates the whole video first. The original mix is playing.';
   }
   return (
     <motion.div {...fade} className="flex flex-col gap-3.5">
@@ -445,9 +466,9 @@ function Banner({ view, settings, update, retry, compact, action }: { action?: R
       <Collapse show={tooSlow}>
         <div className="flex flex-col gap-2.5 pt-0.5">
           <Btn tone="primary" id="act-preload" onClick={() => update({ preload: true })}><HardDriveDownload size={16} aria-hidden />Switch to Preload Audio</Btn>
-          {settings.mlModel !== 'mdx' && <Btn tone="primary" id="act-default-model" onClick={() => update({ mlModel: 'mdx' as MlModel })}><Cpu size={16} aria-hidden />Switch to Fast (Default) model</Btn>}
-          {effectiveDelayS(settings) < maxDelay && <Btn id="act-raise-delay" onClick={() => update({ mlDelayS: nextDelay })}><Timer size={16} aria-hidden />Raise delay limit to {nextDelay} s</Btn>}
-          {gpuSelected(gpuNames, settings.gpu) !== 'high-performance' && <Btn id="act-fast-gpu" onClick={() => update({ gpu: 'high-performance' })}><Zap size={16} aria-hidden />Try the high performance GPU</Btn>}
+          {!cpu && settings.mlModel !== 'mdx' && <Btn tone="primary" id="act-default-model" onClick={() => update({ mlModel: 'mdx' as MlModel })}><Cpu size={16} aria-hidden />Switch to Fast (Default) model</Btn>}
+          {!cpu && effectiveDelayS(settings) < maxDelay && <Btn id="act-raise-delay" onClick={() => update({ mlDelayS: nextDelay })}><Timer size={16} aria-hidden />Raise delay limit to {nextDelay} s</Btn>}
+          {!cpu && gpuSelected(gpuNames, settings.gpu) !== 'high-performance' && <Btn id="act-fast-gpu" onClick={() => update({ gpu: 'high-performance' })}><Zap size={16} aria-hidden />Try the high performance GPU</Btn>}
           <Btn id="act-retry" onClick={() => void retry()}><RefreshCw size={16} aria-hidden />Try again</Btn>
         </div>
       </Collapse>
@@ -481,13 +502,19 @@ function SeparateControls({ settings, update, models, compact, advancedOpen, set
   setSplitOpen: (open: boolean) => void;
   exportApi: ExportApi;
 }) {
-  const all = settings.mlModel === 'sw';
+  const cpu = useDevice() === 'cpu';
+  // What runs: on the CPU the Fast (Default) model without splits, whatever is stored.
+  const used = effectiveAudio(settings, cpu ? 'cpu' : 'gpu');
+  const all = used.mlModel === 'sw';
+  const delayRange = cpu ? CPU_DELAY_RANGE : DELAY_RANGE[used.mlModel];
+  const delayS = Math.max(delayRange.min, effectiveDelayS(used)); // the CPU range starts above the Default model's
+  const clampDraft = (v: number) => Math.min(delayRange.max, Math.max(delayRange.min, clampDelayS(v, used.mlModel)));
   const [gpuNames, setGpuNames] = useState<GpuNames>({});
   useEffect(() => { void probeGpuNames().then(setGpuNames); }, []);
-  const [delayDraft, setDelayDraft] = useState(effectiveDelayS(settings));
+  const [delayDraft, setDelayDraft] = useState(delayS);
   // The preset that was pressed last (n counts presses, so pressing it again replays the ring).
   const [ripple, setRipple] = useState<{ id: string; n: number } | null>(null);
-  useEffect(() => setDelayDraft(effectiveDelayS(settings)), [settings.mlDelayS, settings.mlModel]);
+  useEffect(() => setDelayDraft(delayS), [settings.mlDelayS, settings.mlModel, cpu]);
   // After a preset: the levels it replaced, for a few seconds, until something else moves them.
   const [undo, setUndo] = useState<{ before: Levels; after: Levels } | null>(null);
   useEffect(() => {
@@ -507,12 +534,12 @@ function SeparateControls({ settings, update, models, compact, advancedOpen, set
       <Card className="mx-rows">
         <SliderRow id="vocal" icon={<Mic size={15} />} label="Vocal" unit="%" pitch={stemPitch('vocal-pitch', 'Vocal pitch', settings.vocalPitch, (v) => update({ vocalPitch: clampPitch(v) }))} value={settings.vocalPct} min={0} max={100} step={5} onValue={(v) => update({ vocalPct: clampPct(v) })} />
         <SliderRow id="instrumental" icon={<Music size={15} />} label="Instrumental" unit="%" pitch={stemPitch('instrumental-pitch', 'Instrumental pitch', settings.instrPitch, (v) => update({ instrPitch: clampPitch(v) }))} value={settings.instrumentalPct} min={0} max={100} step={5} onValue={(v) => update({ instrumentalPct: clampPct(v) })} />
-        <Collapse show={all || settings.splitInstrumental || settings.splitGuitar}>
+        <Collapse show={all || used.splitInstrumental || used.splitGuitar}>
           <div id="split-mix" className="flex flex-col gap-3.5 border-t border-well pt-3.5">
-            <Collapse show={all || settings.splitInstrumental}>
+            <Collapse show={all || used.splitInstrumental}>
               <SliderRow id="drums" icon={<Drum size={15} />} label="Drums" hint="in the instrumental" unit="%" value={settings.drumsPct} min={0} max={100} step={5} onValue={(v) => update({ drumsPct: clampPct(v) })} />
             </Collapse>
-            <Collapse show={all || settings.splitGuitar}>
+            <Collapse show={all || used.splitGuitar}>
               <SliderRow id="guitar" icon={<Guitar size={15} />} label="Guitar" hint="in the instrumental" unit="%" value={settings.guitarPct} min={0} max={100} step={5} onValue={(v) => update({ guitarPct: clampPct(v) })} />
             </Collapse>
             <Collapse show={all}>
@@ -566,22 +593,40 @@ function SeparateControls({ settings, update, models, compact, advancedOpen, set
         <div className="flex flex-col gap-3.5 px-4 pb-4">
           <ProcessingRow settings={settings} update={update} />
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="ml-model" className="text-[13px] font-bold">Model</label>
-            <Select id="ml-model" value={settings.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => update({ mlModel })} />
+            {cpu ? (
+              <>
+                <span className="text-[13px] font-bold">Model</span>
+                <CpuModel id="ml-model" />
+              </>
+            ) : (
+              <>
+                <label htmlFor="ml-model" className="text-[13px] font-bold">Model</label>
+                <Select id="ml-model" value={settings.mlModel} options={MODEL_CHOICES} onValue={(mlModel) => update({ mlModel })} />
+              </>
+            )}
           </div>
           <Collapse show={!!models.model}>{models.model && <ModelRow idPrefix="model" line={models.model} />}</Collapse>
           {/* The model the banner names, when no other row shows it. */}
           <Collapse show={!!models.wanted}>{models.wanted && <ModelRow idPrefix="wanted" line={models.wanted} />}</Collapse>
-          <SegmemRow settings={settings} update={update} />
+          <SegmemRow settings={used} update={update} />
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="ml-gpu" className="text-[13px] font-bold">GPU</label>
-            <Select id="ml-gpu" value={gpuSelected(gpuNames, settings.gpu)} options={gpuOptions(gpuNames)} onValue={(gpu) => update({ gpu })} />
+            {cpu ? (
+              <>
+                <span className="text-[13px] font-bold">Runs on</span>
+                <Fixed id="ml-runs-on" value="CPU" note="No usable GPU found" />
+              </>
+            ) : (
+              <>
+                <label htmlFor="ml-gpu" className="text-[13px] font-bold">GPU</label>
+                <Select id="ml-gpu" value={gpuSelected(gpuNames, settings.gpu)} options={gpuOptions(gpuNames)} onValue={(gpu) => update({ gpu })} />
+              </>
+            )}
           </div>
           <div id="chunk-row" className="flex flex-col gap-3">
-            <SliderRow id="ml-delay" icon={<Timer size={15} />} label="Delay limit" unit=" s" value={delayDraft} min={DELAY_RANGE[settings.mlModel].min} max={DELAY_RANGE[settings.mlModel].max} step={1} onValue={(v) => setDelayDraft(clampDelayS(v, settings.mlModel))} />
+            <SliderRow id="ml-delay" icon={<Timer size={15} />} label="Delay limit" unit=" s" value={delayDraft} min={delayRange.min} max={delayRange.max} step={1} onValue={(v) => setDelayDraft(clampDraft(v))} />
             <div className="flex items-center justify-between gap-3">
-              <p id="ml-delay-hint" className="m-0 text-xs leading-snug text-muted">{usingS !== null && `Now using ${usingS} s. `}More audio delay gives more quality but uses more GPU.</p>
-              <Btn id="ml-delay-apply" tone="small" disabled={delayDraft === effectiveDelayS(settings)} onClick={() => update({ mlDelayS: clampDelayS(delayDraft, settings.mlModel) })}>Apply</Btn>
+              <p id="ml-delay-hint" className="m-0 text-xs leading-snug text-muted">{usingS !== null && `Now using ${usingS} s. `}More audio delay gives more quality but uses more {cpu ? 'CPU' : 'GPU'}.</p>
+              <Btn id="ml-delay-apply" tone="small" disabled={delayDraft === delayS} onClick={() => update({ mlDelayS: clampDraft(delayDraft) })}>Apply</Btn>
             </div>
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -589,29 +634,31 @@ function SeparateControls({ settings, update, models, compact, advancedOpen, set
             {/* Turning it on starts both stems at the global pitch, so the sound does not jump. */}
             <Switch id="pitch-split" checked={settings.pitchSplit} onChange={(on) => update(on ? { pitchSplit: true, vocalPitch: settings.pitch, instrPitch: settings.pitch } : { pitchSplit: false })} />
           </div>
-          <Disclosure id="split" open={splitOpen} onOpen={setSplitOpen} className="rounded-2xl bg-surface/70" buttonClassName="p-3"
-            title={<span className="flex items-center gap-1.5"><Drum size={15} className="text-brand" aria-hidden />Split instrumental</span>}>
-            <div className="flex flex-col gap-3 px-3 pb-3">
-              {all ? (
-                <p id="split-all" className="m-0 text-xs leading-snug text-muted">Best Instrumental already splits the drums, guitar, bass and piano, each with its own level. Pick another model to use the switches here.</p>
-              ) : (
-                <>
-                  <div className="flex items-center justify-between gap-3">
-                    <label htmlFor="split-on" className="text-[13px] font-bold">Drums</label>
-                    <Switch id="split-on" checked={settings.splitInstrumental} onChange={(on) => update({ splitInstrumental: on })} />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <label htmlFor="split-guitar" className="text-[13px] font-bold">Guitar</label>
-                    <Switch id="split-guitar" checked={settings.splitGuitar} onChange={(on) => update({ splitGuitar: on })} />
-                  </div>
-                  <p className="m-0 text-xs leading-snug text-muted">Each extra split uses more GPU and adds more delay over the Delay limit.</p>
-                  <Btn id="split-focus-model" onClick={() => update({ mlModel: 'sw' })}><Cpu size={16} aria-hidden />Best Instrumental Model</Btn>
-                  <Collapse show={!!models.drums}>{models.drums && <ModelRow idPrefix="drums" line={models.drums} />}</Collapse>
-                  <Collapse show={!!models.guitar}>{models.guitar && <ModelRow idPrefix="guitar" line={models.guitar} />}</Collapse>
-                </>
-              )}
-            </div>
-          </Disclosure>
+          {cpu ? <p id="split-gpu" className="m-0 text-xs leading-snug text-muted">Drum and guitar split need a GPU.</p> : (
+            <Disclosure id="split" open={splitOpen} onOpen={setSplitOpen} className="rounded-2xl bg-surface/70" buttonClassName="p-3"
+              title={<span className="flex items-center gap-1.5"><Drum size={15} className="text-brand" aria-hidden />Split instrumental</span>}>
+              <div className="flex flex-col gap-3 px-3 pb-3">
+                {all ? (
+                  <p id="split-all" className="m-0 text-xs leading-snug text-muted">Best Instrumental already splits the drums, guitar, bass and piano, each with its own level. Pick another model to use the switches here.</p>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor="split-on" className="text-[13px] font-bold">Drums</label>
+                      <Switch id="split-on" checked={settings.splitInstrumental} onChange={(on) => update({ splitInstrumental: on })} />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor="split-guitar" className="text-[13px] font-bold">Guitar</label>
+                      <Switch id="split-guitar" checked={settings.splitGuitar} onChange={(on) => update({ splitGuitar: on })} />
+                    </div>
+                    <p className="m-0 text-xs leading-snug text-muted">Each extra split uses more GPU and adds more delay over the Delay limit.</p>
+                    <Btn id="split-focus-model" onClick={() => update({ mlModel: 'sw' })}><Cpu size={16} aria-hidden />Best Instrumental Model</Btn>
+                    <Collapse show={!!models.drums}>{models.drums && <ModelRow idPrefix="drums" line={models.drums} />}</Collapse>
+                    <Collapse show={!!models.guitar}>{models.guitar && <ModelRow idPrefix="guitar" line={models.guitar} />}</Collapse>
+                  </>
+                )}
+              </div>
+            </Disclosure>
+          )}
         </div>
       </Disclosure>
       </Rise>

@@ -37,15 +37,15 @@ Click **Add to Chrome**, then reload any open YouTube tabs and click the toolbar
 
 1. Open a video on youtube.com or music.youtube.com and click the All Mixer! icon.
 2. Move **Global Volume** to boost the sound.
-3. Tick **Separate mode** to mix vocal and instrumental. The first time, the popup offers a one-time model download for the higher quality models. Separate mode needs a computer with a GPU (WebGPU).
+3. Tick **Separate mode** to mix vocal and instrumental. The popup offers a one-time model download when the selected model needs one. Without a GPU that Chrome can use, Separate mode runs the Fast (Default) model on the CPU. If the CPU is too slow for live, **Preload Audio** still works: it separates the whole video first.
 4. Under **Advanced** you can change the model, the delay limit, the GPU and Split instrumental.
 
-Separate mode delays the sound by about 2 seconds (at least 3 seconds with High quality, Best Vocal and Best Instrumental); the picture is delayed by the same time so they stay in sync. A longer delay limit gives a cleaner split.
+Separate mode delays the sound by about 2 seconds (at least 3 seconds with High quality, Best Vocal and Best Instrumental); the picture is delayed by the same time so they stay in sync. A longer delay limit gives a cleaner split. On the CPU the delay limit is 3 to 4 seconds.
 
 ## Requirements for Separate mode
 
-- Chrome 120 or newer, with WebGPU on a real GPU (software rendering does not work).
-- **Fast (Default) model:** any such GPU. If it has no fp16 support, the popup offers a one-time **Download**.
+- Chrome 120 or newer.
+- **Fast (Default) model:** any GPU that Chrome can use through WebGPU (software rendering does not count). If it has no fp16 support, the popup offers a one-time **Download**. With no such GPU, the model runs on the CPU after the same download, and live starts only if your CPU passes a speed test.
 - **Other models and Split Instrumental:** the GPU must support **fp16**.
     - Listed as supported (fp16): Apple Silicon, NVIDIA RTX series, AMD Vega and AMD RX 5000 series or newer
 

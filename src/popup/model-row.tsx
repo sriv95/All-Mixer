@@ -11,6 +11,18 @@ export const MODEL_CHOICES: readonly Choice<MlModel>[] = [
   { value: 'sw', label: 'Best Instrumental', hint: 'Needs a good GPU, optional download' },
 ];
 
+/** A setting the CPU leaves no choice in: the value and why, where a GPU machine has a menu. */
+export function Fixed({ id, value, note }: { id: string; value: string; note: string }) {
+  return (
+    <div id={id} className="rounded-xl bg-surface px-3 py-2 text-xs shadow-pressed">
+      <p className="m-0 font-bold">{value}</p>
+      <p className="m-0 leading-snug text-muted">{note}</p>
+    </div>
+  );
+}
+
+export const CpuModel = ({ id }: { id: string }) => <Fixed id={id} value="Fast (Default)" note="The only model that runs on the CPU" />;
+
 export function ModelRow({ idPrefix, line }: { idPrefix: string; line: ModelLine }) {
   return (
     <div id={`${idPrefix}-row`} data-model={line.id} data-error={line.error || undefined} className={`flex flex-col ${line.button ? 'gap-2.5' : 'gap-2'}`}>

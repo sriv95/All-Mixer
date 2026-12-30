@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { createContext, useContext, useEffect, useReducer, useState } from 'react';
 import { detectDevice } from '../shared/device';
 import type { MlDevice } from '../worklet/protocol';
 import { MODEL_IDS, MODEL_LABEL, VOCAL_MODEL_IDS, keyInstalled, keyProgress, keyRemote, mb, memoryState, MEMORY_ID, modelState, type InstalledModel, type ModelId, type ModelState, type Progress, type RemoteRecord } from '../shared/model-store';
@@ -35,13 +35,14 @@ export interface Models {
   lineOf: (id: ModelId) => ModelLine;
 }
 
-function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
-  const label = MODEL_LABEL[id];
+function modelLine(id: ModelId, s: ModelState, cpu: boolean): Omit<ModelLine, 'id'> {
+  // On the CPU 'compat' is the Default model for the CPU, so its label must not name a GPU.
+  const label = cpu && id === 'compat' ? 'Fast (Default)' : MODEL_LABEL[id];
   const sized = (button: string, size: number | null): string => (size ? `${button} (${mb(size)})` : button);
   switch (s.kind) {
     case 'missing':
       return {
-        text: id === 'compat' ? `This GPU has no fp16 support. The Fast (Default) model for it is a one-time download.` : `${label} is a one-time download.`,
+        text: cpu && id === 'compat' ? `${label} for your CPU is a one-time download.` : id === 'compat' ? `This GPU has no fp16 support. The Fast (Default) model for it is a one-time download.` : `${label} is a one-time download.`,
         button: sized('Download', s.size),
       };
     case 'downloading':
@@ -59,14 +60,20 @@ function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
 
 /** The state of the downloadable models, kept live from chrome.storage.local. */
 /** `split`: which split stages are on. `wanted`: a model that needs a row whatever is selected. */
-/** Which device separates on this machine; 'gpu' until the probe answers. */
-export function useDevice(): MlDevice {
-  const [device, setDevice] = useState<MlDevice>('gpu');
+/** The App probes once and hands the answer down, so no part draws the GPU view first and the CPU view after it. */
+export const DeviceContext = createContext<MlDevice>('gpu');
+export const useDevice = (): MlDevice => useContext(DeviceContext);
+
+/** Which device separates on this machine; undefined until the probe answers. */
+export function useDetectedDevice(): MlDevice | undefined {
+  const [device, setDevice] = useState<MlDevice>();
   useEffect(() => { void detectDevice().then(setDevice); }, []);
   return device;
 }
 
-export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false, wanted?: ModelId): Models {
+export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false, wanted?: ModelId, onCpu?: boolean): Models {
+  const detectedCpu = useDevice() === 'cpu';
+  const cpu = onCpu ?? detectedCpu; // the App passes it: it cannot read the context it provides
   const [records, setRecords] = useState<AllRecords>({ duality: {}, 'duality-mem': {}, deux: {}, 'deux-mem': {}, sw: {}, 'sw-mem': {}, drums: {}, guitar: {}, compat: {} });
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
@@ -114,7 +121,7 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
   // button, only a running download's progress bar and the way to uninstall a model that is already there.
   const noGuitar = (m: ModelId): boolean => noF16 && m === 'guitar';
   const lineOf = (m: ModelId): ModelLine => {
-    const line = { id: m, ...modelLine(m, states[m]) };
+    const line = { id: m, ...modelLine(m, states[m], cpu) };
     if (!noGuitar(m)) return line;
     const running = line.progress !== undefined;
     return {
@@ -128,8 +135,8 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
   // Shown for the selected downloadable model, and for any model with an update on offer or a download running.
   // A GPU without shader-f16 runs only the fp32 Default model ('compat', its own download); the other models are not supported there.
   const id = noF16 ? undefined : isModelId(selected) ? selected : VOCAL_MODEL_IDS.find((m) => states[m].kind === 'update' || states[m].kind === 'downloading');
-  if (id) out.model = { id, ...modelLine(id, states[id]) };
-  else if (noF16 && selected === 'mdx') out.model = { id: 'compat', ...modelLine('compat', states.compat) };
+  if (id) out.model = { id, ...modelLine(id, states[id], cpu) };
+  else if (noF16 && selected === 'mdx') out.model = { id: 'compat', ...modelLine('compat', states.compat, cpu) };
   else if (noF16 && isModelId(selected)) out.model = { id: selected, text: `${MODEL_LABEL[selected]} is not supported on this GPU (no fp16). Use Fast (Default).` };
   // A split model: shown while the split is on with it, or when an update is on offer or a download is running.
   for (const sid of ['drums', 'guitar'] as const) {
