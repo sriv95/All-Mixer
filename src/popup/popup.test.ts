@@ -508,6 +508,91 @@ describe('popup', () => {
       expect(has('model-btn')).toBe(false);
     });
 
+    describe('on a GPU without shader-f16, which cannot run Guitar split', () => {
+      const gfiles = { 'guitar.onnx': 45 * 2 ** 20 };
+      const gremote = { format: MODEL_FORMAT, version: 2, files: gfiles, checkedAt: 0 };
+      const installed = (version: number) => ({ format: MODEL_FORMAT, version, files: gfiles });
+      const gprogress = () => ({ phase: 'downloading', version: 2, done: 45 * 2 ** 19, total: 45 * 2 ** 20, at: Date.now() });
+      const NO = 'Guitar split is not supported on this GPU (no fp16). Turn it off to separate.';
+      const loadNoF16 = async (o: Opts) => {
+        vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: { requestAdapter: async () => ({ features: new Set() }) } }));
+        await load(o);
+        await settle();
+      };
+
+      it.each([
+        ['missing', {}, false],
+        ['after a failed download', { 'modelProgress.guitar': { phase: 'error', version: 2, done: 0, total: 2, at: 0, error: 'offline' } }, false],
+        ['installed', { 'modelInstalled.guitar': installed(2) }, true],
+        ['installed with an update on offer', { 'modelInstalled.guitar': installed(1) }, true],
+      ])('%s: says so, offers no button, and can uninstall only what is installed', async (_name, local, canUninstall) => {
+        await loadNoF16({ stored: { mode: 'separate', splitGuitar: true }, local: { 'modelRemote.guitar': gremote, ...local } });
+        expect(el('guitar-text').textContent).toBe(NO);
+        expect(has('guitar-btn')).toBe(false);
+        expect(has('guitar-uninstall')).toBe(canUninstall);
+        if (!canUninstall) return;
+        el('guitar-uninstall').click();
+        expect(sendMessage).toHaveBeenCalledWith({ type: 'model-uninstall', id: 'guitar' });
+      });
+
+      it('the switch turns it off and the row goes away, also with an update on offer', async () => {
+        await loadNoF16({ stored: { mode: 'separate', splitGuitar: true }, local: { 'modelRemote.guitar': gremote, 'modelInstalled.guitar': installed(1) } });
+        expect(el<HTMLInputElement>('split-guitar').disabled).toBe(false);
+        el('split-guitar').click();
+        await settle();
+        expect(sent().at(-1).settings.splitGuitar).toBe(false);
+        expect(has('guitar-row')).toBe(false);
+        await loadNoF16({ stored: { mode: 'separate' }, local: { 'modelRemote.guitar': gremote, 'modelInstalled.guitar': installed(1) } });
+        expect(has('guitar-row')).toBe(false);
+      });
+
+      it('a running download keeps its progress bar, split on or off', async () => {
+        const local = { 'modelRemote.guitar': gremote, 'modelProgress.guitar': gprogress() };
+        await loadNoF16({ stored: { mode: 'separate', splitGuitar: true }, local });
+        expect(el('guitar-text').textContent).toBe(NO);
+        expect(el('guitar-row').querySelector('[role=progressbar]')!.getAttribute('aria-valuenow')).toBe('50');
+        await loadNoF16({ stored: { mode: 'separate' }, local: { ...local, 'modelProgress.guitar': gprogress() } });
+        expect(el('guitar-text').textContent).toMatch(/^Downloading… 50%/);
+        expect(el('guitar-row').querySelector('[role=progressbar]')).not.toBeNull();
+      });
+
+      it.each([true, false])('the banner does not offer the guitar download (split on: %s)', async (splitGuitar) => {
+        const status = { ...okStatus, separation: { state: 'on', latency: { engine: 'bypass', processingMs: 0 }, choice: { state: 'unavailable', cause: 'the Guitar split model is not downloaded' } } } as ContentStatus;
+        await loadNoF16({ stored: { mode: 'separate', splitGuitar }, status, local: { 'modelRemote.guitar': gremote } });
+        expect(banner()).not.toBeNull();
+        expect(has('act-download-model')).toBe(false);
+        expect(has('wanted-row')).toBe(false);
+        expect(has('guitar-row')).toBe(splitGuitar);
+      });
+
+      it('Export says the same, with no button', async () => {
+        await loadNoF16({ stored: { mode: 'separate' }, local: { 'modelRemote.guitar': gremote } });
+        el('export-toggle').click();
+        await settle();
+        el('export-audio-toggle').click();
+        await settle();
+        el('export-split-guitar').click();
+        await settle();
+        expect(el('export-guitar-text').textContent).toBe(NO);
+        expect(has('export-guitar-btn')).toBe(false);
+        el('export-split-guitar').click();
+        await settle();
+        expect(has('export-guitar-row')).toBe(false);
+      });
+
+      it('still offers the drum model download', async () => {
+        await loadNoF16({ stored: sepSplit(), local: { 'modelRemote.drums': dremote } });
+        expect(el('drums-text').textContent).toBe('Drum split is a one-time download.');
+        expect(el('drums-btn').textContent).toBe('Download (41 MB)');
+      });
+    });
+
+    it('with shader-f16 an installed guitar model offers its update even with the split off', async () => {
+      const files = { 'guitar.onnx': 45 * 2 ** 20 };
+      await load({ stored: { mode: 'separate' }, local: { 'modelInstalled.guitar': { format: MODEL_FORMAT, version: 1, files }, 'modelRemote.guitar': { format: MODEL_FORMAT, version: 2, files, checkedAt: 0 } } });
+      expect(el('guitar-btn').textContent).toBe('Update');
+    });
+
     it('the Guitar switch has its own slider, model row and download; Drums and Guitar can be on together', async () => {
       const gremote = { format: MODEL_FORMAT, version: 1, files: { 'guitar.onnx': 45 * 2 ** 20, 'guitar-meta.json': 19000 }, checkedAt: 0 };
       await load({ stored: { mode: 'separate' }, local: { 'modelRemote.guitar': gremote } });

@@ -101,7 +101,20 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
     return () => clearTimeout(t);
   });
 
-  const lineOf = (m: ModelId): ModelLine => ({ id: m, ...modelLine(m, states[m]) });
+  // The ML worker refuses the fp16 guitar model without shader-f16 (ml-worker.ts start), so it is never offered there: no
+  // button, only a running download's progress bar and the way to uninstall a model that is already there.
+  const noGuitar = (m: ModelId): boolean => noF16 && m === 'guitar';
+  const lineOf = (m: ModelId): ModelLine => {
+    const line = { id: m, ...modelLine(m, states[m]) };
+    if (!noGuitar(m)) return line;
+    const running = line.progress !== undefined;
+    return {
+      id: m,
+      text: running && !split.guitar ? line.text : `${MODEL_LABEL[m]} is not supported on this GPU (no fp16). Turn it off to separate.`,
+      progress: line.progress,
+      uninstall: !running && !!records[m].installed,
+    };
+  };
   const out: Models = { lineOf };
   // Shown for the selected downloadable model, and for any model with an update on offer or a download running.
   // A GPU without shader-f16 runs only the fp32 Default model ('compat', its own download); the other models are not supported there.
@@ -111,13 +124,13 @@ export function useModels(selected: string, split: { drums: boolean; guitar: boo
   else if (noF16 && isModelId(selected)) out.model = { id: selected, text: `${MODEL_LABEL[selected]} is not supported on this GPU (no fp16). Use Fast (Default).` };
   // A split model: shown while the split is on with it, or when an update is on offer or a download is running.
   for (const sid of ['drums', 'guitar'] as const) {
-    const s = states[sid];
-    if (split[sid] || s.kind === 'update' || s.kind === 'downloading') out[sid] = { id: sid, ...modelLine(sid, s) };
+    const { kind } = states[sid];
+    if (split[sid] || kind === 'downloading' || (kind === 'update' && !noGuitar(sid))) out[sid] = lineOf(sid);
   }
   // The split rows are not drawn while the all-stems model is selected.
   const shown = [out.model?.id, ...(selected === 'sw' ? [] : [out.drums?.id, out.guitar?.id])];
-  if (wanted && !shown.includes(wanted)) {
-    const line = lineOf(wanted);
+  const line = wanted && !shown.includes(wanted) ? lineOf(wanted) : undefined;
+  if (wanted && line && !(noGuitar(wanted) && line.progress === undefined)) {
     // This row is not the selected model's: its progress text has to say which model it is.
     out.wanted = line.progress === undefined ? line : { ...line, text: `${MODEL_LABEL[wanted]}: ${line.text}` };
   }

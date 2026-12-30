@@ -83,6 +83,7 @@ function expected(state, model, where) {
     return { button: label };
   }
   if (unsupported) return { button: null, text: /not supported on this GPU/ };
+  if (state === 'nofp16' && model === 'guitar') return { button: null, text: /^Guitar split is not supported on this GPU \(no fp16\)\. Turn it off to separate\.$/ };
   if (state === 'downloading') return { button: null, text: /^Downloading… \d+%/, bar: true };
   if (state === 'installed') return { button: null, text: /installed\.$/, uninstall: true };
   if (state === 'error') return { button: /^Try again$/, text: /^Download failed:/ };
