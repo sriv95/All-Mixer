@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-30T11:34:51.962Z",
+ "variants": {
+  "shipped settings": {
+   "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+   "youtubeIframe": {
+    "crossOriginIsolated": false,
+    "SharedArrayBuffer": "function",
+    "create": "ok (SharedArrayBuffer)",
+    "post": "ok (worker write seen)"
+   },
+   "offscreen": {
+    "crossOriginIsolated": false,
+    "SharedArrayBuffer": "function",
+    "create": "ok (SharedArrayBuffer)",
+    "post": "ok (worker write seen)"
+   },
+   "iframeCell": {
+    "threads": 4,
+    "T": 128,
+    "crossOriginIsolated": false,
+    "numThreads": 4,
+    "createMdxMs": 274.1999999284744,
+    "createSplMs": 112.20000004768372,
+    "block": 67072,
+    "load": 3.3291015625,
+    "n": 20,
+    "stats": {
+     "total": {
+      "p50": 1059.7999999523163,
+      "p90": 1070.3000000715256
+     },
+     "mdx": {
+      "p50": 804,
+      "p90": 810.6000000238419
+     },
+     "spl": {
+      "p50": 209.20000004768372,
+      "p90": 219.69999957084656
+     },
+     "nSpl": {
+      "p50": 16,
+      "p90": 17
+     },
+     "fft": {
+      "p50": 16.899999856948853,
+      "p90": 17.100000023841858
+     },
+     "mdxFft": {
+      "p50": 820.7000000476837,
+      "p90": 827.3999999761581
+     }
+    }
+   },
+   "offscreenCell": {
+    "threads": 4,
+    "T": 128,
+    "crossOriginIsolated": false,
+    "numThreads": 4,
+    "createMdxMs": 77.30000007152557,
+    "createSplMs": 39.799999952316284,
+    "block": 67072,
+    "load": 4.23974609375,
+    "n": 20,
+    "stats": {
+     "total": {
+      "p50": 1091.1999999284744,
+      "p90": 1165.5999999046326
+     },
+     "mdx": {
+      "p50": 824.2999999523163,
+      "p90": 874
+     },
+     "spl": {
+      "p50": 216.7000002861023,
+      "p90": 233.59999990463257
+     },
+     "nSpl": {
+      "p50": 16,
+      "p90": 17
+     },
+     "fft": {
+      "p50": 17.299999952316284,
+      "p90": 19.00000011920929
+     },
+     "mdxFft": {
+      "p50": 841.3999999761581,
+      "p90": 891.8999999761581
+     }
+    }
+   },
+   "roundtrip": {
+    "block": 67072,
+    "n": 20,
+    "p50": 26.40000009536743,
+    "p90": 27.600000023841858,
+    "broadcastChannelReaches": true
+   }
+  },
+  "coep-coop keys": {
+   "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+   "youtubeIframe": {
+    "crossOriginIsolated": false,
+    "SharedArrayBuffer": "function",
+    "create": "ok (SharedArrayBuffer)",
+    "post": "ok (worker write seen)"
+   },
+   "offscreen": {
+    "crossOriginIsolated": true,
+    "SharedArrayBuffer": "function",
+    "create": "ok (SharedArrayBuffer)",
+    "post": "ok (worker write seen)"
+   },
+   "iframeCell": {
+    "threads": 4,
+    "T": 128,
+    "crossOriginIsolated": false,
+    "numThreads": 4,
+    "createMdxMs": 268.10000002384186,
+    "createSplMs": 142.29999995231628,
+    "block": 67072,
+    "load": 4.892578125,
+    "n": 20,
+    "stats": {
+     "total": {
+      "p50": 1051.2999999523163,
+      "p90": 1068.3000000715256
+     },
+     "mdx": {
+      "p50": 795.5,
+      "p90": 811.8999999761581
+     },
+     "spl": {
+      "p50": 208.30000019073486,
+      "p90": 218.30000019073486
+     },
+     "nSpl": {
+      "p50": 16,
+      "p90": 17
+     },
+     "fft": {
+      "p50": 16.899999976158142,
+      "p90": 17.299999952316284
+     },
+     "mdxFft": {
+      "p50": 812.2000000476837,
+      "p90": 828.7999999523163
+     }
+    }
+   },
+   "offscreenCell": {
+    "threads": 4,
+    "T": 128,
+    "crossOriginIsolated": true,
+    "numThreads": 4,
+    "createMdxMs": 107.27999997138977,
+    "createSplMs": 39.514999985694885,
+    "block": 67072,
+    "load": 4.9111328125,
+    "n": 20,
+    "stats": {
+     "total": {
+      "p50": 1036.9199999570847,
+      "p90": 1052.6900000572205
+     },
+     "mdx": {
+      "p50": 789.4099999666214,
+      "p90": 796.8949999809265
+     },
+     "spl": {
+      "p50": 202.700000166893,
+      "p90": 213.15499997138977
+     },
+     "nSpl": {
+      "p50": 16,
+      "p90": 17
+     },
+     "fft": {
+      "p50": 16.78500008583069,
+      "p90": 17.27999997138977
+     },
+     "mdxFft": {
+      "p50": 806.3650000095367,
+      "p90": 813.710000038147
+     }
+    }
+   },
+   "roundtrip": {
+    "block": 67072,
+    "n": 20,
+    "p50": 27.399999976158142,
+    "p90": 28.800000071525574,
+    "broadcastChannelReaches": true
+   }
+  }
+ },
+ "chrome": "159.0.8154.113"
+}
