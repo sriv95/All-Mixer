@@ -523,8 +523,7 @@ export class YtSettingsMenu implements LyricsMenu {
     const label = this.doc.createElement('div');
     label.className = SETTINGS_SELECTORS.menuItemLabel.slice(1);
     label.textContent = labelText;
-    // Every row gets the value column, empty when it has no value: that is what makes YouTube lay a row out (and
-    // take clicks) across its whole width, as for its own rows.
+    // The value column, empty when the row has no value. YouTube hides it on radio rows (`display:none`).
     const content = this.doc.createElement('div');
     content.className = SETTINGS_SELECTORS.menuItemContent.slice(1);
     // Rows that open something or run an action carry an (empty) icon cell, like YouTube's own subtitle options; it
@@ -536,6 +535,15 @@ export class YtSettingsMenu implements LyricsMenu {
     }
     item.style.cssText = 'width:100%;box-sizing:border-box;cursor:pointer;';
     item.append(label, content);
+    // A radio row is a table row with the label as its only cell, so it takes clicks only there when other rows of
+    // the list add columns (action rows, the color picker). This invisible cover spans the row without moving them.
+    // It sits inside the label: as a child of the row it would get a table cell of its own and widen the highlight.
+    if (role === 'menuitemradio') {
+      item.style.position = 'relative';
+      const cover = this.doc.createElement('div');
+      cover.style.cssText = 'position:absolute;inset:0;';
+      label.append(cover);
+    }
     return { item, label, content };
   }
 
