@@ -3,6 +3,8 @@ import { ExportRunner } from './export-run';
 import { PreloadRunner, holdingReason } from './preload-run';
 import { separationView } from '../shared/separation-view';
 import { DEFAULT_SETTINGS, effectsFor, masterGainFor, mlDelayMsFor, normalizeSettings, separationFor, type MixerSettings } from '../shared/settings';
+import { detectDevice, effectiveAudio } from '../shared/device';
+import type { MlDevice } from '../worklet/protocol';
 import { EngineSelector } from './audio/engine-select';
 import { MasterChain } from './audio/master-chain';
 import { PreloadPlayer } from './audio/preload-player';
@@ -28,6 +30,9 @@ const lyricsSite = window === window.top ? detectSite(location.hostname) : null;
 const site: PageSite = lyricsSite ?? 'generic';
 
 let settings: MixerSettings = { ...DEFAULT_SETTINGS };
+let device: MlDevice = 'gpu';
+/** The settings the engine uses: on the CPU the Fast (Default) model without splits (the stored choice stays). */
+const used = (s: MixerSettings = settings): MixerSettings => effectiveAudio(s, device);
 let video: HTMLMediaElement | null = null;
 let overlay: DelayedVideo | null = null;
 let timeDisplay: TimeDisplay | null = null;
@@ -213,15 +218,16 @@ const push = () => {
   const busy = exporter.running || preloader.running;
   const preloadMode = settings.mode === 'separate' && settings.preload;
   preloader.release();
-  const cache = preloadMode && !busy ? preloader.playable(settings) : null;
+  const cache = preloadMode && !busy ? preloader.playable(used()) : null;
   const cacheOn = !!cache && !!video && PreloadPlayer.fits(cache, video, cache.key);
   // The pitch stage lives in the live worklet: the cache plays at the original pitch (the popup says so).
-  const sep = separationFor(busy || preloadMode ? { ...settings, mode: 'default', ...(cacheOn ? { pitch: 0 } : {}) } : settings);
+  const sep = separationFor(busy || preloadMode ? { ...used(), mode: 'default', ...(cacheOn ? { pitch: 0 } : {}) } : used());
   chain.setSeparation(sep);
   chain.setPreloadActive(cacheOn);
   syncPlayer(cache, cacheOn);
   inUpdate = true;
-  selector.update({ on: sep.on, model: settings.mlModel, delayMs: mlDelayMsFor(settings), drums: settings.splitInstrumental && settings.mlModel !== 'sw', guitar: settings.splitGuitar && settings.mlModel !== 'sw', gpu: settings.gpu, segmemMode: settings.segmemMode }); // the all-stems model has its own splits
+  const audio = used();
+  selector.update({ on: sep.on, model: audio.mlModel, delayMs: mlDelayMsFor(audio), drums: audio.splitInstrumental && audio.mlModel !== 'sw', guitar: audio.splitGuitar && audio.mlModel !== 'sw', gpu: settings.gpu, segmemMode: settings.segmemMode }); // the all-stems model has its own splits
   inUpdate = false;
   delayBeforeUpdateMs = 0;
   pictureBeforeUpdateS = null;
@@ -240,7 +246,7 @@ const syncPlayer = (cache: StemCache | null, on: boolean) => {
     playerCache = cache;
   }
   if (!player || !cache) return;
-  player.setLevels(stemLevels(settings, cache.buffers.keys()));
+  player.setLevels(stemLevels(used(), cache.buffers.keys()));
   player.setActive(on);
 };
 const apply = (raw: unknown) => {
@@ -250,7 +256,7 @@ const apply = (raw: unknown) => {
   // Leaving Preload mode (or the Separate tab) while it loads would leave a muted video recording behind a popup that no longer shows it.
   if (preloader.running && !(settings.preload && settings.mode === 'separate')) preloader.cancel();
   // Switching to Preload Audio starts the preload (a settings load after a reload is not a switch).
-  if (settings.preload && !prevPreload && modeKnown && settings.mode === 'separate' && video && !preloader.running && !preloader.ready()) preloader.start(settings);
+  if (settings.preload && !prevPreload && modeKnown && settings.mode === 'separate' && video && !preloader.running && !preloader.ready()) preloader.start(used());
   if (settings.mode !== prevMode && modeKnown) lyrics.modeChanged();
   modeKnown = true;
   if (video) {
@@ -297,7 +303,7 @@ function status(): ContentStatus {
     error: chain.error,
     avProbe: probe.on ? probe.status : undefined,
     export: exporter.progress,
-    preload: preloader.status(settings, holdingReason(preloader.ready(), video), player?.playing ? { level: player.level(), driftMs: player.driftMs() } : undefined),
+    preload: preloader.status(used(), holdingReason(preloader.ready(), video), player?.playing ? { level: player.level(), driftMs: player.driftMs() } : undefined),
     duration: video?.duration,
     lyricsSynced: lyrics.current() !== null,
   };
@@ -317,13 +323,13 @@ chrome.runtime.onMessage.addListener((msg: ContentRequest, _sender, sendResponse
   } else if (msg.type === 'export-start') {
     // Like get-status: the frame that plays the media answers; the top frame says so when there is none.
     if (preloader.running) sendResponse({ ok: false, error: 'Preloading is running in this tab. Wait for it, or cancel it first.' });
-    else if (video) sendResponse(exporter.start(msg.options));
+    else if (video) sendResponse(exporter.start({ ...msg.options, audio: used(msg.options.audio) }));
     else if (window === window.top) {
       setTimeout(() => sendResponse({ ok: false, error: 'There is no video to export on this page.' }), NO_MEDIA_REPLY_MS);
       return true;
     }
   } else if (msg.type === 'preload-start') {
-    if (video) sendResponse(preloader.start(settings));
+    if (video) sendResponse(preloader.start(used()));
     else if (window === window.top) {
       setTimeout(() => sendResponse({ ok: false, error: 'There is no video to preload on this page.' }), NO_MEDIA_REPLY_MS);
       return true;
@@ -346,5 +352,11 @@ chrome.runtime.onMessage.addListener((msg: ContentRequest, _sender, sendResponse
   return false;
 });
 
+// Without a usable GPU the engine runs the Fast (Default) model on the CPU: apply again when that is known.
+void detectDevice().then((d) => {
+  if (d === device) return;
+  device = d;
+  push();
+});
 const req: GetMyTabSettings = { type: 'get-my-tab-settings' };
 chrome.runtime.sendMessage(req).then(apply, (e) => console.warn('[All Mixer!] settings load failed:', e));

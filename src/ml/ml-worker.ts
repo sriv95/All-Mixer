@@ -11,6 +11,7 @@ import {
   ML_SAMPLE_RATE,
   ML_WARMUP_P90_MS,
   ML_RESULT_OFFSET,
+  GEOMETRY,
   type FromMlWorker,
   type MlSpeedMsg,
   type MlProfMsg,
@@ -27,6 +28,7 @@ import { warmUp, warmUpGated, type WarmUpResult } from './warmup';
 import { makeStall, type StallOpts } from './stall';
 import { MlTiming, leakReason } from './timing';
 import { adapterName as nameOfAdapter } from '../shared/gpu';
+import { cpuThreads, detectDevice, effectiveAudio } from '../shared/device';
 import { opfsFiles, readModelFile } from '../shared/model-files';
 import { MEMORY_ID, MODEL_FORMAT, MODEL_LABEL, modelFileNames, type InstalledModel, type ModelId } from '../shared/model-store';
 import { RoformerStream, DEFAULT_ROF_GEOMETRY, SW_BASE_GEOMETRY, type RoformerMeta } from './roformer';
@@ -64,25 +66,32 @@ async function start(init: MlWorkerInit): Promise<void> {
     let n = 0; // one record per model step (session.run + readback), see prof.ts
     setProfSink((r) => { ctx.postMessage({ type: 'prof', rec: { i: n + 1, at: Math.round(performance.now()), ...r } }); console.info(`[all-mixer ml] [prof] ${JSON.stringify({ i: ++n, at: Math.round(performance.now()), ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v * 10) / 10])) })}`); });
   }
-  // 1. WebGPU probe first: without a real adapter ORT is not even loaded.
+  // 1. WebGPU probe first: without a usable GPU the Fast (Default) model runs on the CPU, whatever is selected.
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(options?: { powerPreference: 'high-performance' | 'low-power' }): Promise<GPUAdapterLike | null> } }).gpu;
-  if (!gpu) return unavailable('no navigator.gpu in the worker');
-  let adapter: GPUAdapterLike | null;
-  try {
-    adapter = await gpu.requestAdapter(init.gpu && init.gpu !== 'auto' ? { powerPreference: init.gpu } : undefined);
-  } catch (e) {
-    return unavailable(`requestAdapter failed: ${String(e)}`);
+  const device = await detectDevice(gpu);
+  let f16 = false;
+  let adapterName = 'CPU';
+  if (device === 'cpu') {
+    init = { ...effectiveAudio({ ...init, mlModel: init.model, splitInstrumental: !!init.drums, splitGuitar: !!init.guitar }, device), model: 'mdx', drums: false, guitar: false, installed: init.compatInstalled };
+  } else {
+    if (!gpu) return unavailable('no navigator.gpu in the worker');
+    let adapter: GPUAdapterLike | null;
+    try {
+      adapter = await gpu.requestAdapter(init.gpu && init.gpu !== 'auto' ? { powerPreference: init.gpu } : undefined);
+    } catch (e) {
+      return unavailable(`requestAdapter failed: ${String(e)}`);
+    }
+    if (!adapter) return unavailable('no WebGPU adapter');
+    if (adapter.isFallbackAdapter) return unavailable('only a fallback (software) WebGPU adapter');
+    // The packed Default models, the RoFormers and the guitar model are fp16: ORT's WebGPU EP then emits f16 shaders and
+    // session creation throws without this feature (e.g. Polaris / RX 590). Only the downloaded fp32 Default ('compat') and SCNet run there.
+    f16 = !!adapter.features?.has('shader-f16');
+    if (!f16 && init.model !== 'mdx') return unavailable(`${MODEL_LABEL[init.model as ModelId]} is not supported on this GPU (no fp16)`);
+    if (!f16 && init.guitar) return unavailable(`${MODEL_LABEL.guitar} is not supported on this GPU (no fp16)`);
+    const info = adapter.info ?? {};
+    adapterName = nameOfAdapter(info);
+    if (init.model !== 'mdx') return startRoformer(init, adapterName);
   }
-  if (!adapter) return unavailable('no WebGPU adapter');
-  if (adapter.isFallbackAdapter) return unavailable('only a fallback (software) WebGPU adapter');
-  // The packed Default models, the RoFormers and the guitar model are fp16: ORT's WebGPU EP then emits f16 shaders and
-  // session creation throws without this feature (e.g. Polaris / RX 590). Only the downloaded fp32 Default ('compat') and SCNet run there.
-  const f16 = !!adapter.features?.has('shader-f16');
-  if (!f16 && init.model !== 'mdx') return unavailable(`${MODEL_LABEL[init.model as ModelId]} is not supported on this GPU (no fp16)`);
-  if (!f16 && init.guitar) return unavailable(`${MODEL_LABEL.guitar} is not supported on this GPU (no fp16)`);
-  const info = adapter.info ?? {};
-  const adapterName = nameOfAdapter(info);
-  if (init.model !== 'mdx') return startRoformer(init, adapterName);
 
   // 2. ORT + models.
   let ort: Ort, session: Session, mdxSession: Session, mdxBuf: ArrayBuffer;
@@ -90,17 +99,18 @@ async function start(init: MlWorkerInit): Promise<void> {
   try {
     ort = await import('onnxruntime-web/webgpu');
     ort.env.wasm.wasmPaths = init.wasmBase;
-    ort.env.wasm.numThreads = 1; // no SharedArrayBuffer; the webgpu EP does the work
+    // GPU: the webgpu EP does the work, one thread. CPU: the wasm EP (SIMD), ORT drops to 1 thread itself when threads do not work.
+    ort.env.wasm.numThreads = device === 'cpu' ? cpuThreads(navigator.hardwareConcurrency) : 1;
     ort.env.wasm.proxy = false;
     if (init.gpu && init.gpu !== 'auto') ort.env.webgpu.powerPreference = init.gpu; // ORT requests its own adapter
     ort.env.logLevel = 'error'; // models declare a dynamic dim; ORT warns VerifyOutputSizes per run
-    const opts = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3 } as const;
+    const opts = { executionProviders: [device === 'cpu' ? 'wasm' : 'webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3 } as const;
     let mdxModel: ArrayBuffer, splBuf: ArrayBuffer;
     if (f16) {
       [mdxModel, splBuf] = await Promise.all([init.mdxUrl, init.modelUrl].map(async (u) => (await fetch(u)).arrayBuffer()));
     } else {
       const inst = init.installed;
-      if (!inst || inst.format !== MODEL_FORMAT) return unavailable('this GPU has no fp16 support: download the Default model for this GPU');
+      if (!inst || inst.format !== MODEL_FORMAT) return unavailable(device === 'cpu' ? 'no usable GPU: download the Default model to run it on the CPU' : 'this GPU has no fp16 support: download the Default model for this GPU');
       const [mdxFile, splFile] = modelFileNames('compat');
       [mdxModel, splBuf] = await Promise.all([mdxFile, splFile].map((f) => readModelFile(opfsFiles(), inst.version, f, inst.files[f]).then((x) => x.arrayBuffer())));
     }
@@ -125,6 +135,8 @@ async function start(init: MlWorkerInit): Promise<void> {
   };
   let runMdx = run(mdxSession, mdxInput);
   const runSpl = run(session, splInput);
+
+  if (device === 'cpu') return startCpu(init, pipeline, runMdx, runSpl, ort.env.wasm.numThreads ?? 1, createMs);
 
   // 3. Warm-up on noise: 3 untimed runs (shader compile, first upload; their time is added to
   // createMs), then 20 timed MDX block steps (analyze + model + synthesize), which is what has to
@@ -195,18 +207,50 @@ async function start(init: MlWorkerInit): Promise<void> {
   const block = pipeline.block;
   if (init.timing && geometry) console.info(`[all-mixer ml] mdx segment ${pipeline.mdx.frames} frames, block ${(block / ML_SAMPLE_RATE).toFixed(2)} s, delay ${(geometry.latency / ML_SAMPLE_RATE).toFixed(2)} s (gate ${geometry.warmupP90Ms.toFixed(1)})`);
   if (init.timing) console.info(`[all-mixer ml] warm-up p50 ${wu.p50.toFixed(1)} p90 ${wu.p90.toFixed(1)} p95 ${wu.p95.toFixed(1)} (gate ${ML_WARMUP_P90_MS.toFixed(1)}), create ${(createMs + wu.firstMs).toFixed(0)} ms, ${adapterName}, ${wu.attempts > 1 ? 'retry' : 'first try'}`);
-  ctx.postMessage({ type: 'ready', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs: createMs + wu.firstMs, adapter: adapterName, geometry });
+  ctx.postMessage({ type: 'ready', device: 'gpu', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs: createMs + wu.firstMs, adapter: adapterName, geometry });
 
-  const mdxEngine: BlockEngine = {
+  const mdxEngine = mdxBlockEngine(pipeline, models, stages.length ? ML_RESULT_OFFSET : (geometry?.resultOffset ?? ML_RESULT_OFFSET)); // withStages adds the stage wait itself
+  const engine = stages.length ? withStages(mdxEngine, stages) : mdxEngine;
+  serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null);
+}
+
+/** The Default model (MDX + Spleeter) as a block engine. */
+function mdxBlockEngine(pipeline: MlPipeline, models: Models, resultOffset: number): BlockEngine {
+  const block = pipeline.block;
+  return {
     block,
-    resultOffset: stages.length ? ML_RESULT_OFFSET : (geometry?.resultOffset ?? ML_RESULT_OFFSET), // withStages adds the stage wait itself
+    resultOffset,
     reset: () => pipeline.reset(),
     // Vk in place over the input; the MDX vocal in the second half of the buffer
     process: (d) => pipeline.process(d.subarray(0, block), d.subarray(block, 2 * block), models, d.subarray(0, block), d.subarray(block, 2 * block), d.subarray(2 * block, 3 * block), d.subarray(3 * block)),
     afterReply: () => pipeline.catchUp(models.spleeter),
     misses: () => pipeline.splMisses,
   };
-  const engine = stages.length ? withStages(mdxEngine, stages) : mdxEngine;
+}
+
+/**
+ * The Default model on the CPU. The speed is timed over the WHOLE step (MDX + FFT + Spleeter), the number a live plan must use.
+ * Preload and Export have no speed gate. Live is refused until it has its own plan and gate.
+ */
+async function startCpu(init: MlWorkerInit, pipeline: MlPipeline, mdx: Models['mdx'], spleeter: Models['spleeter'], threads: number, createMs: number): Promise<void> {
+  const models: Models = { mdx, spleeter };
+  const noise = Float32Array.from({ length: 4 * pipeline.block }, () => Math.random() * 2 - 1);
+  const engine = mdxBlockEngine(pipeline, models, ML_RESULT_OFFSET);
+  const data = new Float32Array(noise.length);
+  let wu: WarmUpResult;
+  try {
+    wu = await warmUp(async () => {
+      data.set(noise);
+      await engine.process(data);
+      await engine.afterReply?.();
+    }, { skip: 1, n: 3 });
+  } catch (e) {
+    return unavailable(`warm-up: ${String(e)}`);
+  }
+  pipeline.reset();
+  if (init.timing) console.info(`[all-mixer ml] CPU, ${threads} threads, full step p50 ${wu.p50.toFixed(0)} p90 ${wu.p90.toFixed(0)} ms, create ${(createMs + wu.firstMs).toFixed(0)} ms`);
+  if (!init.offline) return ctx.postMessage({ type: 'unavailable', device: 'cpu', reason: `live Separate does not run on the CPU yet (a step takes ${wu.p90.toFixed(0)} ms on ${threads} threads): use Preload Audio` });
+  ctx.postMessage({ type: 'ready', device: 'cpu', threads, p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs: createMs + wu.firstMs, adapter: 'CPU', geometry: GEOMETRY.mdx });
   serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null);
 }
 
@@ -462,7 +506,7 @@ async function startRoformer(init: MlWorkerInit, adapterName: string): Promise<v
   const createMs = performance.now() - t0;
   if (init.timing) console.info(`[all-mixer ml] ${id} chunk ${g.frames} frames (${((g.chunk / ML_SAMPLE_RATE)).toFixed(2)} s), block ${(g.block / ML_SAMPLE_RATE).toFixed(2)} s, overlap ${(g.overlap / ML_SAMPLE_RATE).toFixed(2)} s, delay ${(g.latency / ML_SAMPLE_RATE).toFixed(2)} s; warm-up p50 ${wu.p50.toFixed(1)} p90 ${wu.p90.toFixed(1)} p95 ${wu.p95.toFixed(1)} (gate ${geometry.warmupP90Ms.toFixed(1)}), ready after ${createMs.toFixed(0)} ms, ${adapterName}`);
   if (init.timing) ctx.postMessage({ type: 'prof', rec: { ready: 1, p50: wu.p50, p90: wu.p90, p95: wu.p95, baseMs: planBaseMs, frames: g.frames } });
-  ctx.postMessage({ type: 'ready', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs, adapter: adapterName, geometry, ...(init.offline ? {} : { speed: { key: speedKeyFor(planBaseMem), baseMs: planBaseMs } }) }); // an export's plan is not a measured speed
+  ctx.postMessage({ type: 'ready', device: 'gpu', p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs, adapter: adapterName, geometry, ...(init.offline ? {} : { speed: { key: speedKeyFor(planBaseMem), baseMs: planBaseMs } }) }); // an export's plan is not a measured speed
 
   const vocalEngine: BlockEngine = {
     block: g.block,

@@ -1,4 +1,6 @@
 import { useEffect, useReducer, useState } from 'react';
+import { detectDevice } from '../shared/device';
+import type { MlDevice } from '../worklet/protocol';
 import { MODEL_IDS, MODEL_LABEL, VOCAL_MODEL_IDS, keyInstalled, keyProgress, keyRemote, mb, memoryState, MEMORY_ID, modelState, type InstalledModel, type ModelId, type ModelState, type Progress, type RemoteRecord } from '../shared/model-store';
 
 // The RoFormer models are separate downloads (background/model-manager.ts); their state lives in chrome.storage.local.
@@ -57,6 +59,13 @@ function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
 
 /** The state of the downloadable models, kept live from chrome.storage.local. */
 /** `split`: which split stages are on. `wanted`: a model that needs a row whatever is selected. */
+/** Which device separates on this machine; 'gpu' until the probe answers. */
+export function useDevice(): MlDevice {
+  const [device, setDevice] = useState<MlDevice>('gpu');
+  useEffect(() => { void detectDevice().then(setDevice); }, []);
+  return device;
+}
+
 export function useModels(selected: string, split: { drums: boolean; guitar: boolean }, enabled: boolean, noF16 = false, wanted?: ModelId): Models {
   const [records, setRecords] = useState<AllRecords>({ duality: {}, 'duality-mem': {}, deux: {}, 'deux-mem': {}, sw: {}, 'sw-mem': {}, drums: {}, guitar: {}, compat: {} });
   const [, tick] = useReducer((n: number) => n + 1, 0);

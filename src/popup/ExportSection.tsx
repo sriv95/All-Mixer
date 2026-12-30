@@ -8,7 +8,8 @@ import { clampOthersPct, clampPct, masterPctAt, masterPosOf, MASTER_POS_MAX, MAS
 import { KARAOKE_SIZES, POSITION_PRESETS } from '../content/lyrics/karaoke-presets';
 import type { KaraokeSlot } from '../lyrics/karaoke-lines';
 import { hasShaderF16 } from '../shared/gpu';
-import { useModels } from './models';
+import { useDevice, useModels } from './models';
+import { effectiveAudio } from '../shared/device';
 import { MODEL_CHOICES, ModelRow } from './model-row';
 import { Btn, Collapse, Disclosure, Select, SliderRow, Slider, Switch, type Choice } from './ui';
 
@@ -142,7 +143,9 @@ export function ExportSection({ api, reveal = false }: { api: ExportApi; reveal?
   useEffect(() => {
     void hasShaderF16(a.gpu).then((ok) => setNoF16(!ok));
   }, [a.gpu]);
-  const models = useModels(a.mlModel, { drums: a.splitInstrumental && !all, guitar: a.splitGuitar && !all }, api.ready && open, noF16);
+  const device = useDevice();
+  const used = effectiveAudio(a, device);
+  const models = useModels(used.mlModel, { drums: used.splitInstrumental && !all, guitar: used.splitGuitar && !all }, api.ready && open, noF16 || device === 'cpu');
   const mp4 = options.format === 'mp4';
   const sound = hasAudio(options);
   const duration = status?.duration;

@@ -193,6 +193,10 @@ export type ToMlWorker = { type: 'dispose' };
 export type FromMlWorker =
   | {
       type: 'ready';
+      /** What runs the model: 'cpu' only without a usable GPU (src/shared/device.ts). */
+      device?: MlDevice;
+      /** CPU only: wasm threads in use. */
+      threads?: number;
       /** Warm-up inference times, ms. */
       p50: number;
       p90: number;
@@ -205,7 +209,7 @@ export type FromMlWorker =
       speed?: { key: string; baseMs: number };
     }
   /** No usable WebGPU (none, fallback adapter, or the model failed to load). */
-  | { type: 'unavailable'; reason: string };
+  | { type: 'unavailable'; reason: string; device?: MlDevice };
 
 /** Worker → ml page only (never forwarded): a playing RoFormer step overshot its gate; the page remembers this slower speed for the next plan. */
 export type MlSpeedMsg = { type: 'speed'; key: string; baseMs: number };
@@ -213,7 +217,10 @@ export type MlSpeedMsg = { type: 'speed'; key: string; baseMs: number };
 export type MlProfMsg = { type: 'prof'; rec: Record<string, number | string> };
 
 /** Page → worker init (iframe page forwards the ML port from the content script). */
-export type MlWorkerInit = { type: 'init'; speeds?: SpeedCache; appVersion?: string; model: MlModel; port: MessagePort; modelUrl: string; mdxUrl: string; installed?: InstalledModel; /** The id whose files `installed` describes (their names); absent = `model`. Duality: 'duality-mem' or the legacy 'duality'. */ installedId?: ModelId; delayMs?: number | null; drums?: boolean; guitar?: boolean; gpu?: GpuPreference; drumsInstalled?: InstalledModel; guitarInstalled?: InstalledModel; /** Export: the blocks do not have to keep up with real time, so the speed gates are skipped (src/export/). */ offline?: boolean; wasmBase: string; stallMs?: number; stallAfterMs?: number; timing?: boolean; /** Dev flag (src/ml/segmem.ts): URL of the cached Duality graph; absent = off. */ segmemUrl?: string; /** Dev override of the cached frames (src/ml/segmem.ts); absent = ceil(block / hop). */ segmemKeep?: number; /** Dev switch (src/ml/segmem.ts): every step runs with keep 0 and an empty cache, the cache is never fed forward. */ segmemEmpty?: boolean; /** Dev switch (src/ml/segmem.ts): localStorage['allMixer.segmem'] = '0' keeps memory off on a memory file. */ segmemOff?: boolean; /** Dev switch (src/ml/segmem.ts): localStorage['allMixer.segmemForce'] = '1' skips the plan and memory-on warm-up speed gates of a memory file. */ segmemForce?: boolean; /** Session memory setting (src/shared/segmem-mode.ts); absent = 'auto'. The worker ignores it for models without a memory file. */ segmemMode?: SegmemMode };
+/** What separates: the GPU (WebGPU) or the CPU (wasm). */
+export type MlDevice = 'gpu' | 'cpu';
+
+export type MlWorkerInit = { type: 'init'; /** The downloaded fp32 Default files, for the CPU whatever model is selected. */ compatInstalled?: InstalledModel; speeds?: SpeedCache; appVersion?: string; model: MlModel; port: MessagePort; modelUrl: string; mdxUrl: string; installed?: InstalledModel; /** The id whose files `installed` describes (their names); absent = `model`. Duality: 'duality-mem' or the legacy 'duality'. */ installedId?: ModelId; delayMs?: number | null; drums?: boolean; guitar?: boolean; gpu?: GpuPreference; drumsInstalled?: InstalledModel; guitarInstalled?: InstalledModel; /** Export: the blocks do not have to keep up with real time, so the speed gates are skipped (src/export/). */ offline?: boolean; wasmBase: string; stallMs?: number; stallAfterMs?: number; timing?: boolean; /** Dev flag (src/ml/segmem.ts): URL of the cached Duality graph; absent = off. */ segmemUrl?: string; /** Dev override of the cached frames (src/ml/segmem.ts); absent = ceil(block / hop). */ segmemKeep?: number; /** Dev switch (src/ml/segmem.ts): every step runs with keep 0 and an empty cache, the cache is never fed forward. */ segmemEmpty?: boolean; /** Dev switch (src/ml/segmem.ts): localStorage['allMixer.segmem'] = '0' keeps memory off on a memory file. */ segmemOff?: boolean; /** Dev switch (src/ml/segmem.ts): localStorage['allMixer.segmemForce'] = '1' skips the plan and memory-on warm-up speed gates of a memory file. */ segmemForce?: boolean; /** Session memory setting (src/shared/segmem-mode.ts); absent = 'auto'. The worker ignores it for models without a memory file. */ segmemMode?: SegmemMode };
 
 /** Pitch AudioParams (semitones): the vocal and the instrumental get their own shifter (src/worklet/pitch-shifter.ts). */
 export const PARAM_VOCAL_PITCH = 'vocalPitch';

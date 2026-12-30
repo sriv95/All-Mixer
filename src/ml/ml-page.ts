@@ -63,7 +63,7 @@ window.addEventListener('message', (e: MessageEvent) => {
     const w = worker;
     // Debug stall hook (off by default): see src/README.md, Debug.
     void chrome.storage.local
-      .get([SPEEDS_KEY, 'debug.mlStallMs', 'debug.mlStallAfterMs', 'debug.mlTiming', keyInstalled(model === 'mdx' ? 'compat' : model), ...(model in MEMORY_ID ? [keyInstalled(MEMORY_ID[model as keyof typeof MEMORY_ID])] : []), ...(drums ? [keyInstalled('drums')] : []), ...(guitar ? [keyInstalled('guitar')] : [])])
+      .get([SPEEDS_KEY, 'debug.mlStallMs', 'debug.mlStallAfterMs', 'debug.mlTiming', keyInstalled(model === 'mdx' ? 'compat' : model), keyInstalled('compat'), ...(model in MEMORY_ID ? [keyInstalled(MEMORY_ID[model as keyof typeof MEMORY_ID])] : []), ...(drums ? [keyInstalled('drums')] : []), ...(guitar ? [keyInstalled('guitar')] : [])])
       .catch(() => ({}) as Record<string, unknown>)
       .then((o) => {
         const stallMs = Number(o['debug.mlStallMs']) > 0 ? Number(o['debug.mlStallMs']) : 0;
@@ -83,6 +83,7 @@ window.addEventListener('message', (e: MessageEvent) => {
             mdxUrl: chrome.runtime.getURL('ml/mdx.onnx'),
             installed: o[keyInstalled(fileId)] as InstalledModel | undefined, // for 'mdx': the fp32 files, used only on a GPU without shader-f16
             installedId: fileId, // which id owns the installed files (their names): 'duality' resolves to 'duality-mem' or the legacy 'duality' (same for deux, sw)
+            compatInstalled: o[keyInstalled('compat')] as InstalledModel | undefined,
             drums,
             guitar,
             gpu,

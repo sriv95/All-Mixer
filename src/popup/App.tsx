@@ -8,7 +8,8 @@ import { separationView, type SepView } from '../shared/separation-view';
 import { DELAY_RANGE } from '../ml/rof-plan';
 import type { MlModel } from '../worklet/protocol';
 import { gpuOptions, gpuSelected, hasShaderF16, probeGpuNames, type GpuNames } from '../shared/gpu';
-import { useModels, type Models } from './models';
+import { useDevice, useModels, type Models } from './models';
+import { effectiveAudio } from '../shared/device';
 import { BannerDownload, missingModelOf, showDownload } from './ModelDownload';
 import { HqNotice } from './HqNotice';
 import { MODEL_CHOICES, ModelRow } from './model-row';
@@ -204,7 +205,9 @@ export function App() {
   const wanted = missingModelOf(preloadMode ? (preload?.state === 'error' ? preload.progress?.error : undefined) : 'cause' in view ? view.cause : undefined);
   // The all-stems model splits the drums, guitar, bass and piano itself: the split switches (and their models) are not available then.
   const all = settings.mlModel === 'sw';
-  const models = useModels(settings.mlModel, { drums: settings.splitInstrumental && !all, guitar: settings.splitGuitar && !all }, ready && separate, noF16, wanted);
+  const device = useDevice();
+  const used = effectiveAudio(settings, device); // on the CPU the download on offer is the fp32 Default, like on a GPU without fp16
+  const models = useModels(used.mlModel, { drums: used.splitInstrumental && !all, guitar: used.splitGuitar && !all }, ready && separate, noF16 || device === 'cpu', wanted);
   const download = wanted && (
     <BannerDownload line={models.lineOf(wanted)} onShow={() => {
       persistAdvanced(true, setAdvancedOpen);

@@ -91,7 +91,12 @@ async function load(o: Opts = {}) {
 const sent = () =>
   sendMessage.mock.calls.map((c) => c[0]).filter((m: { type: string }) => m.type === 'set-tab-settings');
 
-beforeEach(() => vi.useRealTimers());
+// A machine with a GPU (happy-dom has none, which would mean the CPU).
+const stubAdapter = (adapter: object | null) => Object.defineProperty(navigator, 'gpu', { configurable: true, writable: true, value: { requestAdapter: async (o?: object) => (o ? null : adapter) } });
+beforeEach(() => {
+  vi.useRealTimers();
+  stubAdapter({ features: new Set(['shader-f16']) });
+});
 afterEach(async () => {
   await unmountRoots();
   await (window as unknown as { happyDOM: { waitUntilComplete(): Promise<void> } }).happyDOM.waitUntilComplete(); // drain pending popup work while the chrome mock still exists
@@ -361,6 +366,13 @@ describe('popup', () => {
     const remote = (version: number, f: Record<string, number> = files) => ({ format: MODEL_FORMAT, version, files: f, checkedAt: 0 });
     const installedV1 = { format: MODEL_FORMAT, version: 1, files };
 
+    it('without a usable GPU offers the fp32 Default whatever model is stored, and stores nothing', async () => {
+      stubAdapter(null);
+      await load({ stored: { mode: 'separate', mlModel: 'duality', splitInstrumental: true } });
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Fast (Default'));
+      expect(document.body.textContent).not.toContain('High quality is a one-time download');
+      expect(sent().filter((m) => m.settings?.mlModel !== undefined && m.settings.mlModel !== 'duality')).toEqual([]);
+    });
     it('is hidden for the default model and shown for a downloadable one', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'mdx' } });
       expect(has('model-row')).toBe(false);
