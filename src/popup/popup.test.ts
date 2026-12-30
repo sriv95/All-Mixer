@@ -917,6 +917,11 @@ describe('popup', () => {
         }
       });
 
+      it('the banner button shows the size once it is known', async () => {
+        await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality'), local: { 'modelRemote.duality-mem': { format: MODEL_FORMAT, version: 1, files: { 'duality-mem.onnx': 100 * 2 ** 20 }, checkedAt: 0 } } });
+        expect(el('act-download-model').textContent).toBe('Download (100 MB)');
+      });
+
       it('downloads the model, opens Advanced and scrolls to the progress bar once it appears', async () => {
         await load({ stored: { mode: 'separate', mlModel: 'duality' }, status: notDownloaded('High quality') });
         el('advanced-toggle').click(); // a chosen model opens Advanced by itself: close it first

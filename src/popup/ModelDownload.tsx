@@ -55,7 +55,7 @@ export function BannerDownload({ line, onShow }: { line: ModelLine; onShow: () =
   return (
     <Btn id="act-download-model" tone="primary" className="mt-2.5 shadow-none!" onClick={() => { if (!running) installModel(line.id); onShow(); }}>
       <Download size={16} aria-hidden />
-      {running ? 'Show progress' : line.error ? 'Try again' : 'Download'}
+      {running ? 'Show progress' : line.button}
     </Btn>
   );
 }
