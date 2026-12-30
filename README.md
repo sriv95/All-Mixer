@@ -45,7 +45,7 @@ Separate mode delays the sound by about 2 seconds (at least 3 seconds with High 
 ## Requirements for Separate mode
 
 - Chrome 120 or newer, with WebGPU on a real GPU (software rendering does not work).
-- **Fast (Default) model:** any such GPU. If it has no fp16 support, the popup offers a one-time **Download supported models**.
+- **Fast (Default) model:** any such GPU. If it has no fp16 support, the popup offers a one-time **Download**.
 - **Other models and Split Instrumental:** the GPU must support **fp16**.
     - Listed as supported (fp16): Apple Silicon, NVIDIA RTX series, AMD Vega and AMD RX 5000 series or newer
 

@@ -499,7 +499,7 @@ describe('popup', () => {
       await load({ stored: { mode: 'separate' }, local: { 'modelRemote.compat': cremote } });
       await settle();
       expect(el('model-text').textContent).toBe('This GPU has no fp16 support. The Fast (Default) model for it is a one-time download.');
-      expect(el('model-btn').textContent).toBe('Download supported models (69 MB)');
+      expect(el('model-btn').textContent).toBe('Download (69 MB)');
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'compat' });
       await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelRemote.compat': cremote } });
