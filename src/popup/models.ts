@@ -35,10 +35,11 @@ export interface Models {
 
 function modelLine(id: ModelId, s: ModelState): Omit<ModelLine, 'id'> {
   const label = MODEL_LABEL[id];
+  const sized = (button: string, size: number | null): string => (size ? `${button} (${mb(size)})` : button);
   switch (s.kind) {
     case 'missing':
-      if (id === 'compat') return { text: `This GPU has no fp16 support. The Fast (Default) model for it is a one-time download${s.size ? ` (${mb(s.size)})` : ''}.`, button: 'Download supported models' };
-      return { text: `${label} is a one-time download${s.size ? ` (${mb(s.size)})` : ''}.`, button: 'Download' };
+      if (id === 'compat') return { text: `This GPU has no fp16 support. The Fast (Default) model for it is a one-time download.`, button: sized('Download supported models', s.size) };
+      return { text: `${label} is a one-time download.`, button: sized('Download', s.size) };
     case 'downloading':
       return { text: `Downloading… ${Math.floor((100 * s.done) / s.total)}% (${mb(s.done)} of ${mb(s.total)})`, progress: (100 * s.done) / s.total };
     case 'error':

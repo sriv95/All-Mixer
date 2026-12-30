@@ -371,14 +371,22 @@ describe('popup', () => {
 
     it('offers a download when the model is missing and asks the background to install that model', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'duality' }, local: { 'modelRemote.duality-mem': remote(1) } });
-      expect(el('model-text').textContent).toMatch(/High quality is a one-time download \(100 MB\)/);
+      expect(el('model-text').textContent).toBe('High quality is a one-time download.');
+      expect(el('model-btn').textContent).toBe('Download (100 MB)');
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'duality' });
     });
 
+    it('leaves the size off the button while it is not known', async () => {
+      await load({ stored: { mode: 'separate', mlModel: 'duality' } });
+      expect(el('model-text').textContent).toBe('High quality is a one-time download.');
+      expect(el('model-btn').textContent).toBe('Download');
+    });
+
     it('shows the state of the selected model (Best Vocal = deux)', async () => {
       await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelInstalled.duality': installedV1, 'modelRemote.deux-mem': remote(1, dfiles) } });
-      expect(el('model-text').textContent).toMatch(/Best Vocal is a one-time download \(50 MB\)/);
+      expect(el('model-text').textContent).toBe('Best Vocal is a one-time download.');
+      expect(el('model-btn').textContent).toBe('Download (50 MB)');
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'deux' });
     });
@@ -466,7 +474,8 @@ describe('popup', () => {
     it('offers the drum model download while the split is on, and asks the background for it', async () => {
       await load({ stored: sepSplit(), local: { 'modelRemote.drums': dremote } });
       expect(has('drums-row')).toBe(true);
-      expect(el('drums-text').textContent).toMatch(/Drum split is a one-time download \(41 MB\)/);
+      expect(el('drums-text').textContent).toBe('Drum split is a one-time download.');
+      expect(el('drums-btn').textContent).toBe('Download (41 MB)');
       el<HTMLButtonElement>('drums-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'drums' });
       expect(has('model-row')).toBe(false); // the Model row is for the Model menu
@@ -489,8 +498,8 @@ describe('popup', () => {
       const cremote = { format: MODEL_FORMAT, version: 1, files: { 'compat-mdx.onnx': 30 * 2 ** 20, 'compat-vocals.onnx': 39 * 2 ** 20 }, checkedAt: 0 };
       await load({ stored: { mode: 'separate' }, local: { 'modelRemote.compat': cremote } });
       await settle();
-      expect(el('model-text').textContent).toMatch(/no fp16 support.*\(69 MB\)/);
-      expect(el('model-btn').textContent).toBe('Download supported models');
+      expect(el('model-text').textContent).toBe('This GPU has no fp16 support. The Fast (Default) model for it is a one-time download.');
+      expect(el('model-btn').textContent).toBe('Download supported models (69 MB)');
       el<HTMLButtonElement>('model-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'compat' });
       await load({ stored: { mode: 'separate', mlModel: 'deux' }, local: { 'modelRemote.compat': cremote } });
@@ -509,7 +518,8 @@ describe('popup', () => {
       await settle();
       expect(sent().at(-1).settings).toMatchObject({ splitGuitar: true, splitInstrumental: false });
       expect(has('split-mix')).toBe(true);
-      expect(el('guitar-text').textContent).toMatch(/Guitar split is a one-time download \(45 MB\)/);
+      expect(el('guitar-text').textContent).toBe('Guitar split is a one-time download.');
+      expect(el('guitar-btn').textContent).toBe('Download (45 MB)');
       expect(has('drums-row')).toBe(false);
       el<HTMLButtonElement>('guitar-btn').click();
       expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'guitar' });
@@ -536,7 +546,8 @@ describe('popup', () => {
       it('is the fourth Model entry and has its own download row', async () => {
         await load({ stored: sw(), local: { 'modelRemote.sw-mem': { format: MODEL_FORMAT, version: 1, files: swFiles, checkedAt: 0 } } });
         expect(el('ml-model').textContent).toMatch(/Best Instrumental/);
-        expect(el('model-text').textContent).toMatch(/Best Instrumental is a one-time download \(343 MB\)/);
+        expect(el('model-text').textContent).toBe('Best Instrumental is a one-time download.');
+      expect(el('model-btn').textContent).toBe('Download (343 MB)');
         el<HTMLButtonElement>('model-btn').click();
         expect(sendMessage).toHaveBeenCalledWith({ type: 'model-install', id: 'sw' });
       });

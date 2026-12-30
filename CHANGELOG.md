@@ -14,7 +14,7 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ### Changed
 
-- The model download button (**Download**, **Try again**, **Update**) is now red and full width, below its text.
+- The model download button (**Download**, **Try again**, **Update**) is now red and full width, below its text. The **Download** button shows the size.
 
 ### Fixed
 

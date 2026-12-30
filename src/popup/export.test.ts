@@ -225,8 +225,8 @@ describe('Export section', () => {
     await load({ local: { 'modelRemote.compat': compat } });
     el('export-toggle').click();
     await settle();
-    expect(el('export-model-text').textContent).toMatch(/no fp16 support.*69 MB/);
-    expect(el('export-model-btn').textContent).toBe('Download supported models');
+    expect(el('export-model-text').textContent).toMatch(/no fp16 support/);
+    expect(el('export-model-btn').textContent).toBe('Download supported models (69 MB)');
     choose('export-model', 'deux');
     await settle();
     expect(el('export-model-text').textContent).toMatch(/not supported on this GPU/);
