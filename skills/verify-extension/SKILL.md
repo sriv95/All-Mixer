@@ -31,6 +31,14 @@ Run the script once. The first line, `PASS 1`, shows the service worker loaded a
 
 Handles: `#tab-default`, `#tab-separate`, `#vocal` (range), `#vocal-value`. Storage is read through the service worker (`chrome.storage.local` and `.session`).
 
+## Popup layout check
+
+Use `popup-state.mjs` after a change to a model download row or the banner button, in place of a new browser script. It opens the real popup from `dist/` in a chosen state and prints one `RESULT` line and saves one screenshot per combination: `PASS`, `FAIL` (wrong or missing label, label on two lines, icon not 16x16, horizontal overflow, cut text, missing element) or `SKIP` with the reason the app cannot show it. Exit 1 on any `FAIL`.
+
+`node skills/verify-extension/popup-state.mjs --state all --model all --where all --out $OUT` (about 4 min; add `--compact` for the compact view, `--help` for the options)
+
+The active tab, its status and settings, the GPU adapter and the model messages are stubbed, so nothing is downloaded and it runs headless. So it does not prove that the engine reports those causes: the cause strings are copied from `src/ml/ml-worker.ts`. It shows the popup as a tab, not the real toolbar popup.
+
 ## Audio and picture timing checks
 
 These two checks run the real extension against a time-coded clip and a tap on the audio output. They need ffmpeg and a built `dist/`. Run from the repo root and keep the generated files outside the repo (the examples use `$OUT`).
@@ -79,6 +87,8 @@ Speed numbers need a quiet Mac. Wait for a low load and no other Chrome before t
 - Popup `#ml-delay` Apply fails while the popup tab is in the background. Send `set-tab-settings` with the `tab:<id>` settings read from `chrome.storage.session` instead (as `spinner-probe.mjs` does).
 
 - The popup is opened as a normal tab at `chrome-extension://<id>/popup/popup.html`, so its active-tab query would return itself. The script overrides `chrome.tabs.query` in that page to return the page under test. The popup code path is otherwise unchanged.
+- A popup opened as a tab covers the video tab in the same window, so the video is hidden. With real playback, open the popup in its own window (CDP `Target.createTarget` with `newWindow: true`).
+- ML starts only under a `https://www.youtube.com` or `https://music.youtube.com` parent (`ALLOWED` in `src/ml/ml-page.ts`). A localhost page gets no ML: route that origin to a stand-in watch page.
 - The script finds a tab by exact URL. Two tabs with the same URL pick the first one and give false results, so use a distinct path for each tab.
 - A site's settings are written on the first `set-tab-settings` while Separate is already on. Turning Separate on and not touching anything leaves `site:<host>` unsaved.
 - Timing runs must use Chrome for Testing (or a Chromium at least as new as the user's Chrome): bundled Playwright Chromium 153 is ~12% slower on the ORT-web step. `live7.mjs` defaults to CfT 159 (`EXE` overrides).
