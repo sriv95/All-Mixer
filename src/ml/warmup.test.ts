@@ -90,6 +90,11 @@ describe('warmUpCpu', () => {
     expect(r.steps).toBe(1 + Math.ceil(CPU_SETTLE_MS / 150));
   });
 
+  it('refuses a noisy machine near the limit that never holds 9 of 10 steps', async () => {
+    const r = await run((i) => (i % 4 < 2 ? 95 : 110));
+    expect(r.p90).toBe(110);
+  });
+
   it('ends at once on a very slow machine', async () => {
     expect(await run(() => 230)).toMatchObject({ p90: 230, steps: 3 }); // 1 thread: over 2× the limit
     expect(await run(() => 5000)).toMatchObject({ p90: 5000, steps: 1 });

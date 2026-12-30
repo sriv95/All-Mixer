@@ -55,8 +55,8 @@ export async function warmUpGated(
 
 /** Steps a CPU warm-up judges: p90 of the last 10 ignores one outlier. */
 const CPU_RUNS = 10;
-/** Longest wait for the speed to settle: every CPU worker after the first one in the extension process starts 1.6× slower for about 8 steps. */
-export const CPU_SETTLE_MS = 20_000;
+/** Longest wait for the speed to settle (the first steps run cold, or the machine is briefly busy). */
+export const CPU_SETTLE_MS = 10_000;
 
 /**
  * CPU warm-up against a step limit. It ends when the last 10 steps pass, or after CPU_SETTLE_MS (too slow). On a very slow

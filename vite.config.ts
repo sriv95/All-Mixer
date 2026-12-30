@@ -5,8 +5,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { buildTarget, outDir } from './vite.target';
 
 // ML engine assets (SRI-24, SRI-117): the models are fetched at build time (public/ml/vocals.onnx + mdx.onnx, copied by
-// publicDir; the "Best quality" RoFormer is not packed, the user downloads it: src/background/model-manager.ts) and ORT's WebGPU wasm is copied next to the worker, which loads it by URL.
-const ORT_FILES = ['ort-wasm-simd-threaded.asyncify.wasm', 'ort-wasm-simd-threaded.asyncify.mjs'];
+// publicDir; the "Best quality" RoFormer is not packed, the user downloads it: src/background/model-manager.ts) and ORT's wasm files are copied next to the worker, which loads them by URL: asyncify for WebGPU, plain for the CPU.
+const ORT_FILES = ['ort-wasm-simd-threaded.asyncify.wasm', 'ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs'];
 function mlAssets(): Plugin {
   return {
     name: 'all-mixer-ml-assets',

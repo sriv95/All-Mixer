@@ -1,6 +1,6 @@
 // ML worker (runs inside the ml.html iframe, which gets a real WebGPU adapter): receives block
 // buffers from the separator worklet on a MessagePort, runs MDX-Net 9482 (vocal) and the Spleeter vocals
-// model (Karaoke mask) with onnxruntime-web (webgpu EP only, one run in flight at a time) and sends the
+// model (Karaoke mask) with onnxruntime-web (webgpu EP, or the wasm EP without a usable GPU; one run in flight at a time) and sends the
 // same buffers back with the Vk and vocal blocks (src/ml/pipeline.ts). With model 'deux' or 'sw' it runs the
 // Mel-Band RoFormer core instead (src/ml/roformer.ts): the vocal block is both Vk and the A cappella. With `drums`
 // either engine is wrapped by the drum stage (src/ml/drum-engine.ts): SCNet Tran Small takes the drums out of the
@@ -97,7 +97,9 @@ async function start(init: MlWorkerInit): Promise<void> {
   let ort: Ort, session: Session, mdxSession: Session, mdxBuf: ArrayBuffer;
   const t0 = performance.now();
   try {
-    ort = await import('onnxruntime-web/webgpu');
+    // The CPU needs the plain wasm build. The webgpu build is asyncify-instrumented: in every worker after the first one
+    // its background compile kept a core busy, so CPU steps took 1.6x longer and live was refused.
+    ort = device === 'cpu' ? ((await import('onnxruntime-web/wasm')) as unknown as Ort) : await import('onnxruntime-web/webgpu');
     ort.env.wasm.wasmPaths = init.wasmBase;
     // GPU: the webgpu EP does the work, one thread. CPU: the wasm EP (SIMD), ORT drops to 1 thread itself when threads do not work.
     ort.env.wasm.numThreads = device === 'cpu' ? cpuThreads(navigator.hardwareConcurrency) : 1;
