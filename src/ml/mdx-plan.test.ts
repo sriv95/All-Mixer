@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DELAY_RANGE } from './rof-plan';
 import { MDX_KIM2, MDX_T_MAX, MDX_T_MIN, MDX_T_STEP, mdxGeometry, mdxSegment, mdxSlack, planMdx } from './mdx-plan';
+import { planMdxCpu, CPU_BLOCK_MARGIN } from './mdx-plan';
 import { GEOMETRY, ML_QUANTUM, ML_SAMPLE_RATE, ML_SLACK_SAMPLES, MDX_SEGMENT } from '../worklet/protocol';
 
 const s = (sec: number): number => sec * ML_SAMPLE_RATE;
@@ -72,5 +73,51 @@ describe('planMdx for Kim Vocal 2', () => {
   });
   it('null when the GPU is too slow for the limit', () => {
     expect(plan(3, 1500)).toBeNull();
+  });
+});
+
+describe('planMdxCpu', () => {
+  const at = (s: number) => s * 44100;
+  const block64 = 34304 / 44.1;
+
+  it('plans about 2.46 s for the measured 538 ms step at the lowest CPU limit (3 s)', () => {
+    const p = planMdxCpu(at(3), 538)!;
+    expect(p.frames).toBe(64);
+    expect(p.geometry.latency / 44100).toBeCloseTo(2.46, 2);
+    expect(p.geometry.warmupP90Ms).toBeCloseTo(block64 / CPU_BLOCK_MARGIN, 6);
+  });
+
+  it('takes a longer segment at the highest CPU limit (4 s)', () => {
+    const p = planMdxCpu(at(4), 538)!;
+    expect(p.frames).toBe(96);
+    expect(p.geometry.latency).toBeLessThanOrEqual(at(4));
+    expect(planMdxCpu(at(4), 538, 64)!.frames).toBe(64);
+  });
+
+  it('passes just under the block limit and refuses just over it, at every delay limit', () => {
+    const limit = block64 / CPU_BLOCK_MARGIN; // 648 ms
+    for (const s of [3, 4]) {
+      expect(planMdxCpu(at(s), limit - 1)).not.toBeNull();
+      expect(planMdxCpu(at(s), limit + 1)).toBeNull();
+    }
+  });
+
+  it('refuses one thread (2.3 × the block) and a step that would pass the MDX + FFT gate but not its block', () => {
+    expect(planMdxCpu(at(4), 2.3 * block64)).toBeNull();
+    expect(planMdxCpu(at(4), 946)).toBeNull();
+  });
+
+  it('refuses a step whose slack does not fit a lower delay limit', () => {
+    expect(planMdxCpu(at(2), 400)).toBeNull();
+    expect(planMdxCpu(at(2.5), 538)).not.toBeNull();
+    expect(planMdxCpu(at(2.45), 538)).toBeNull();
+  });
+
+  it('leaves the GPU plan as it was', () => {
+    const got = [[2, 90], [3, 90], [4, 90], [4, 200], [2, 500]].map(([s, ms]) => {
+      const p = planMdx(at(s), ms);
+      return p && [p.frames, p.geometry.latency, Math.round(p.geometry.warmupP90Ms)];
+    });
+    expect(got).toEqual([[64,86912,213],[96,119680,213],[128,152448,213],[128,164864,401],null]); // recorded from planMdx at 7e2cb95
   });
 });

@@ -2,6 +2,7 @@ import {
   GEOMETRY,
   type FromMlWorker,
   type GpuPreference,
+  type MlDevice,
   type MlEngine,
   type MlGeometry,
   type MlModel,
@@ -43,7 +44,15 @@ export interface EngineChoice {
   state: SeparationChoiceState;
   /** Short text for the UI, e.g. why ML is not running. */
   cause?: string;
+  /** 'cpu' when the CPU separates (or was tried); absent on a GPU. */
+  device?: MlDevice;
+  /** CPU only: too slow for live, at the speed test ('unavailable') or mid-song ('stopped'). */
+  tooSlow?: boolean;
 }
+
+/** The CPU fields of a choice; a GPU adds none. */
+const onCpu = (device: MlDevice | undefined, tooSlow?: boolean): Pick<EngineChoice, 'device' | 'tooSlow'> =>
+  device === 'cpu' ? { device, ...(tooSlow ? { tooSlow } : {}) } : {};
 
 export interface SelectorRequest {
   on: boolean;
@@ -77,6 +86,7 @@ interface Warm {
   gpu: GpuPreference;
   segmemMode: SegmemMode;
   geometry: MlGeometry;
+  device?: MlDevice;
 }
 
 /**
@@ -107,8 +117,9 @@ export class EngineSelector {
     chain.onLatencyChange((info) => {
       if (this.mlActive && info.engine === 'bypass' && info.reason === 'deadline-miss') {
         this.mlActive = false;
+        const device = this.warm?.device;
         this.disposeHost();
-        this.setChoice({ state: 'stopped', cause: 'ML missed its deadline' });
+        this.setChoice({ state: 'stopped', cause: 'ML missed its deadline', ...onCpu(device, true) });
       }
     });
   }
@@ -171,14 +182,14 @@ export class EngineSelector {
     const port = host.start((m) => {
       if (this.host !== host || !this.probing) return;
       this.probing = false;
-      if (m.type === 'unavailable') return this.giveUp(m.reason);
+      if (m.type === 'unavailable') return this.giveUp(m.reason, onCpu(m.device, m.tooSlow));
       // A RoFormer worker, or any worker with the drum stage, plans the geometry and checks the speed itself; the plain MDX gate is fixed.
       if (m.geometry) this.chain.setMlGeometry(m.geometry);
       else if (m.p90 >= GEOMETRY[model].warmupP90Ms) return this.giveUp(`too slow on this device (p90 ${m.p90.toFixed(1)} ms)`);
       if (!this.chain.setEngine('ml', 'auto')) return this.giveUp(RATE_CAUSE);
-      this.warm = { model, delayMs, drums, guitar, gpu, segmemMode, geometry: m.geometry ?? GEOMETRY[model] };
+      this.warm = { model, delayMs, drums, guitar, gpu, segmemMode, geometry: m.geometry ?? GEOMETRY[model], device: m.device };
       this.mlActive = true;
-      this.setChoice({ state: 'on' });
+      this.setChoice({ state: 'on', ...onCpu(m.device) });
     });
     if (port) {
       this.chain.setMlGeometry(GEOMETRY[model]); // the default; a RoFormer plan replaces it once the worker is ready
@@ -194,7 +205,7 @@ export class EngineSelector {
       this.chain.setMlGeometry(w.geometry);
       if (this.chain.setEngine('ml', 'auto')) {
         this.mlActive = true;
-        this.setChoice({ state: 'on' });
+        this.setChoice({ state: 'on', ...onCpu(w.device) });
         return true;
       }
     }
@@ -216,9 +227,9 @@ export class EngineSelector {
   }
 
   /** Stay on the original mix. */
-  private giveUp(cause: string): void {
+  private giveUp(cause: string, cpu?: Pick<EngineChoice, 'device' | 'tooSlow'>): void {
     this.disposeHost();
-    this.setChoice({ state: 'unavailable', cause });
+    this.setChoice({ state: 'unavailable', cause, ...cpu });
   }
 
   private disposeHost(): void {

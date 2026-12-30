@@ -33,6 +33,8 @@ export const DELAY_RANGE: Readonly<Record<MlModel, { min: number; max: number }>
   deux: { min: 3, max: 10 },
   sw: { min: 3, max: 10 },
 };
+/** On the CPU the Default model needs about 2.5 s (measured 2.46 s), so its range starts above the GPU's 2 s default. Applied at use, never stored. */
+export const CPU_DELAY_RANGE = { min: 3, max: 4 };
 /** Widest range over all models (what a stored value is checked against, so a model switch never rewrites it). */
 export const DELAY_ENVELOPE = { min: 2, max: 10 };
 /** Smallest block worth running: 0.5 s. */

@@ -379,3 +379,27 @@ describe('EngineSelector', () => {
     expect(sel.status).toEqual({ state: 'warming' });
   });
 });
+
+describe('CPU', () => {
+  const cpuReady: FromMlWorker = { type: 'ready', device: 'cpu', p50: 540, p90: 560, p95: 560, createMs: 1, adapter: 'CPU', geometry: planned };
+
+  it('starts live far over the 213 ms GPU gate, and a mid-song deadline miss reads as too slow on the CPU', () => {
+    const { sel, hosts, miss } = setup();
+    sel.update(req());
+    hosts[0].onStatus!(cpuReady);
+    expect(sel.status).toEqual({ state: 'on', device: 'cpu' });
+    miss();
+    expect(sel.status).toEqual({ state: 'stopped', cause: 'ML missed its deadline', device: 'cpu', tooSlow: true });
+    sel.update(req(false)); // "Try again": Separate off and on
+    sel.update(req());
+    expect(sel.status).toEqual({ state: 'warming' });
+    expect(hosts).toHaveLength(2);
+  });
+
+  it('keeps the speed test refusal apart from other unavailable causes', () => {
+    const { sel, hosts } = setup();
+    sel.update(req());
+    hosts[0].onStatus!({ type: 'unavailable', device: 'cpu', tooSlow: true, reason: 'too slow on this CPU for live' });
+    expect(sel.status).toEqual({ state: 'unavailable', cause: 'too slow on this CPU for live', device: 'cpu', tooSlow: true });
+  });
+});

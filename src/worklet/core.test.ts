@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUANTUM, RING, SLOTS, SeparatorCore, ringOk } from './core';
+import { KARAOKE_TAIL } from './protocol';
+import { planMdxCpu } from '../ml/mdx-plan';
 import {
   GEOMETRY,
   ML_BLOCK,
@@ -875,5 +877,19 @@ describe('SeparatorCore, all-stems model (drums, guitar, bass and piano planes)'
     for (let n = D + 2 * allG.block; n < r.aL.length; n++) err = Math.max(err, Math.abs(r.aL[n] - 0.05 * r.sigL[n - D]));
     expect(err).toBeLessThan(1e-6);
     expect([r.dL, r.gL, r.pL].every((a) => a.every((v) => v === 0))).toBe(true);
+  });
+});
+
+describe('SeparatorCore, CPU geometry (a step may take longer than the block)', () => {
+  it.each([[3, 640], [4, 538]])('delay limit %i s, step %i ms: replies that take the whole slack miss no deadline', (limit, ms) => {
+    const g = planMdxCpu(limit * SR, ms)!.geometry;
+    const slack = g.latency - 2 * g.block - KARAOKE_TAIL - QUANTUM; // a segment is two blocks
+    const r = rig(30, noise, g);
+    r.core.setActive(true, 'ml');
+    r.port.latencyQ = slack / QUANTUM - 1;
+    r.run(Math.floor((30 * SR) / QUANTUM));
+    expect(r.core.stats.misses).toBe(0);
+    expect(r.msgs).toEqual([]);
+    expect(maxErr(r, g.latency, 0, r.vL.length)).toBeLessThanOrEqual(1e-6);
   });
 });

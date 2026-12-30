@@ -209,7 +209,13 @@ export type FromMlWorker =
       speed?: { key: string; baseMs: number };
     }
   /** No usable WebGPU (none, fallback adapter, or the model failed to load). */
-  | { type: 'unavailable'; reason: string; device?: MlDevice };
+  | {
+      type: 'unavailable';
+      reason: string;
+      device?: MlDevice;
+      /** CPU only: the speed test refused live separation (Preload still works). */
+      tooSlow?: boolean;
+    };
 
 /** Worker → ml page only (never forwarded): a playing RoFormer step overshot its gate; the page remembers this slower speed for the next plan. */
 export type MlSpeedMsg = { type: 'speed'; key: string; baseMs: number };

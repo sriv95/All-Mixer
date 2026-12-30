@@ -22,9 +22,9 @@ import {
 } from '../worklet/protocol';
 import { CTX, BINS } from './stream';
 import { MDX_BINS } from './mdx';
-import { MDX_T_MIN, planMdx } from './mdx-plan';
+import { MDX_T_MIN, cpuStepLimitMs, planMdx, planMdxCpu } from './mdx-plan';
 import { MlPipeline, type Models } from './pipeline';
-import { warmUp, warmUpGated, type WarmUpResult } from './warmup';
+import { warmUp, warmUpCpu, warmUpGated, type WarmUpResult } from './warmup';
 import { makeStall, type StallOpts } from './stall';
 import { MlTiming, leakReason } from './timing';
 import { adapterName as nameOfAdapter } from '../shared/gpu';
@@ -32,7 +32,7 @@ import { cpuThreads, detectDevice, effectiveAudio } from '../shared/device';
 import { opfsFiles, readModelFile } from '../shared/model-files';
 import { MEMORY_ID, MODEL_FORMAT, MODEL_LABEL, modelFileNames, type InstalledModel, type ModelId } from '../shared/model-store';
 import { RoformerStream, DEFAULT_ROF_GEOMETRY, SW_BASE_GEOMETRY, type RoformerMeta } from './roformer';
-import { BASE_FRAMES, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, planRof, poolFor, stepMs, type RofGeometry, type StageCost, type StageShape } from './rof-plan';
+import { BASE_FRAMES, CPU_DELAY_RANGE, DELAY_RANGE, DRUM_STAGE, drumRuns, gateMs, planMdxDrums, planRof, poolFor, stepMs, type RofGeometry, type StageCost, type StageShape } from './rof-plan';
 import { withStages, type BlockEngine, type SplitStage } from './drum-engine';
 import { GuitarStage, guitarGeometry, stageShape } from './guitar-stage';
 import { lookupSpeed, slowerSpeed, speedKey } from './plan-cache';
@@ -122,7 +122,7 @@ async function start(init: MlWorkerInit): Promise<void> {
   }
   const createMs = performance.now() - t0;
 
-  let pipeline = new MlPipeline();
+  let pipeline = device === 'cpu' ? cpuPipeline() : new MlPipeline();
   const mdxInput = new ort.Tensor('float32', pipeline.mdx.x, [1, 4, MDX_BINS, MDX_T_MIN]);
   const splInput = new ort.Tensor('float32', pipeline.spl.x, [2, 1, CTX, BINS]);
   const run = (s: Session, input: unknown) => async (): Promise<Float32Array> => {
@@ -136,7 +136,15 @@ async function start(init: MlWorkerInit): Promise<void> {
   let runMdx = run(mdxSession, mdxInput);
   const runSpl = run(session, splInput);
 
-  if (device === 'cpu') return startCpu(init, pipeline, runMdx, runSpl, ort.env.wasm.numThreads ?? 1, createMs);
+  if (device === 'cpu') {
+    // A longer segment on a session of its own, as on the GPU below.
+    const longer = async (frames: number) => {
+      const s = await ort.InferenceSession.create(mdxBuf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3, freeDimensionOverrides: { T: frames } });
+      const p = cpuPipeline(frames);
+      return { pipeline: p, mdx: run(s, new ort.Tensor('float32', p.mdx.x, [1, 4, MDX_BINS, frames])), release: () => void s.release() };
+    };
+    return startCpu(init, pipeline, runMdx, runSpl, longer, ort.env.wasm.numThreads ?? 1, createMs);
+  }
 
   // 3. Warm-up on noise: 3 untimed runs (shader compile, first upload; their time is added to
   // createMs), then 20 timed MDX block steps (analyze + model + synthesize), which is what has to
@@ -228,29 +236,67 @@ function mdxBlockEngine(pipeline: MlPipeline, models: Models, resultOffset: numb
   };
 }
 
-/**
- * The Default model on the CPU. The speed is timed over the WHOLE step (MDX + FFT + Spleeter), the number a live plan must use.
- * Preload and Export have no speed gate. Live is refused until it has its own plan and gate.
- */
-async function startCpu(init: MlWorkerInit, pipeline: MlPipeline, mdx: Models['mdx'], spleeter: Models['spleeter'], threads: number, createMs: number): Promise<void> {
-  const models: Models = { mdx, spleeter };
-  const noise = Float32Array.from({ length: 4 * pipeline.block }, () => Math.random() * 2 - 1);
-  const engine = mdxBlockEngine(pipeline, models, ML_RESULT_OFFSET);
+/** On the CPU the combine waits for its Spleeter masks: the GPU's 60 ms limit would drop them, and the plan counts the whole step anyway. */
+const cpuPipeline = (frames?: number): MlPipeline => new MlPipeline(undefined, 2 ** 30, true, frames);
+
+interface CpuSegment {
+  pipeline: MlPipeline;
+  mdx: Models['mdx'];
+  release: () => void;
+}
+
+/** A whole CPU step (MDX + FFT + Spleeter) on noise, the thing a live plan must time. */
+function cpuStep(engine: BlockEngine): () => Promise<void> {
+  const noise = Float32Array.from({ length: 4 * engine.block }, () => Math.random() * 2 - 1);
   const data = new Float32Array(noise.length);
+  return async () => {
+    data.set(noise);
+    await engine.process(data);
+    await engine.afterReply?.();
+  };
+}
+
+/**
+ * The Default model on the CPU. Preload and Export have no speed gate. Live starts only if the whole step passes the CPU plan
+ * (mdx-plan.ts planMdxCpu); otherwise the result is `unavailable` with `tooSlow`.
+ */
+async function startCpu(init: MlWorkerInit, pipeline: MlPipeline, mdx: Models['mdx'], spleeter: Models['spleeter'], longer: (frames: number) => Promise<CpuSegment>, threads: number, createMs: number): Promise<void> {
+  const delaySamples = (Math.max(init.delayMs ?? 0, CPU_DELAY_RANGE.min * 1000) / 1000) * ML_SAMPLE_RATE;
+  const limitMs = cpuStepLimitMs(delaySamples);
+  let engine = mdxBlockEngine(pipeline, { mdx, spleeter }, ML_RESULT_OFFSET);
+  let geometry: MlGeometry = GEOMETRY.mdx;
   let wu: WarmUpResult;
   try {
-    wu = await warmUp(async () => {
-      data.set(noise);
-      await engine.process(data);
-      await engine.afterReply?.();
-    }, { skip: 1, n: 3 });
+    const step = cpuStep(engine);
+    wu = init.offline ? await warmUp(step, { skip: 0, n: 1 }) : await warmUpCpu(step, limitMs);
   } catch (e) {
     return unavailable(`warm-up: ${String(e)}`);
   }
-  pipeline.reset();
-  if (init.timing) console.info(`[all-mixer ml] CPU, ${threads} threads, full step p50 ${wu.p50.toFixed(0)} p90 ${wu.p90.toFixed(0)} ms, create ${(createMs + wu.firstMs).toFixed(0)} ms`);
-  if (!init.offline) return ctx.postMessage({ type: 'unavailable', device: 'cpu', reason: `live Separate does not run on the CPU yet (a step takes ${wu.p90.toFixed(0)} ms on ${threads} threads): use Preload Audio` });
-  ctx.postMessage({ type: 'ready', device: 'cpu', threads, p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs: createMs + wu.firstMs, adapter: 'CPU', geometry: GEOMETRY.mdx });
+  if (!init.offline) {
+    let plan = planMdxCpu(delaySamples, wu.p90);
+    if (!plan) return ctx.postMessage({ type: 'unavailable', device: 'cpu', tooSlow: true, reason: `too slow on this CPU for live (a step takes ${wu.p90.toFixed(0)} ms on ${threads} ${threads === 1 ? 'thread' : 'threads'}, limit ${limitMs.toFixed(0)} ms)` });
+    if (plan.frames > MDX_T_MIN) {
+      try {
+        const seg = await longer(plan.frames);
+        const e = mdxBlockEngine(seg.pipeline, { mdx: seg.mdx, spleeter }, plan.geometry.resultOffset);
+        const w = await warmUpCpu(cpuStep(e), plan.geometry.warmupP90Ms);
+        if (w.p90 <= plan.geometry.warmupP90Ms) {
+          engine = e;
+          wu = { ...w, firstMs: wu.firstMs + w.firstMs };
+        } else {
+          seg.release();
+          plan = planMdxCpu(delaySamples, wu.p90, MDX_T_MIN)!;
+        }
+      } catch (e) {
+        if (init.timing) console.info(`[all-mixer ml] longer segment failed: ${String(e)}`);
+        plan = planMdxCpu(delaySamples, wu.p90, MDX_T_MIN)!;
+      }
+    }
+    geometry = plan.geometry;
+  }
+  engine.reset();
+  if (init.timing) console.info(`[all-mixer ml] CPU, ${threads} threads, full step p50 ${wu.p50.toFixed(0)} p90 ${wu.p90.toFixed(0)} ms (limit ${limitMs.toFixed(0)}), delay ${(geometry.latency / ML_SAMPLE_RATE).toFixed(2)} s, block ${(geometry.block / ML_SAMPLE_RATE).toFixed(2)} s, create ${(createMs + wu.firstMs).toFixed(0)} ms`);
+  ctx.postMessage({ type: 'ready', device: 'cpu', threads, p50: wu.p50, p90: wu.p90, p95: wu.p95, createMs: createMs + wu.firstMs, adapter: 'CPU', geometry });
   serve(init.port, engine, { stallMs: init.stallMs ?? 0, stallAfterMs: init.stallAfterMs ?? 5000 }, init.timing ? new MlTiming() : null);
 }
 

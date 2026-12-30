@@ -54,3 +54,29 @@ export function planMdx(delaySamples: number, baseMs: number, cfg: MdxConfig = M
   }
   return null;
 }
+
+// The CPU (wasm) plan. Unlike planMdx it is fed the WHOLE step (MDX + FFT + Spleeter), and a step must also fit its block:
+// on a GPU a step is far shorter than its block, on a CPU it is not.
+/** A step must leave 1.2× inside its block: the slack absorbs one slow step, but only spare block time pays a backlog back. */
+export const CPU_BLOCK_MARGIN = 1.2;
+
+/** The longest whole step (ms) a segment of `frames` frames may take for a delay budget: it fits its block (CPU_BLOCK_MARGIN) and the delay (slack = MDX_MARGIN × step). */
+export function cpuStepLimitMs(delaySamples: number, frames: number = MDX_T_MIN): number {
+  const fixed = mdxGeometry(frames, 0);
+  const slack = Math.floor((delaySamples - fixed.latency) / ML_QUANTUM) * ML_QUANTUM;
+  if (slack < ML_SLACK_SAMPLES) return 0;
+  return Math.min(fixed.block / CPU_BLOCK_MARGIN, slack / MDX_MARGIN) / SAMPLES_PER_MS;
+}
+
+/**
+ * The longest segment (up to `maxFrames`) the CPU can run live within `delaySamples`, or null (too slow). `stepMs`: the whole
+ * step at MDX_T_MIN frames; longer segments are predicted linearly. `warmupP90Ms` of the result is the step limit to verify.
+ */
+export function planMdxCpu(delaySamples: number, stepMs: number, maxFrames: number = MDX_T_MAX): { frames: number; geometry: MlGeometry } | null {
+  for (let frames = maxFrames; frames >= MDX_T_MIN; frames -= MDX_T_STEP) {
+    const limit = cpuStepLimitMs(delaySamples, frames);
+    if (stepMs * (frames / MDX_T_MIN) > limit) continue;
+    return { frames, geometry: { ...mdxGeometry(frames, mdxSlack(frames, stepMs)), warmupP90Ms: limit } };
+  }
+  return null;
+}

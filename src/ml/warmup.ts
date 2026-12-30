@@ -52,3 +52,31 @@ export async function warmUpGated(
   // the first attempt's timed runs also count as start-up time
   return { ...best, attempts: 2 };
 }
+
+/** Steps a CPU warm-up judges: p90 of the last 10 ignores one outlier. */
+const CPU_RUNS = 10;
+/** Longest wait for the speed to settle: every CPU worker after the first one in the extension process starts 1.6× slower for about 8 steps. */
+export const CPU_SETTLE_MS = 20_000;
+
+/**
+ * CPU warm-up against a step limit. It ends when the last 10 steps pass, or after CPU_SETTLE_MS (too slow). On a very slow
+ * machine it ends at once: after the first, untimed step when that took over 4× the limit, or when 2 timed steps take over 2×.
+ */
+export async function warmUpCpu(step: () => Promise<void>, limitMs: number, now: () => number = () => performance.now()): Promise<WarmUpResult> {
+  const timed = async (): Promise<number> => {
+    const t = now();
+    await step();
+    return now() - t;
+  };
+  const firstMs = await timed();
+  if (firstMs > 4 * limitMs) return { p50: firstMs, p90: firstMs, p95: firstMs, firstMs };
+  const times: number[] = [];
+  const start = now();
+  for (;;) {
+    times.push(await timed());
+    const last = times.slice(-CPU_RUNS);
+    const hopeless = times.length === 2 && Math.min(...times) > 2 * limitMs;
+    const settled = last.length === CPU_RUNS && (percentile(last, 0.9) <= limitMs || now() - start >= CPU_SETTLE_MS);
+    if (hopeless || settled) return { p50: percentile(last, 0.5), p90: percentile(last, 0.9), p95: percentile(last, 0.95), firstMs };
+  }
+}
