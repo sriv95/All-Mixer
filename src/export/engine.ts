@@ -21,6 +21,7 @@ import { detectDevice } from '../shared/device';
 import type { StemCache } from '../shared/stem-cache';
 import type { StemSet } from '../shared/stem-store';
 import { openCapture, planar, type Capture } from './capture';
+import { GapDetector } from './gap-detector';
 import { VIDEO_FPS, breathe, mp3Sink, mp4Sink, pictureSize, type ExportFile, type Sink } from './encode';
 import { drawKaraoke, karaokeRows } from './karaoke-render';
 import { ExportMixer, type MixedPiece, type Pair, type StemSlice } from './mix';
@@ -394,6 +395,10 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
       const audio = new Puller(cap.audio);
       let resampler: Resampler | null = null;
       let lastData = performance.now();
+      // sound the browser dropped shows as a jump in the timestamps; the player's own stops do not count
+      const gaps = new GapDetector();
+      const stops = new AbortController();
+      for (const type of ['pause', 'waiting', 'seeking']) v.addEventListener(type, (e) => gaps.markBreak(e.timeStamp * 1000), { signal: stops.signal });
       for (;;) {
         check();
         const got = await audio.next(POLL_MS);
@@ -411,6 +416,7 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
         const data = got.value;
         const sr = data.sampleRate;
         const [l, r] = planar(data);
+        gaps.add(data.timestamp, data.numberOfFrames, sr, lastData * 1000);
         data.close();
         if (!resampler || resampler.inRate !== sr) resampler = new Resampler(sr, rate);
         const [rl, rr] = resampler.process(l, r);
@@ -422,6 +428,8 @@ async function record(d: ExportDeps, onSlice?: SliceSink): Promise<ExportFile | 
         }
         holdOrResume();
       }
+      stops.abort();
+      if (gaps.lostSeconds > 0) console.warn(`[All Mixer] the recording is missing ${gaps.lostSeconds.toFixed(2)} s of sound`);
       v.pause();
       check(); // a cancel ended the reads: not a finished recording
       enqueue(true);

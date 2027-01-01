@@ -157,6 +157,17 @@ describe('runPreload with the audio the player already downloaded', () => {
     ).rejects.toThrow('recording path taken');
   });
 
+  it('warns once when the recording is missing sound', async () => {
+    // two 128-frame pieces with 100 ms of capture time lost between them
+    const pieces = [0, 2667, 105334].map((timestamp) => ({ timestamp, numberOfFrames: 128, sampleRate: 48000, numberOfChannels: 2, copyTo: () => {}, close: () => {} }));
+    capture.openCapture.mockReturnValue({ audio: { read: async () => (pieces.length ? { done: false, value: pieces.shift() } : { done: true }) }, stop: () => {} });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const v = fakeVideo({ currentTime: 0 });
+    await runPreload({ video: v as unknown as HTMLVideoElement, options: options(), lyrics: null, title: '', signal: new AbortController().signal, report: () => {}, openSession: passthroughSession().open }, () => {});
+    expect(warn.mock.calls).toEqual([['[All Mixer] the recording is missing 0.10 s of sound']]);
+    warn.mockRestore();
+  });
+
   it('a cancel while the model works ends the run and still gives the video back', async () => {
     const pcm = sound(DUR * EXPORT_SAMPLE_RATE);
     stubDecoder(pcm);

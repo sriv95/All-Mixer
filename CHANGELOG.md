@@ -20,6 +20,7 @@ CI builds the extension, creates tag `vx.y.z` and a GitHub release with this sec
 
 ### Fixed
 
+- When MP3 export, MP4 export or Preload Audio has to record the video in real time, it no longer loses bits of sound while the page is busy.
 - On GPUs without fp16, the popup no longer offers the Guitar split download, which could never run there. It now says to turn Guitar split off, and you can still uninstall the model if you already have it.
 - In the lyrics settings inside the YouTube player, clicking anywhere in a choice's row now picks it. In lists such as Color and Source, only the text on the left worked.
 - When YouTube's video player fails during Preload Audio or Export, the popup now says so and asks you to reload the page. It used to say the video had changed.
